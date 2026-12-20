@@ -1,8 +1,10 @@
 # Blaulicht-Taxi
 
-3D-Polizeistreife durch ganz Münster, zum Lernen der Straßennamen. Die Leitstelle nennt per Funk eine Adresse, du fährst ohne Navi hin und holst danach Kollegen ab. Läuft im Browser am PC und auf dem Handy.
+3D-Polizeistreife durch ganz Münster, zum Lernen der Straßennamen. Die Leitstelle nennt per Funk eine Adresse, du fährst ohne Navi hin. Du holst vier Kollegen ab und bringst sie zu zwei Einsätzen. Läuft im Browser am PC und auf dem Handy.
 
 **Spielen:** über die GitHub-Pages-Seite dieses Repositorys. Auf dem Handy im Browser-Menü „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen, dann startet das Spiel mit eigenem Symbol im Vollbild und quer.
+
+**Android-App:** auf der Seite `app.html` (Link im Startdialog auf Android-Handys) gibt es die APK zum Herunterladen. Die App lädt das Spiel von der GitHub-Pages-Seite, Neuerungen kommen dadurch ohne Neuinstallation an. Die Funkstimme läuft in der App über die Android-Sprachausgabe (`app-bridge.js`). Quelltext unter `android/`, gebaut ohne Gradle mit `android/build.sh`.
 
 **Steuerung am PC:** W A S D fahren, Leertaste Handbremse, H Martinshorn, T Hilfe, F Funk wiederholen, M Karte, C Kamera, R zurück auf die Straße, B Rückblick, X neuer Einsatz, Esc Menü. Auf dem Handy gibt es Touch-Knöpfe.
 

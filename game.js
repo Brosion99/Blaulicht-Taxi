@@ -3097,7 +3097,7 @@ function applyGfx(lite, save) {
 let TOUCH_UI = false;
 // v9z6 (Nutzer 20.12. 04:03: auf dem Handy wie ein richtiges Spiel): Vollbild + Querformat. Auf dem Handy automatisch bei "Dienst beginnen"
 // (abschaltbar im Menue, sm_fs); klappt nur, wenn Browser bzw. Claude-Rahmen es erlauben, sonst bleibt alles wie es ist.
-const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsOK = () => !window.SM_APP && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);   // in der Android-App ist schon alles Vollbild
 const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function setFullscreen(on, save) {
   if (save) try { localStorage.setItem('sm_fs', on ? 1 : 0); } catch (e) { }

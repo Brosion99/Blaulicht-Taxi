@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>window.SM_PUBLIC = 1;</script>
+<script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
 /* VOICE: nüchtern, Behördenfunk, Einsatz bei Dämmerung
@@ -284,7 +285,9 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <p class="touchonly tblock" style="margin:0 0 12px;color:#ffd23f;font-weight:600">Auf dem Handy: quer halten. Links lenken, rechts Gas und Bremse, unten Horn, Hilfe, Karte und mehr. Menü oben rechts.</p>
 <div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div>
 <button id="go" disabled>Dienst beginnen</button>
-<p class="note" style="margin:10px 0 8px">Neu: läuft auch auf dem Handy (Touch-Knöpfe, Grafik „Sparsam“ im Menü). Bremslicht, Rückansicht nach 2,5 s Rückwärtsfahrt, Hauptstraßen laufen an Kreuzungen durch, Radwege näher am Luftbild, Neubauten aus dem Höhenmodell 2024.</p>
+<p class="note" style="margin:10px 0 8px">Neu: Du holst vier Kollegen ab, dann folgen zwei Einsätze. Der Funk klappt sich ein (Klick hält ihn offen), der Straßenname steht oben in der Mitte, die Rückansicht kommt nach 2 s Rückwärtsfahrt. Läuft auch auf dem Handy.</p>
+<p class="note" id="applink" style="display:none"><a href="app.html" style="color:var(--acc)">Als Android-App installieren</a> (Vollbild, Funkstimme, Updates automatisch)</p>
+<script>if (/Android/i.test(navigator.userAgent) && !window.SM_APP) document.getElementById('applink').style.display = '';</script>
 <p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Türen ohne Angabe sind geschätzt.</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
