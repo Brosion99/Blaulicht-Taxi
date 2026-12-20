@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1;</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '597d26ce867d';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -201,6 +201,8 @@ body.touch #harr{width:26px;height:26px}
 body.touch #sub{bottom:calc(50px + env(safe-area-inset-bottom));font-size:15px;max-width:calc(100vw - 440px)}
 body.touch #note{left:50%;right:auto;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 440px);font-size:14px;text-align:center;border-right:0;border-bottom:3px solid #ff8a7a;padding:3px 10px}
 body.touch #toast{font-size:30px;top:34%}
+#upd{position:fixed;left:50%;transform:translateX(-50%);top:96px;z-index:3;background:var(--acc);color:#111;border:0;border-radius:18px;padding:6px 16px;min-height:0;font:700 17px "Barlow Condensed",sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);pointer-events:auto}
+body.touch #upd{top:calc(58px + env(safe-area-inset-top));font-size:15px;padding:5px 14px}
 #revok{display:block;width:100%;margin-top:8px;min-height:38px;background:var(--acc);color:#111;border:0;border-radius:6px;font:700 19px "Barlow Condensed",sans-serif;cursor:pointer;pointer-events:auto}
 #revt .res{color:var(--acc);font-weight:700;font-size:17px}
 /* v9z5 (Nutzer 20.12. 04:00): Rueckblick auf dem Handy als ganze Seite mit Weiter */
@@ -250,6 +252,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div id="topr"></div><div id="topl"><div id="tlrow"></div></div><div id="topc"></div>
 <div id="toast" class="hud"></div>
 <div id="note" class="hud" role="status"></div>
+<button id="upd" type="button" style="display:none">Neue Version – neu laden</button>
 <div id="sub" class="hud"></div>
 <div id="fade" class="hud"></div>
 <div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <b>Doppelklick = Teleport</b> · M schließt</span><span class="touchonly">zwei Finger = zoomen · <b>doppelt tippen = Teleport</b></span><br><small>Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>

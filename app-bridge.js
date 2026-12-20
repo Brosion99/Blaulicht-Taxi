@@ -43,5 +43,5 @@
     ctxs.forEach(c => { try { c.suspend(); } catch (e) { } });
     if (playing() && !shown('gmenu') && !shown('dmenu') && !shown('map') && !shown('rev')) key('Escape');   // Menue auf = Spiel pausiert
   };
-  window.__appResume = () => { ctxs.forEach(c => { try { c.resume(); } catch (e) { } }); };
+  window.__appResume = () => { ctxs.forEach(c => { try { c.resume(); } catch (e) { } }); if (window.__smCheckUpdate) window.__smCheckUpdate(); };
 })();

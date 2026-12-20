@@ -2886,6 +2886,24 @@ if (OFF.ok) {
     try { const l = await (await fetch('files.json', { cache: 'no-store' })).json(); if (l.v !== offGet('sm_offv')) offlineSave(true); } catch (e) { }
   }, 20000);
 }
+// v9z11 (Nutzer 20.12. 18:27: Handy zeigte neuen Stand nicht): neue Version der GitHub-Seite erkennen. Beim Start ohne laufendes Spiel
+// gleich neu laden (einmal je Stand), waehrend des Spiels Knopf "Neue Version - neu laden". Pruefung nach 8 s, alle 10 min, beim Zurueckkehren.
+if (window.SM_PUBLIC && window.SM_VER) {
+  let shown = false;
+  const check = async () => {
+    if (shown || navigator.onLine === false) return;
+    try {
+      const l = await (await fetch('files.json', { cache: 'no-store' })).json(); if (!l.v || l.v === window.SM_VER) return;
+      let again = false; try { again = sessionStorage.getItem('sm_reload') === l.v; sessionStorage.setItem('sm_reload', l.v); } catch (e) { }
+      if (!document.body.classList.contains('playing') && !again) { location.reload(); return; }
+      shown = true; $('upd').style.display = '';
+    } catch (e) { }
+  };
+  setTimeout(check, 8000); setInterval(check, 600000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  window.__smCheckUpdate = check;
+  $('upd').onclick = () => location.reload();
+}
 function syncMenu() {
   if (!menuOpen) return;
   offUI();
