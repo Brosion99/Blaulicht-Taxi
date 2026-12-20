@@ -2335,7 +2335,7 @@ function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertue
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
   return [st.x + rx * 1.35 + fx * al, st.z + rz * 1.35 + fz * al];
 }
-// v9z14 (Nutzer 20.12. 20:47): Easter Egg – etwa bei jedem 7. Abholen steht einer von sieben besonderen Kollegen bei den vier Kollegen
+// v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 4. bis 6. Abholen (seit 21:54, vorher etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
 // und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
 // Nutzer 21:05: Blonde 70 %, die beiden anderen Kolleginnen 80 % (vorher 50/60 %).
 const EGG_UNI = { top: '#26395f', pants: '#1b2336', officer: true, cap: false };
@@ -2355,7 +2355,17 @@ const EGGS = [
   { ...EGG_UNI, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 },
     t: 'Ich sollte wirklich an meiner Bachelorarbeit weiterschreiben …' },
 ];
-const EGG = { p: 1 / 7, test: -1 };
+const EGG = { gap: [4, 6], test: -1 };
+// Nutzer 20.12. 21:54: jedes 7. Mal (Zufall) war zu selten -> fester Abstand: ein besonderer Kollege bei jeder 4. bis 6. Abholung.
+// localStorage sm_eggn = Abholungen bis zum naechsten (diese mitgezaehlt), danach neu 4–6 ausgelost.
+function eggDue() {
+  const draw = () => EGG.gap[0] + Math.floor(Math.random() * (EGG.gap[1] - EGG.gap[0] + 1));
+  let n = NaN; try { n = parseInt(localStorage.getItem('sm_eggn'), 10); } catch (e) { }
+  if (!(n >= 1 && n <= EGG.gap[1])) n = draw();
+  const due = --n <= 0; if (due) n = draw();
+  try { localStorage.setItem('sm_eggn', String(n)); } catch (e) { }
+  return due;
+}
 function eggNext() {   // Beutel: alle sieben kommen einmal dran, bevor sich einer wiederholt
   let bag = []; try { bag = JSON.parse(localStorage.getItem('sm_egg') || '[]'); } catch (e) { }
   if (!Array.isArray(bag) || !bag.length) { bag = EGGS.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
@@ -2408,7 +2418,7 @@ function sayEgg(e) {
 // Abholpunkt: vier Kollegen winken (v9z9, vorher zwei), blauer Kreis
 function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
-  if (m.egg == null) m.egg = EGG.test >= 0 ? EGG.test : Math.random() < EGG.p ? eggNext() : null;
+  if (m.egg == null && !m.eggC) { m.eggC = true; m.egg = EGG.test >= 0 ? EGG.test : eggDue() ? eggNext() : null; }
   if (m.egg != null) eggRec(EGGS[m.egg]);   // Aufnahme schon vorladen
   const ek = m.egg != null ? Math.floor(Math.random() * 4) : -1;
   [-1.5, -0.5, 0.5, 1.5].forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
@@ -3520,7 +3530,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
