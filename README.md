@@ -1,0 +1,17 @@
+# Streife Münster
+
+3D-Polizeistreife durch ganz Münster, zum Lernen der Straßennamen. Die Leitstelle nennt per Funk eine Adresse, du fährst ohne Navi hin und holst danach Kollegen ab. Läuft im Browser am PC und auf dem Handy.
+
+**Spielen:** über die GitHub-Pages-Seite dieses Repositorys. Auf dem Handy im Browser-Menü „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen, dann startet das Spiel mit eigenem Symbol im Vollbild und quer.
+
+**Steuerung am PC:** W A S D fahren, Leertaste Handbremse, H Martinshorn, T Hilfe, F Funk wiederholen, M Karte, C Kamera, R zurück auf die Straße, B Rückblick, X neuer Einsatz, Esc Menü. Auf dem Handy gibt es Touch-Knöpfe.
+
+## Daten und Lizenzen
+
+- Kartendaten © OpenStreetMap-Mitwirkende, [ODbL](https://opendatacommons.org/licenses/odbl/)
+- Gebäude (LoD2), Adressen, Luftbilder, Höhenmodell, Bäume und Landbedeckung: Geobasis NRW, [Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0)
+- [three.js](https://threejs.org) (MIT-Lizenz), siehe Kopf von `lib/three.module.js`
+- Schriften Barlow und Barlow Condensed (SIL Open Font License 1.1), siehe `fonts/OFL.txt`; sie werden von hier ausgeliefert, nicht von Google
+- Martinshorn und Motor werden im Browser erzeugt
+
+Das Spiel ist ein privates Lernprojekt. Türen ohne Angabe in den Daten sind geschätzt.
