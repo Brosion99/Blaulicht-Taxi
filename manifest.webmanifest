@@ -1,7 +1,7 @@
 {
-  "name": "Streife Münster",
-  "short_name": "Streife MS",
-  "description": "3D-Polizeistreife durch Münster: Die Leitstelle nennt die Adresse, du findest den Weg aus dem Kopf.",
+  "name": "Blaulicht-Taxi",
+  "short_name": "Blaulicht-Taxi",
+  "description": "Mit dem Streifenwagen durch Münster: Die Leitstelle nennt die Adresse, du findest den Weg aus dem Kopf.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

@@ -1,4 +1,4 @@
-// Streife Münster: Offline-Speicher. Immer zuerst aus dem Netz (Updates kommen sofort an),
+// Blaulicht-Taxi: Offline-Speicher. Immer zuerst aus dem Netz (Updates kommen sofort an),
 // ohne Netz aus dem Speicher: Spiel und alle schon besuchten Kartenteile laufen dann auch offline.
 const C = 'sm-v1';
 const CORE = ['./', 'index.html', 'game.js', 'lib/three.module.js', 'fonts/fonts.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];

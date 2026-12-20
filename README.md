@@ -1,4 +1,4 @@
-# Streife Münster
+# Blaulicht-Taxi
 
 3D-Polizeistreife durch ganz Münster, zum Lernen der Straßennamen. Die Leitstelle nennt per Funk eine Adresse, du fährst ohne Navi hin und holst danach Kollegen ab. Läuft im Browser am PC und auf dem Handy.
 
