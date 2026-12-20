@@ -1757,7 +1757,7 @@ function updateEngine(dt) {
   target = Math.min(4400, target);
   ENG.rpm += (target - ENG.rpm) * Math.min(1, dt * (ENG.shiftCd > 0.45 ? 14 : 6));
   const load = ENG.thr * (ENG.shiftCd > 0.5 ? 0.4 : 1);   // kurze Zugkraftunterbrechung beim Schalten
-  setEngine(ENG.node, a, ENG.rpm, load, v, camMode === 1, mapOpen ? ENG.vol * 0.4 : ENG.vol, 0.04);
+  setEngine(ENG.node, a, ENG.rpm, load, v, camMode === 1, REVP.open ? 0 : mapOpen ? ENG.vol * 0.4 : ENG.vol, REVP.open ? 0.12 : 0.04);   // v9z13: Rueckblick = Pause, Motor still
 }
 function engineVolume(dir) {   // Tasten , und .: Motor leiser/lauter
   ENG.vol = Math.min(2, Math.max(0, dir > 0 ? (ENG.vol || 0.06) * 1.26 : ENG.vol / 1.26)); if (ENG.vol < 0.06) ENG.vol = 0;
@@ -2856,7 +2856,9 @@ function setHint(m) {
 }
 function setShadows(on) { sun.castShadow = on; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); try { localStorage.setItem('sm_shadow', on ? 1 : 0); } catch (e) { } }
 function onKey(e) {
-  if (REVP.open) { if (['Enter', 'NumpadEnter', 'Escape', 'Space', 'KeyB'].includes(e.code)) { e.preventDefault(); closeReview(); } return; }
+  // v9z13 (Nutzer 20.12. 19:39): Leertaste ist die Handbremse; wer damit anhaelt, hielt sie noch gedrueckt und die Tastenwiederholung
+  // schloss den Rueckblick sofort wieder (Spiel lief weiter). Weiter nur mit Enter, Esc, B oder dem Knopf, nie per Tastenwiederholung.
+  if (REVP.open) { if (!e.repeat && ['Enter', 'NumpadEnter', 'Escape', 'KeyB'].includes(e.code)) { e.preventDefault(); closeReview(); } return; }
   if (distMenuOpen) { if (e.code === 'Escape') { e.preventDefault(); if (DIST.on.size) openDistMenu(false); } return; }
   if (menuOpen) { if (e.code === 'Escape') { e.preventDefault(); openMenu(false); } return; }
   if (W && $('start').style.display !== 'none' && (e.code === 'Enter' || e.code === 'NumpadEnter') && !$('go').disabled && !$('dsel').contains(document.activeElement)) { e.preventDefault(); $('go').click(); return; }
@@ -3147,9 +3149,13 @@ function trackEdge(dt, check) {   // auf welcher Kante faehrt der Streifenwagen?
   ROUTE.cur = { i: ne.i, d };
 }
 // v9z5 (Nutzer 20.12. 04:00): auf dem Handy ist der Rueckblick eine ganze Seite mit "Weiter" (Spiel pausiert, naechster Funkspruch wartet); am PC Einblendung wie bisher
+function pauseSound(on) {   // v9z13: im Rueckblick (Pause) Martinshorn ausblenden, danach wieder wie vorher
+  const a = ac; if (!a || !hornVolNode) return; const g = hornVolNode.gain, t = a.currentTime;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0 : hornVol, t + (on ? 0.3 : 0.6));
+}
 function closeReview() {
   $('rev').style.display = 'none'; ROUTE.revT = 0;
-  if (!REVP.open) return; REVP.open = false;
+  if (!REVP.open) return; REVP.open = false; pauseSound(false);
   if (mission && !mission.ok && mission.t0) mission.t0 += performance.now() - REVP.t0;
   const f = REVP.pend; REVP.pend = null; if (f) { clearTimeout(nextT); nextT = setTimeout(f, 1200); }
 }
@@ -3158,7 +3164,7 @@ function showReview(r) {
   $('revh').textContent = 'Rückblick' + (r.name ? ' · ' + r.name : '');
   // v9z10 (Nutzer 20.12. 17:54): auch am PC pausiert der Rueckblick das Spiel, weiter erst mit "Weiter" (Enter/Leertaste/Esc/B)
   box.style.display = full ? 'grid' : 'block'; ROUTE.revT = 0;
-  if (!REVP.open) { REVP.open = true; REVP.t0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0; }
+  if (!REVP.open) { REVP.open = true; REVP.t0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0; pauseSound(true); }
   const c = $('revc'), g = c.getContext('2d');
   let Wd = 420, Hd = 300, k = 1;
   if (full) { Wd = Math.max(160, c.clientWidth); Hd = Math.max(100, c.clientHeight); k = Math.min(2, devicePixelRatio || 1); }
