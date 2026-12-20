@@ -14,6 +14,6 @@
 - Gebäude (LoD2), Adressen, Luftbilder, Höhenmodell, Bäume und Landbedeckung: Geobasis NRW, [Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0)
 - [three.js](https://threejs.org) (MIT-Lizenz), siehe Kopf von `lib/three.module.js`
 - Schriften Barlow und Barlow Condensed (SIL Open Font License 1.1), siehe `fonts/OFL.txt`; sie werden von hier ausgeliefert, nicht von Google
-- Martinshorn und Motor werden im Browser erzeugt
+- Martinshorn: eigene Aufnahme (Standard) und im Browser erzeugte Varianten; Motor wird im Browser erzeugt
 
 Das Spiel ist ein privates Lernprojekt. Türen ohne Angabe in den Daten sind geschätzt.

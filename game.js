@@ -1506,12 +1506,10 @@ const SIRENS = [
   { name: 'Kompressor (Martin-Horn)', T: 1.5, kind: 'pn' },
   { name: 'Elektronisch, Landsignal', T: 2.0, kind: 'el' },
 ];
-if (window.SM_PUBLIC) SIRENS.shift();   // oeffentliche Fassung: ohne Aufnahme, nur erzeugte Martinshoerner
-let sirenVar = 0; try { sirenVar = (+localStorage.getItem('sm_siren2') || 0) % SIRENS.length; } catch (e) { }
+let sirenVar = 0; try { sirenVar = (+localStorage.getItem('sm_siren3') || 0) % SIRENS.length; } catch (e) { }
 // Aufnahme: sound/horn.txt = base64(WAV 32 kHz mono). Anschlag 0,754 s, danach nahtlose Schleife ueber 5 Zyklen (7,575 s)
 const HORN = { buf: null, loading: null, loopStart: 0.754, loopEnd: 8.3288, gain: 0.226 };   // v9f: Mittelweg (Nutzer)
 function loadHorn() {
-  if (window.SM_PUBLIC) return null;
   if (HORN.loading) return HORN.loading; const a = audio(); if (!a) return null;
   HORN.loading = fetch('sound/horn.txt').then(r => r.text()).then(t => {
     const bin = atob(t.trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -1622,7 +1620,7 @@ function setSiren(on) {
   }
 }
 function nextSiren() {
-  sirenVar = (sirenVar + 1) % SIRENS.length; try { localStorage.setItem('sm_siren2', sirenVar); } catch (e) { }
+  sirenVar = (sirenVar + 1) % SIRENS.length; try { localStorage.setItem('sm_siren3', sirenVar); } catch (e) { }
   if (siren) { setSiren(false); setTimeout(() => setSiren(true), 120); }
   toast('Martinshorn: ' + SIRENS[sirenVar].name);
 }
@@ -2828,7 +2826,7 @@ function setVoice(name) {
   VOICE.col = VOICE.list.find(x => x !== v && rankVoice(x) >= rankVoice(v) - 10) || VOICE.list.find(x => x !== v) || v;
   try { localStorage.setItem('sm_voice', v.name); } catch (e) { }
 }
-function setSirenVar(i) { sirenVar = i % SIRENS.length; try { localStorage.setItem('sm_siren2', sirenVar); } catch (e) { } if (siren) { setSiren(false); setTimeout(() => setSiren(true), 120); } }
+function setSirenVar(i) { sirenVar = i % SIRENS.length; try { localStorage.setItem('sm_siren3', sirenVar); } catch (e) { } if (siren) { setSiren(false); setTimeout(() => setSiren(true), 120); } }
 // v9z10 (Nutzer 20.12. 17:56): "Fuer offline speichern" - nur auf der GitHub-Seite / in der App (Service Worker, Cache sm-v1).
 // Laedt alle Dateien aus files.json (Pfad, Groesse, Kurz-Hash) in den Cache; danach laeuft das Spiel ohne Netz.
 // Ist schon gespeichert und gibt es online einen neuen Stand, werden nur geaenderte Dateien nachgeladen (im Hintergrund).
