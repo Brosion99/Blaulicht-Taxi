@@ -138,8 +138,8 @@ body.touch #keys{display:none}
 body.touch .touchonly{display:inline}
 body.touch .touchonly.tblock{display:block}
 body.touch .kbdonly{display:none}
-#tc button,#ta button{position:fixed;z-index:2;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:rgba(10,18,32,.5);border:2px solid rgba(255,255,255,.38);color:#fff;border-radius:16px;font:700 16px/1.05 "Barlow Condensed",sans-serif;min-height:0;padding:0}
-#tc button.on,#ta button.on{background:rgba(31,79,160,.88);border-color:var(--acc)}
+#tc button,#ta button,#tr2 button,#tF{position:fixed;z-index:2;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:rgba(10,18,32,.5);border:2px solid rgba(255,255,255,.38);color:#fff;border-radius:16px;font:700 16px/1.05 "Barlow Condensed",sans-serif;min-height:0;padding:0}
+#tc button.on,#ta button.on,#tr2 button.on,#tF.on{background:rgba(31,79,160,.88);border-color:var(--acc)}
 #tl,#tr{bottom:calc(14px + env(safe-area-inset-bottom));width:88px;height:88px;font-size:36px}
 #tl{left:calc(14px + env(safe-area-inset-left))}
 #tr{left:calc(110px + env(safe-area-inset-left))}
@@ -147,27 +147,36 @@ body.touch .kbdonly{display:none}
 #tb{right:calc(108px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:86px;height:88px}
 #thb{right:calc(108px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));width:86px;height:36px;font-size:14px!important}
 #ta{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:calc(100vw - 440px);max-width:430px;pointer-events:none}
-#ta button{position:static;width:50px;height:42px;font-size:14px;border-radius:10px;touch-action:manipulation}
+#ta button,#tr2 button,#tF{position:static;width:50px;height:40px;border-radius:10px;touch-action:manipulation;display:grid;place-items:center}
+.ic{width:30px;height:26px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+/* v9z10 (Nutzer 20.12. 17:54): Symbole statt Woerter; Kamera unten links neben Bremse/zurueck, Strasse/Hilfe/Blaulicht rechts unter dem Tempo, Funk neben dem Funkspruch */
+#tCam{right:calc(202px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:58px;height:58px;display:grid;place-items:center}
+#tCam .ic{width:36px;height:29px}
+#tr2{display:none}
+body.touch.playing #tr2{display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none}
+body.touch #topr.rrow #tr2{flex-direction:row}
+#tlrow{display:flex;align-items:flex-start;gap:5px;pointer-events:none}
+body.touch:not(.playing) #tF{display:none}
+body.touch #tF{width:44px}
 #rot{display:none;position:fixed;inset:0;z-index:7;background:rgba(6,10,20,.94);color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;font:700 26px/1.2 "Barlow Condensed",sans-serif;padding:24px}
 #rot small{font:500 16px "Barlow",sans-serif;color:#c6d2e6}
 @media (orientation:portrait){body.touch.playing #rot{display:flex}}
 #topl{display:none}
 body.touch #topl{display:flex;position:fixed;top:calc(6px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;z-index:2}
-body.touch #topl>#radio{position:static}
+body.touch #tlrow>#radio{position:static}
 body.touch:not(.playing) #ta{display:none}
-body.touch #radio{pointer-events:auto;cursor:pointer;width:min(36vw,360px);padding:5px 10px;border-left-width:3px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body.touch #radio{pointer-events:auto;cursor:pointer;width:min(33vw,330px);padding:5px 10px;border-left-width:3px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 body.touch #radio .lbl{font-size:12px;gap:8px;align-items:center}
 body.touch #radio .lbl::after{content:'▴';color:#9fb6dc;font-size:13px}
 body.touch #radio .msg{font-size:13px;line-height:1.15;margin-top:2px}
 #rsum{display:none}
-body.touch #radio.col{width:auto;max-width:min(33vw,330px)}
+body.touch #radio.col{width:auto;max-width:min(30vw,300px)}
 body.touch #radio.col .lbl::after{content:'▾'}
 body.touch #radio.col .msg{display:none}
 body.touch #radio.col .lbl>span:first-child{display:none}
 body.touch #radio.col #rsum{display:block;flex:1;min-width:0;color:var(--acc);font:700 15px "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.touch #ta{position:static;transform:none;width:auto;max-width:none;display:grid;grid-template-columns:repeat(4,58px);gap:5px;justify-content:start}
-body.touch #ta button{width:58px;height:40px}
-body.touch.tight #ta{gap:4px}body.touch.tight #ta button{height:31px!important}
+body.touch #ta{position:static;transform:none;width:auto;max-width:none;display:flex;gap:5px;justify-content:start}
+body.touch.tight #ta button{height:32px!important}
 #topr{display:none}
 body.touch #topr{display:flex;position:fixed;top:calc(6px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none;z-index:1}
 body.touch #topr>.hud{position:static;transform:none;left:auto;right:auto;top:auto;bottom:auto}
@@ -192,7 +201,7 @@ body.touch #harr{width:26px;height:26px}
 body.touch #sub{bottom:calc(50px + env(safe-area-inset-bottom));font-size:15px;max-width:calc(100vw - 440px)}
 body.touch #note{left:50%;right:auto;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 440px);font-size:14px;text-align:center;border-right:0;border-bottom:3px solid #ff8a7a;padding:3px 10px}
 body.touch #toast{font-size:30px;top:34%}
-#revok{display:none}
+#revok{display:block;width:100%;margin-top:8px;min-height:38px;background:var(--acc);color:#111;border:0;border-radius:6px;font:700 19px "Barlow Condensed",sans-serif;cursor:pointer;pointer-events:auto}
 #revt .res{color:var(--acc);font-weight:700;font-size:17px}
 /* v9z5 (Nutzer 20.12. 04:00): Rueckblick auf dem Handy als ganze Seite mit Weiter */
 body.touch #rev{inset:0;left:0;top:0;bottom:0;width:auto;max-width:none;transform:none;border:0;border-radius:0;box-sizing:border-box;z-index:6;pointer-events:auto;background:#0b1322;
@@ -218,7 +227,7 @@ body.touch #start .card>#plog{order:3}
 body.touch #start .card>#go{order:4;margin-bottom:14px}
 body.touch .card h1{font-size:34px}
 body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
-@media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button{height:36px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
+@media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button,body.touch #tr2 button,body.touch #tF{height:36px}#tCam{right:calc(188px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:52px;height:52px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
 </style>
 <link rel="stylesheet" href="fonts/fonts.css">
 </head>
@@ -233,16 +242,18 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div id="tc" aria-label="Touch-Steuerung">
 <button id="tl" aria-label="Links lenken">◀</button><button id="tr" aria-label="Rechts lenken">▶</button>
 <button id="tb" aria-label="Bremse, rückwärts">Bremse<br>zurück</button><button id="tg" aria-label="Gas">Gas</button><button id="thb" aria-label="Handbremse">Handbremse</button>
-<div id="ta"><button data-a="Menu" id="tM">Menü</button><button data-a="KeyH" id="tH">Blaulicht</button><button data-a="KeyT">Hilfe</button><button data-a="KeyM">Karte</button><button data-a="KeyF">Funk</button><button data-a="KeyC">Kamera</button><button data-a="KeyR">Straße</button><button data-a="KeyX">Neu</button></div>
+<div id="ta"><button data-a="Menu" id="tM" aria-label="Menü"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button data-a="KeyM" id="tMap" aria-label="Karte"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button><button data-a="KeyX" id="tX" aria-label="Neuer Einsatz (diesen überspringen)"><svg class="ic" viewBox="0 0 30 24" aria-hidden="true"><path d="M9 21.5s-6-5.6-6-10.3a6 6 0 0 1 12 0c0 4.7-6 10.3-6 10.3z"/><circle cx="9" cy="11.2" r="2.2"/><path d="M18 7.5l6 4.5-6 4.5z" fill="currentColor"/><path d="M26.5 7.5v9"/></svg></button></div>
+<div id="tr2"><button data-a="KeyR" id="tR" aria-label="Zurück auf die Straße"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M17.5 22 20.5 2.5M27 22 25 2.5"/><path d="M22.4 20v-3M22.6 13.5v-2.6M22.8 7.6V5.4" stroke-width="1.6"/><path d="M2.5 20v-3.6l1.6-3.4h5.8l1.6 3.4V20z"/><path d="M4 20v1.8M10 20v1.8"/><path d="M7 10.5C7 6.5 10.5 4 15 4.6"/><path d="M12.6 2.4l2.8 2.2-2.4 2.5"/></svg></button><button data-a="KeyT" id="tT" aria-label="Hilfe"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 12s4.6-7 12-7 12 7 12 7-4.6 7-12 7S2 12 2 12z"/><path d="M11.6 10.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5"/><circle cx="14" cy="16.6" r=".4" fill="currentColor"/></svg></button><button data-a="KeyH" id="tH" aria-label="Blaulicht und Martinshorn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 19v-5.5a5.5 5.5 0 0 1 11 0V19z" fill="#4d8dff"/><path d="M4 19h16v2.6H4z" fill="currentColor"/><path d="M12 2.5V5M4.6 5.6l1.8 1.8M19.4 5.6 17.6 7.4M1.8 12.5h2.4M19.8 12.5h2.4"/></svg></button></div>
+<button data-a="KeyF" id="tF" aria-label="Funkspruch wiederholen"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M3 9.5h3.5L11 6v12l-4.5-3.5H3z" fill="currentColor"/><path d="M15.2 8.2a5.2 5.2 0 1 1 0 7.6"/><path d="M14.2 4l1 4.2 4.1-1.1"/></svg></button><button data-a="KeyC" id="tCam" aria-label="Kamera wechseln"><svg class="ic" viewBox="0 0 30 24" aria-hidden="true"><path d="M2.5 8.5h4l1.8-2.6h6.4l1.8 2.6h4V19h-18z"/><circle cx="11.5" cy="13.6" r="3"/><path d="M22.5 5h5.5M26 3l2 2-2 2M28 10.5h-5.5M24.5 8.5l-2 2 2 2" stroke-width="1.7"/></svg></button>
 </div>
 <div id="rot">Bitte das Handy quer halten<small>Die Fahrt geht im Querformat weiter.</small></div>
-<div id="topr"></div><div id="topl"></div><div id="topc"></div>
+<div id="topr"></div><div id="topl"><div id="tlrow"></div></div><div id="topc"></div>
 <div id="toast" class="hud"></div>
 <div id="note" class="hud" role="status"></div>
 <div id="sub" class="hud"></div>
 <div id="fade" class="hud"></div>
 <div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <b>Doppelklick = Teleport</b> · M schließt</span><span class="touchonly">zwei Finger = zoomen · <b>doppelt tippen = Teleport</b></span><br><small>Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
-<div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter</button></div>
+<div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
 <div class="mhead"><h2 id="gmh">Menü</h2><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
 <div class="mbody">
@@ -267,6 +278,10 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div class="opt"><label for="gtouch">Touch-Knöpfe zeigen</label><input type="checkbox" id="gtouch"></div>
 <div class="opt" id="gfsrow"><label for="gfs">Vollbild <small class="touchonly">(startet auf dem Handy automatisch, quer)</small></label><input type="checkbox" id="gfs"></div>
 </section>
+<section id="goffsec" style="display:none"><h3>Offline</h3>
+<div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
+<p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
+</section>
 <section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
@@ -282,7 +297,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <p style="margin-bottom:4px">Einsatzentfernung</p>
 <div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button></div>
 <button id="dsel">Stadtteile: alle</button>
-<p class="touchonly tblock" style="margin:0 0 12px;color:#ffd23f;font-weight:600">Auf dem Handy: quer halten. Links lenken, rechts Gas und Bremse, unten Horn, Hilfe, Karte und mehr. Menü oben rechts.</p>
+<p class="touchonly tblock" style="margin:0 0 12px;color:#ffd23f;font-weight:600">Auf dem Handy: quer halten. Links lenken, rechts Gas und Bremse. Oben links Menü, Karte und neuer Einsatz, rechts unter dem Tempo Straße, Hilfe und Blaulicht.</p>
 <div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div>
 <button id="go" disabled>Dienst beginnen</button>
 <p class="note" style="margin:10px 0 8px">Neu: Du holst vier Kollegen ab, dann folgen zwei Einsätze. Der Funk klappt sich ein (Klick hält ihn offen), der Straßenname steht oben in der Mitte, die Rückansicht kommt nach 2 s Rückwärtsfahrt. Läuft auch auf dem Handy.</p>

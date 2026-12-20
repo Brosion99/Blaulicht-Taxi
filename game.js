@@ -2829,8 +2829,68 @@ function setVoice(name) {
   try { localStorage.setItem('sm_voice', v.name); } catch (e) { }
 }
 function setSirenVar(i) { sirenVar = i % SIRENS.length; try { localStorage.setItem('sm_siren2', sirenVar); } catch (e) { } if (siren) { setSiren(false); setTimeout(() => setSiren(true), 120); } }
+// v9z10 (Nutzer 20.12. 17:56): "Fuer offline speichern" - nur auf der GitHub-Seite / in der App (Service Worker, Cache sm-v1).
+// Laedt alle Dateien aus files.json (Pfad, Groesse, Kurz-Hash) in den Cache; danach laeuft das Spiel ohne Netz.
+// Ist schon gespeichert und gibt es online einen neuen Stand, werden nur geaenderte Dateien nachgeladen (im Hintergrund).
+const OFF = { ok: !!window.SM_PUBLIC && 'caches' in window && 'serviceWorker' in navigator, busy: false, done: 0, total: 0, err: '' };
+const offGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.', ',') + ' MB';
+function offUI() {
+  if (!OFF.ok) return; $('goffsec').style.display = '';
+  const saved = offGet('sm_offv'), t = +offGet('sm_offt') || 0, sz = +offGet('sm_offsz') || 0, b = $('goff');
+  $('goffdel').style.display = saved && !OFF.busy ? '' : 'none'; b.disabled = OFF.busy;
+  b.textContent = OFF.busy ? 'Lädt …' : saved ? 'Jetzt aktualisieren' : 'Für offline speichern';
+  $('goffst').textContent = OFF.busy ? `Lade ${OFF.total ? Math.floor(OFF.done / OFF.total * 100) : 0} % (${mb(OFF.done)} von ${mb(OFF.total)}). Das Spiel kann dabei weiterlaufen.`
+    : OFF.err ? `Abgebrochen: ${OFF.err}. Bei Netz nochmal tippen, schon Geladenes bleibt.`
+    : saved ? `Gespeichert: ganze Stadt (${mb(sz)}), Stand ${new Date(t).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}. Das Spiel läuft auch ohne Internet, neue Versionen kommen online automatisch nach.`
+    : 'Lädt die ganze Stadt (gut 180 MB) einmal aufs Gerät. Danach läuft das Spiel ohne Internet, Neuerungen kommen online automatisch nach. Am besten im WLAN.';
+}
+async function offlineSave(quiet) {
+  if (!OFF.ok || OFF.busy) return; OFF.busy = true; OFF.err = ''; OFF.done = OFF.total = 0; offUI();
+  try {
+    const list = await (await fetch('files.json', { cache: 'no-store' })).json();
+    let map = {}; try { map = JSON.parse(offGet('sm_offmap') || '{}'); } catch (e) { }
+    const todo = list.files.filter(f => map[f[0]] !== f[2]);
+    OFF.total = todo.reduce((s, f) => s + f[1], 0);
+    try { const e = navigator.storage && await navigator.storage.estimate(); if (e && e.quota && e.quota - e.usage < OFF.total * 1.1) throw new Error('zu wenig Speicher auf dem Gerät'); } catch (e) { if (/Speicher/.test(e.message)) throw e; }
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { }
+    const c = await caches.open('sm-v1'); let i = 0, last = 0;
+    const save = () => { try { localStorage.setItem('sm_offmap', JSON.stringify(map)); } catch (e) { } };
+    const worker = async () => {
+      while (i < todo.length) {
+        const [p, sz, h] = todo[i++], url = new URL(p, location.href).href;
+        const r = await fetch(url, { cache: 'no-cache', headers: { 'x-sm-off': '1' } });   // am Service Worker vorbei, wir speichern selbst
+        if (!r.ok) throw new Error(`${p}: ${r.status}`);
+        await c.put(url, r); map[p] = h; OFF.done += sz;
+        if (performance.now() - last > 400) { last = performance.now(); offUI(); save(); }
+      }
+    };
+    await Promise.all([0, 1, 2, 3].map(worker));
+    const keep = new Set(list.files.map(f => f[0]));
+    for (const p of Object.keys(map)) if (!keep.has(p)) { delete map[p]; c.delete(new URL(p, location.href).href).catch(() => { }); }
+    save();
+    try { localStorage.setItem('sm_offv', list.v); localStorage.setItem('sm_offt', Date.now()); localStorage.setItem('sm_offsz', list.files.reduce((s, f) => s + f[1], 0)); } catch (e) { }
+    if (todo.length) toast(quiet ? 'Offline-Daten aktualisiert' : 'Ganze Stadt offline gespeichert');
+  } catch (e) { OFF.err = navigator.onLine === false ? 'kein Internet' : (e && e.message) || 'Fehler'; if (!quiet) toast('Offline-Speichern abgebrochen'); }
+  OFF.busy = false; offUI();
+}
+async function offlineDelete() {
+  if (OFF.busy) return;
+  try { const c = await caches.open('sm-v1'), map = JSON.parse(offGet('sm_offmap') || '{}'); await Promise.all(Object.keys(map).map(p => c.delete(new URL(p, location.href).href))); } catch (e) { }
+  for (const k of ['sm_offv', 'sm_offt', 'sm_offsz', 'sm_offmap']) try { localStorage.removeItem(k); } catch (e) { }
+  toast('Offline-Daten gelöscht'); offUI();
+}
+if (OFF.ok) {
+  $('goff').onclick = () => offlineSave(false); $('goffdel').onclick = offlineDelete; offUI();
+  // schon gespeichert: online neuen Stand pruefen und nur Geaendertes nachladen
+  setTimeout(async () => {
+    if (!offGet('sm_offv') || navigator.onLine === false) return;
+    try { const l = await (await fetch('files.json', { cache: 'no-store' })).json(); if (l.v !== offGet('sm_offv')) offlineSave(true); } catch (e) { }
+  }, 20000);
+}
 function syncMenu() {
   if (!menuOpen) return;
+  offUI();
   const n = DIST.on.size, all = DIST.l.filter(L => L.use).length;
   $('gdist').textContent = !all ? 'nicht verfügbar' : (n >= all ? `alle ${all} gewählt` : `${n} von ${all} gewählt`) + ' – ändern';
   for (const x of $('gdiff').children) x.setAttribute('aria-pressed', +x.dataset.d === diff);
@@ -3009,8 +3069,9 @@ function closeReview() {
 function showReview(r) {
   if (!r) return; const box = $('rev'), full = TOUCH_UI; REVP.r = r;
   $('revh').textContent = 'Rückblick' + (r.name ? ' · ' + r.name : '');
-  if (full) { box.style.display = 'grid'; ROUTE.revT = 0; if (!REVP.open) { REVP.open = true; REVP.t0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0; } }
-  else { box.style.display = 'block'; ROUTE.revT = 11; }
+  // v9z10 (Nutzer 20.12. 17:54): auch am PC pausiert der Rueckblick das Spiel, weiter erst mit "Weiter" (Enter/Leertaste/Esc/B)
+  box.style.display = full ? 'grid' : 'block'; ROUTE.revT = 0;
+  if (!REVP.open) { REVP.open = true; REVP.t0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0; }
   const c = $('revc'), g = c.getContext('2d');
   let Wd = 420, Hd = 300, k = 1;
   if (full) { Wd = Math.max(160, c.clientWidth); Hd = Math.max(100, c.clientHeight); k = Math.min(2, devicePixelRatio || 1); }
@@ -3118,9 +3179,11 @@ function setTouchUI(on, save) {
   // v9z3 (Nutzer 20.12. 03:13): auf dem Handy oben rechts Punkte, Tempo, Strassenname untereinander; oben links Funk (einklappbar) + Knoepfe
   // v9z4 (Nutzer 20.12. 03:40): Strassenname (+ Stadtteil, Pfeil-Hilfe) oben in der Mitte, rechts nur kleine Punkte + Tempo
   for (const id of ['stat', 'dash']) (on ? $('topr') : document.body).append($(id));
+  // v9z10 (Nutzer 20.12. 17:54): Strasse/Hilfe/Blaulicht als Symbole rechts unter dem Tempo, Funk-Wiederholen neben dem Funkspruch
+  (on ? $('topr') : $('tc')).append($('tr2'));
   // v9z9 (Nutzer 20.12. 17:22): auch am PC Strassenname (+ Stadtteil, Pfeil-Hilfe) oben in der Mitte
   $('topc').append($('street'), $('dnow'), $('hint'));
-  if (on) $('topl').append($('radio'), $('ta')); else { $('c').after($('radio')); $('tc').append($('ta')); }
+  if (on) { $('tlrow').append($('radio'), $('tF')); $('topl').append($('ta')); } else { $('c').after($('radio')); $('tc').append($('ta'), $('tF')); }
   FUNKP.pin = funkPinGet(); if (FUNKP.pin) FUNKP.col = false;
   $('radio').classList.toggle('col', FUNKP.col); $('radio').style.maxWidth = '';
   if (!on) for (const k of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']) keys[k] = false;
@@ -3154,7 +3217,11 @@ function fitRadio() {
 function placeTopc() {
   const c = $('topc'), rd = $('radio'), w = c.offsetWidth;
   if (!TOUCH_UI) rd.style.maxWidth = Math.max(280, Math.min(460, Math.floor(innerWidth / 2 - Math.max(w / 2, 170) - 30))) + 'px';
-  const r = rd.getBoundingClientRect(), R = $(TOUCH_UI ? 'topr' : 'stat').getBoundingClientRect().left;
+  if (TOUCH_UI) {   // rechte Symbolspalte unter dem Tempo; reicht der Platz bis zum Gaspedal nicht, liegen die drei Symbole nebeneinander
+    const tp = $('topr'); tp.classList.remove('rrow'); const g = $('tg').getBoundingClientRect();
+    if (g.height && $('tr2').getBoundingClientRect().bottom > g.top - 6) tp.classList.add('rrow');
+  }
+  const r = (TOUCH_UI ? $('tlrow') : rd).getBoundingClientRect(), R = $(TOUCH_UI ? 'topr' : 'stat').getBoundingClientRect().left;
   const x = Math.round(Math.min(Math.max(innerWidth / 2, r.right + (TOUCH_UI ? 8 : 14) + w / 2), Math.max(innerWidth / 2, R - 8 - w / 2)));
   c.style.left = x === Math.round(innerWidth / 2) ? '' : x + 'px';
 }
@@ -3181,7 +3248,7 @@ function touchUI() {
     el.addEventListener('contextmenu', e => e.preventDefault());
   };
   hold($('tl'), 'KeyA'); hold($('tr'), 'KeyD'); hold($('tg'), 'KeyW'); hold($('tb'), 'KeyS'); hold($('thb'), 'Space');
-  for (const b of $('ta').querySelectorAll('button')) {
+  for (const b of document.querySelectorAll('#tc [data-a]')) {
     b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.a === 'Menu') { if (W && $('start').style.display === 'none') openMenu(!menuOpen); } else onKey({ code: b.dataset.a, preventDefault() { } }); });
     b.addEventListener('contextmenu', e => e.preventDefault());
   }
@@ -3204,7 +3271,7 @@ function loop(t) {
   const paused = mapOpen || distMenuOpen || menuOpen || REVP.open;
   if (!paused) physics(dt);
   updateCarLights();
-  if (TOUCH_UI) $('tH').classList.toggle('on', !!siren);
+  if (TOUCH_UI) { $('tH').classList.toggle('on', !!siren); $('tT').classList.toggle('on', hintMode > 0); }
   if (t - (loop.tc || 0) > 250) { loop.tc = t; placeTopc(); }
   if (ROUTE.revT > 0 && (ROUTE.revT -= dt) <= 0) $('rev').style.display = 'none';
   updateCam(dt);

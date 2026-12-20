@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="36%" r="78%"><stop offset="0" stop-color="#2a5aa6"/><stop offset="1" stop-color="#0d2142"/></radialGradient>
+ <radialGradient id="glow" r="50%"><stop offset="0" stop-color="#a9c9ff" stop-opacity=".95"/><stop offset=".3" stop-color="#3d7bff" stop-opacity=".6"/><stop offset="1" stop-color="#3d7bff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d3e0"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2459b8"/><stop offset="1" stop-color="#173c82"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#45679a"/><stop offset="1" stop-color="#14213a"/></linearGradient>
+ <linearGradient id="dome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc1ff"/><stop offset=".45" stop-color="#3f7dff"/><stop offset="1" stop-color="#1d4fd6"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<!-- Blaulicht-Schein -->
+<circle cx="166" cy="148" r="96" fill="url(#glow)"/>
+<circle cx="346" cy="148" r="96" fill="url(#glow)"/>
+<!-- Dach / Kabine -->
+<path d="M186 178 H326 Q338 178 344 190 L372 250 H140 L168 190 Q174 178 186 178 Z" fill="url(#silver)"/>
+<path d="M192 190 H320 Q328 190 332 198 L354 244 H158 L180 198 Q184 190 192 190 Z" fill="url(#glass)"/>
+<path d="M196 196 H250 L226 240 H170 Z" fill="#ffffff" opacity=".12"/>
+<!-- Dachbalken: Blaulichter links/rechts, TAXI-Schild in der Mitte -->
+<rect x="146" y="166" width="220" height="16" rx="7" fill="#1b2336"/>
+<path d="M146 170 V150 Q146 132 164 132 H178 Q194 132 194 150 V170 Z" fill="url(#dome)"/>
+<path d="M318 170 V150 Q318 132 334 132 H348 Q366 132 366 150 V170 Z" fill="url(#dome)"/>
+<rect x="154" y="138" width="10" height="20" rx="5" fill="#fff" opacity=".55"/>
+<rect x="326" y="138" width="10" height="20" rx="5" fill="#fff" opacity=".55"/>
+<rect x="200" y="114" width="112" height="56" rx="9" fill="#ffffff" stroke="#173c82" stroke-width="5"/>
+<text x="256" y="158" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="46" fill="#173c82" letter-spacing="1">TAXI</text>
+<!-- Motorhaube (silber), Neonstreifen, Unterteil (blau) -->
+<path d="M140 250 H372 Q404 252 410 284 V300 H102 V284 Q108 252 140 250 Z" fill="url(#silver)"/>
+<rect x="102" y="298" width="308" height="10" fill="#d7f200"/>
+<path d="M102 306 H410 V352 Q410 366 396 366 H116 Q102 366 102 352 Z" fill="url(#blue)"/>
+<!-- Scheinwerfer, Kühlergrill -->
+<path d="M118 270 Q118 262 128 262 H182 Q190 262 188 270 L184 286 Q182 292 174 292 H124 Q118 292 118 286 Z" fill="#fff8d8" stroke="#8a96a8" stroke-width="3"/>
+<path d="M394 270 Q394 262 384 262 H330 Q322 262 324 270 L328 286 Q330 292 338 292 H388 Q394 292 394 286 Z" fill="#fff8d8" stroke="#8a96a8" stroke-width="3"/>
+<rect x="204" y="268" width="104" height="24" rx="7" fill="#1b2336"/>
+<path d="M214 280 H298" stroke="#3a4760" stroke-width="3"/>
+<!-- Kennzeichen -->
+<rect x="212" y="320" width="88" height="28" rx="4" fill="#ffffff" stroke="#111" stroke-width="2.5"/>
+<rect x="212" y="320" width="11" height="28" rx="2" fill="#1f4fa0"/>
+<text x="262" y="342" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="22" fill="#111">MS-P 110</text>
+<!-- Nebelscheinwerfer -->
+<rect x="122" y="322" width="44" height="12" rx="6" fill="#e6eefb" opacity=".85"/>
+<rect x="346" y="322" width="44" height="12" rx="6" fill="#e6eefb" opacity=".85"/>
+<!-- Räder -->
+<rect x="116" y="360" width="52" height="38" rx="10" fill="#0c111b"/>
+<rect x="344" y="360" width="52" height="38" rx="10" fill="#0c111b"/>
+</svg>
