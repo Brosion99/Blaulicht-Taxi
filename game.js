@@ -553,6 +553,37 @@ function signCanvas(code) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const SIG = { red: null, yellow: null, green: null };
+// v9z12 (Nutzer 20.12.: Elisabethstrasse hat an beiden Enden eine Schranke, man kam nicht hinein): Schranken auf Fahrstrassen
+// (world.lg: Drehpunkt A, Ende B) oeffnen sich, wenn der Streifenwagen kommt, und schliessen hinter ihm. Ohne Kollision.
+const LGATE = { mesh: null, g: [], t: 0 };
+function initLiftGates() {
+  const L = W.lg || []; if (!L.length) return;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4; const cx = cv.getContext('2d');
+  for (let i = 0; i < 8; i++) { cx.fillStyle = i % 2 ? '#f0f0f0' : '#c8102e'; cx.fillRect(i * 8, 0, 8, 4); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
+  const geo = new THREE.BoxGeometry(1, 0.11, 0.07); geo.translate(0.5, 0, 0);
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map: tex }), L.length);
+  m.castShadow = true; m.frustumCulled = false;
+  LGATE.g = L.map(([ax, az, bx, bz]) => ({ ax, az, bx, bz, cx: (ax + bx) / 2, cz: (az + bz) / 2, len: Math.hypot(bx - ax, bz - az), yaw: Math.atan2(-(bz - az), bx - ax),
+    y: surfAt(ax, az, -1e3) + 1.01, o: 0, set: -1 }));
+  LGATE.mesh = m; scene.add(m); updateLiftGates(0, true);
+}
+function updateLiftGates(dt, all) {
+  if (!LGATE.mesh) return;
+  const M = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4(), sp = Math.abs(st.v); let ch = false;
+  for (let i = 0; i < LGATE.g.length; i++) {
+    const g = LGATE.g[i], d = Math.hypot(g.cx - st.x, g.cz - st.z);
+    if (!all && d > 120 && g.o === 0 && g.set === 0) continue;
+    const want = d < 9 + sp * 1.3 ? 1 : (d > 16 + sp * 1.3 ? 0 : (g.o > 0.5 ? 1 : 0));   // oeffnet ca. 1,3 s vor der Ankunft
+    const o = want ? Math.min(1, g.o + dt / 1.1) : Math.max(0, g.o - dt / 2.2);
+    if (o === g.o && g.set === o && !all) continue;
+    g.o = o; g.set = o; ch = true;
+    const a = (1 - Math.cos(o * Math.PI)) / 2 * 1.4;   // bis ca. 80 Grad
+    M.makeTranslation(g.ax, g.y, g.az); M.multiply(R.makeRotationY(g.yaw)); M.multiply(R.makeRotationZ(a)); M.multiply(S.makeScale(g.len, 1, 1));
+    LGATE.mesh.setMatrixAt(i, M);
+  }
+  if (ch) LGATE.mesh.instanceMatrix.needsUpdate = true;
+}
 function buildProps() {
   const by = new Map();
   const PY = W.py || {};   // v9t: Hoehe von Masten/Schildern auf Bruecken, Daemmen, in Einschnitten
@@ -740,11 +771,12 @@ function initTraffic() {
   const E = W.net.map((e, k) => { const p = e.slice(6); const cum = [0]; for (let i = 2; i < p.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1])); return { f: e[0], t: e[1], ow: e[2], cw: e[3], v: e[4] / 3.6, lanes: e[5], p, cum, L: cum[cum.length - 1], eh: EH[k] && EH[k].length === p.length / 2 ? EH[k] : null }; });
   const out = new Map(); const add = (n, x) => { let l = out.get(n); if (!l) out.set(n, l = []); l.push(x); };
   // v9l: Kanten mit Sperren aus OSM (Poller, Schranken, Tore) sind fuer Autos gesperrt (NPCs und Routenberechnung)
+  // v9z12: Schranken (dritter Wert 1) oeffnen sich fuer den Streifenwagen: Kante nur fuer NPCs gesperrt (e.lg), Route darf durch
   if (W.bars && W.bars.length) {
-    const bg = new Map(), BC = 40; for (const [x, z] of W.bars) { const k = Math.floor(x / BC) * 100000 + Math.floor(z / BC); let l = bg.get(k); if (!l) bg.set(k, l = []); l.push([x, z]); }
+    const bg = new Map(), BC = 40; for (const [x, z, lg] of W.bars) { const k = Math.floor(x / BC) * 100000 + Math.floor(z / BC); let l = bg.get(k); if (!l) bg.set(k, l = []); l.push([x, z, lg]); }
     for (const e of E) { const p = e.p; for (let i = 0; i < p.length && !e.blocked; i += 2) { const cx = Math.floor(p[i] / BC), cz = Math.floor(p[i + 1] / BC);
-      for (let a = -1; a <= 1 && !e.blocked; a++) for (let b = -1; b <= 1 && !e.blocked; b++) for (const [x, z] of bg.get((cx + a) * 100000 + cz + b) || []) {
-        for (let j = 2; j < p.length; j += 2) { if (pdist(x, z, p[j - 2], p[j - 1], p[j], p[j + 1]) < 0.6) { e.blocked = true; break; } } if (e.blocked) break; } } }
+      for (let a = -1; a <= 1 && !e.blocked; a++) for (let b = -1; b <= 1 && !e.blocked; b++) for (const [x, z, lg] of bg.get((cx + a) * 100000 + cz + b) || []) {
+        for (let j = 2; j < p.length; j += 2) { if (pdist(x, z, p[j - 2], p[j - 1], p[j], p[j + 1]) < 0.6) { if (lg === 1) e.lg = true; else e.blocked = true; break; } } if (e.blocked) break; } } }
   }
   E.forEach((e, i) => { if (e.blocked) return; add(e.f, [i, 1]); if (!e.ow) add(e.t, [i, -1]); });
   const grid = new Map(); const GC = 150;
@@ -772,6 +804,7 @@ function spawnCar(px, pz, rmin, rmax) {
     const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
     const l = grid.get(Math.floor(x / GC) * 100000 + Math.floor(z / GC)); if (!l || !l.length) continue;
     const i = l[Math.floor(Math.random() * l.length)], e = E[i];
+    if (e.lg) continue;                                                 // v9z12: hinter Schranken keine NPC-Autos
     if (e.v < 3 && Math.random() < 0.8) continue;                       // Spielstrassen kaum befahren
     if (e.v < 9 && e.lanes < 2 && Math.random() < 0.5) continue;        // Wohnstrassen weniger Verkehr als Hauptstrassen
     const dir = e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1);
@@ -816,7 +849,7 @@ function updateTraffic(dt, px, pz) {
     c.s += c.v * dt;
     while (c.s > e.L) {
       c.s -= e.L; const end = c.dir > 0 ? e.t : e.f;
-      let nx = (out.get(end) || []).filter(([i, d]) => !(i === c.e && d === -c.dir) && turnOk(c.e, i));   // v9l: Abbiegeverbote auch fuer NPCs
+      let nx = (out.get(end) || []).filter(([i, d]) => !(i === c.e && d === -c.dir) && turnOk(c.e, i) && !E[i].lg);   // v9l: Abbiegeverbote auch fuer NPCs
       if (!nx.length) nx = [[c.e, -c.dir]];
       const pick = nx[Math.floor(Math.random() * nx.length)]; c.e = pick[0]; c.dir = pick[1]; e = E[c.e];
     }
@@ -947,7 +980,7 @@ function spawnBike(px, pz, rmin, rmax) {
   for (let tries = 0; tries < 15; tries++) {
     const a = Math.random() * Math.PI * 2, r = rmin + Math.random() * (rmax - rmin), x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
     const g = grid.get(Math.floor(x / GC) * 100000 + Math.floor(z / GC)); if (!g || !g.length) continue;
-    const i = g[Math.floor(Math.random() * g.length)], e = E[i]; if (e.v > 16 || BIKES.nb.has(i)) continue;   // nicht auf Schnellstrassen
+    const i = g[Math.floor(Math.random() * g.length)], e = E[i]; if (e.v > 16 || BIKES.nb.has(i) || e.lg) continue;   // nicht auf Schnellstrassen
     return Object.assign(look, { e: i, s: Math.random() * e.L, dir: e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1) });
   }
   return null;
@@ -977,7 +1010,7 @@ function updateBikes(dt, px, pz) {
       const { E, out } = TRAFFIC.net; let ed = E[b.e]; b.s += b.cv * dt;
       while (b.s > ed.L) {
         b.s -= ed.L; const end = b.dir > 0 ? ed.t : ed.f;
-        let nx = (out.get(end) || []).filter(([i, d]) => !(i === b.e && d === -b.dir) && E[i].v <= 16 && !BIKES.nb.has(i)); if (!nx.length) nx = [[b.e, -b.dir]];
+        let nx = (out.get(end) || []).filter(([i, d]) => !(i === b.e && d === -b.dir) && E[i].v <= 16 && !BIKES.nb.has(i) && !E[i].lg); if (!nx.length) nx = [[b.e, -b.dir]];
         const pk = nx[Math.floor(Math.random() * nx.length)]; b.e = pk[0]; b.dir = pk[1]; ed = E[b.e];
       }
       const yo0 = b.yo || 0; b.yo = yo0 + Math.max(-0.6 * dt, Math.min(0.6 * dt, (yl ? 0.35 : 0) - yo0));
@@ -1403,13 +1436,14 @@ try { camMode = (+localStorage.getItem('sm_cam') || 0) % 3; showStreet = localSt
 function physics(dt) {
   const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown;
   const lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
-  // v9w7 (Nutzer 18.12. 23:45): bis 160 km/h vorwaerts, 50 km/h rueckwaerts. Anfahren wie bisher (0-50 ca. 2,2 s), 0-100 ca. 5,5 s, 0-160 ca. 18 s
+  // v9w7 (Nutzer 18.12. 23:45): bis 160 km/h vorwaerts, rueckwaerts seit v9z12 80 km/h. Anfahren wie bisher (0-50 ca. 2,2 s), 0-100 ca. 5,5 s, 0-160 ca. 18 s
   if (up) st.v += (st.v < 0 ? 20 : 7.0 * (1 - Math.pow(Math.max(0, st.v) / 46, 1.2))) * dt;
   // v9w8 (Nutzer 23:47): staerker bremsen, 13 -> 20 m/s^2 (aus 100 km/h ca. 1,4 s / 19 m, aus 160 km/h ca. 2,2 s / 49 m)
-  if (dn) st.v -= (st.v > 0 ? 20 : 5 * (1 - Math.min(1, -st.v / 18))) * dt;
+  // v9z12 (Nutzer 20.12.): rueckwaerts bis 80 km/h (vorher 50). Zugkraft rueckwaerts faellt bis 22,2 m/s auf 0 (0-50 ca. 3,4 s, 0-80 ca. 10 s)
+  if (dn) st.v -= (st.v > 0 ? 20 : 5 * (1 - Math.min(1, Math.pow(-st.v / 23.5, 1.6)))) * dt;
   if (!up && !dn) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (1.2 + Math.abs(st.v) * 0.04) * dt);
   if (hb) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), 16 * dt);
-  st.v = Math.max(-50 / 3.6, Math.min(160 / 3.6, st.v));
+  st.v = Math.max(-80 / 3.6, Math.min(160 / 3.6, st.v));
   const target = (lf ? 1 : 0) - (rt ? 1 : 0);
   // v9f: Lenkung ruhiger (Nutzer). Vito-Radstand 3,20 m, Einschlag max. ca. 0,55 rad (Wendekreis ca. 12 m);
   // mit dem Tempo deutlich weniger Einschlag, Lenkrad dreht langsamer ein als zurueck
@@ -1471,6 +1505,17 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 // zurueck nach vorn erst mit Gas (W) oder sobald der Wagen vorwaerts rollt, damit sie beim Rangieren im Stand nicht hin und her springt
 // v9z2 (Nutzer 20.12. 02:18): erst nach 2,5 s Rueckwaertsfahrt umschalten, kurzes Zuruecksetzen behaelt die normale Ansicht
 let camRev = 0, camRevT = 0, revHold = 0;
+// v9z12 (Nutzer 20.12.): Kamera mit Wischen (Touch) bzw. Ziehen (Maus) frei schwenken; beim Fahren dreht sie zurueck nach vorn/hinten
+const CAMO = { yaw: 0, el: 0, drag: null };
+canvas.addEventListener('pointerdown', e => {
+  if (!document.body.classList.contains('playing') || mapOpen || menuOpen || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (CAMO.drag) return; CAMO.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { }
+});
+canvas.addEventListener('pointermove', e => {
+  const d = CAMO.drag; if (!d || d.id !== e.pointerId) return;
+  CAMO.yaw += (e.clientX - d.x) * 0.006; CAMO.el = Math.max(-0.3, Math.min(1, CAMO.el - (e.clientY - d.y) * 0.004)); d.x = e.clientX; d.y = e.clientY;
+});
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, e => { if (CAMO.drag && CAMO.drag.id === e.pointerId) CAMO.drag = null; });
 const REV_DELAY = 2.0;    // Nutzer 20.12. 17:24: 2 s (vorher 2,5)
 function updateCam(dt, snap) {
   if (window.__freeCam) { const [p, l] = window.__freeCam; camera.position.set(...p); camera.lookAt(...l); car.visible = true; return; }
@@ -1478,13 +1523,18 @@ function updateCam(dt, snap) {
   if (st.v < -0.5 && !upk) revHold += dt; else if (upk || st.v > -0.2) revHold = 0;
   if (revHold >= REV_DELAY) camRevT = 1; else if (upk || st.v > 0.5 || (snap && st.v >= 0)) camRevT = 0;
   camRev = snap ? camRevT : camRev + (camRevT - camRev) * Math.min(1, dt * 3.2);
-  const sr = camRev * camRev * (3 - 2 * camRev), ha = st.h + Math.PI * sr;
+  if (snap) { CAMO.yaw = CAMO.el = 0; }
+  else if (!CAMO.drag && Math.abs(st.v) > 1) {   // beim Fahren zurueck in die Standardrichtung (kuerzester Weg)
+    CAMO.yaw = Math.atan2(Math.sin(CAMO.yaw), Math.cos(CAMO.yaw)); const kd = Math.exp(-dt * 1.6); CAMO.yaw *= kd; CAMO.el *= kd;
+    if (Math.abs(CAMO.yaw) < 1e-3) CAMO.yaw = 0; if (Math.abs(CAMO.el) < 1e-3) CAMO.el = 0;
+  }
+  const sr = camRev * camRev * (3 - 2 * camRev), ha = st.h + Math.PI * sr + CAMO.yaw, el = CAMO.el;
   const fx = -Math.sin(ha), fz = -Math.cos(ha);
   let p, l;
   const cy = st.y, tg = Math.tan(st.pitch) * Math.cos(Math.PI * sr);   // v9t: Kamera folgt der Hoehe und Neigung
-  if (camMode === 0) { p = new THREE.Vector3(st.x - fx * 9, 3.8 + cy - tg * 9, st.z - fz * 9); l = new THREE.Vector3(st.x + fx * 6, 1.2 + cy + tg * 6, st.z + fz * 6); }
-  else if (camMode === 1) { p = new THREE.Vector3(st.x + fx * 0.1, 1.35 + cy, st.z + fz * 0.1); l = new THREE.Vector3(st.x + fx * 20, 1.2 + cy + tg * 20, st.z + fz * 20); }
-  else { p = new THREE.Vector3(st.x - fx * 18, 12 + cy, st.z - fz * 18); l = new THREE.Vector3(st.x + fx * 4, cy, st.z + fz * 4); }
+  if (camMode === 0) { p = new THREE.Vector3(st.x - fx * 9, 3.8 + el * 8 + cy - tg * 9, st.z - fz * 9); l = new THREE.Vector3(st.x + fx * 6, 1.2 + cy + tg * 6, st.z + fz * 6); }
+  else if (camMode === 1) { p = new THREE.Vector3(st.x + fx * 0.1, 1.35 + cy, st.z + fz * 0.1); l = new THREE.Vector3(st.x + fx * 20, 1.2 - el * 14 + cy + tg * 20, st.z + fz * 20); }
+  else { p = new THREE.Vector3(st.x - fx * 18, 12 + el * 12 + cy, st.z - fz * 18); l = new THREE.Vector3(st.x + fx * 4, cy, st.z + fz * 4); }
   if (LEVG.size && camMode !== 1) p.y = Math.max(p.y, surfAt(p.x, p.z, p.y) + 1.6);
   const k = snap || camMode === 1 ? 1 : 1 - Math.exp(-dt * 5);
   camPos.lerp(p, k); camLook.lerp(l, k); camera.position.copy(camPos); camera.lookAt(camLook);
@@ -1990,9 +2040,29 @@ function initWache() {
     if (si >= 0 && a) WACHEN.push(Object.assign(spotFor(si, a), { label, street: n, nr }));
   }
   WACHE = WACHEN[0] || null;
+  fillWacheSel(); if (WSEL) chooseWache();
 }
-function chooseWache() {   // Mittelpunkt der gewaehlten Stadtteile (nach Flaeche gewichtet) -> naechste Wache
+// v9z12 (Nutzer 20.12.): Start-Wache im Startbildschirm und im Menue waehlbar (localStorage sm_wache = Strassenname, leer = automatisch).
+// Die gewaehlte Wache gilt fuer den Dienstbeginn, die Rueckkehr nach 5-10 Einsaetzen und das Zuruecksetzen.
+let WSEL = ''; try { WSEL = localStorage.getItem('sm_wache') || ''; } catch (e) { }
+function fillWacheSel() {
+  for (const id of ['swache', 'gwache']) {
+    const el = $(id); if (!el) continue; el.textContent = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Automatisch (nah an den Stadtteilen)'; el.append(o0);
+    for (const w of WACHEN) { const o = document.createElement('option'); o.value = w.street; o.textContent = `${w.label} (${w.street} ${w.nr})`; el.append(o); }
+    el.value = WACHEN.some(w => w.street === WSEL) ? WSEL : '';
+  }
+  $('wrow').style.display = WACHEN.length > 1 ? '' : 'none';
+}
+function setWacheSel(v) {
+  WSEL = v || ''; try { localStorage.setItem('sm_wache', WSEL); } catch (e) { }
+  for (const id of ['swache', 'gwache']) if ($(id)) $(id).value = WSEL;
+  const w0 = WACHE; chooseWache();
+  if (!document.body.classList.contains('playing')) { if (WACHE && WACHE !== w0) { placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); } }
+}
+function chooseWache() {   // feste Wahl (sm_wache), sonst: Mittelpunkt der gewaehlten Stadtteile (nach Flaeche gewichtet) -> naechste Wache
   if (!WACHEN.length) return;
+  const fix = WSEL && WACHEN.find(w => w.street === WSEL); if (fix) { WACHE = fix; return; }
   if (!distFiltered()) { WACHE = WACHEN[0]; return; }
   let sx = 0, sz = 0, sw = 0;
   for (const L of DIST.l) if (DIST.on.has(L.i)) { const w = Math.max(1, (L.bb[2] - L.bb[0]) * (L.bb[3] - L.bb[1])); sx += w * (L.bb[0] + L.bb[2]) / 2; sz += w * (L.bb[1] + L.bb[3]) / 2; sw += w; }
@@ -2942,6 +3012,7 @@ function menuUI() {
   $('gtouch').onchange = e => setTouchUI(e.target.checked, true);
   $('gfs').onchange = e => setFullscreen(e.target.checked, true);
   $('gres').onclick = e => { const b = e.target.closest('button'); if (b) setRes(b.dataset.r); };
+  $('gwache').onchange = e => setWacheSel(e.target.value);
   $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; applyGfx(b.dataset.g === 'lite', true); syncMenu(); };
   $('gskip').onclick = () => { openMenu(false); newMission(); };
   $('grestart').onclick = e => {   // zur Sicherheit zweimal klicken
@@ -3250,7 +3321,8 @@ function radioUI() {
     else fitRadio();
   };
   new MutationObserver(upd).observe(m, { childList: true, characterData: true, subtree: true }); upd();
-  $('radio').addEventListener('click', () => {
+  $('radio').addEventListener('pointerdown', e => {   // v9z12: pointerdown statt click (geht auch mit einem zweiten Finger)
+    if (e.button > 0) return; e.preventDefault();
     FUNKP.pin = FUNKP.col; radioCollapse(!FUNKP.col);   // aufklappen per Klick = dauerhaft offen, zuklappen = wieder automatisch
     try { localStorage.setItem(funkPinKey(), FUNKP.pin ? '1' : '0'); } catch (e) { }
   });
@@ -3264,8 +3336,11 @@ function touchUI() {
     el.addEventListener('contextmenu', e => e.preventDefault());
   };
   hold($('tl'), 'KeyA'); hold($('tr'), 'KeyD'); hold($('tg'), 'KeyW'); hold($('tb'), 'KeyS'); hold($('thb'), 'Space');
+  // v9z12 (Nutzer 20.12.): Knoepfe auch druecken, waehrend ein anderer Finger Gas gibt oder lenkt. Mit einem zweiten Finger
+  // loesen Android und iOS kein 'click' aus, deshalb schon beim Aufsetzen (pointerdown) ausloesen.
   for (const b of document.querySelectorAll('#tc [data-a]')) {
-    b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.a === 'Menu') { if (W && $('start').style.display === 'none') openMenu(!menuOpen); } else onKey({ code: b.dataset.a, preventDefault() { } }); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (b.dataset.a === 'Menu') { if (W && $('start').style.display === 'none') openMenu(!menuOpen); } else onKey({ code: b.dataset.a, preventDefault() { } }); });
+    b.addEventListener('click', e => e.preventDefault());
     b.addEventListener('contextmenu', e => e.preventDefault());
   }
   // kein Seitenzoom/Scrollen durch Gesten auf der Spielflaeche
@@ -3280,7 +3355,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
@@ -3299,7 +3374,7 @@ function loop(t) {
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(t);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
-  if (!paused) { updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updateActors(dt, t); }
+  if (!paused) { updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); }
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -3358,7 +3433,7 @@ function loop(t) {
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) initHwy(await r.json()); } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
-  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initTraffic(); initPeds(); initBikes(); initDensity(); updateDensity(st.x, st.z);
+  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initBikes(); initDensity(); updateDensity(st.x, st.z);
   const [b0, b1, b2, b3] = W.bounds;
   // v9t: Bodenebene mit Loch, wo die Einschnitt-Maske (mat 8) den Stencil gesetzt hat
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(b2 - b0 + 4000, b3 - b1 + 4000, 120, 120), new THREE.MeshLambertMaterial({ color: '#9a978e',
@@ -3373,6 +3448,7 @@ function loop(t) {
   $('revok').addEventListener('click', e => { e.preventDefault(); closeReview(); });
   $('menubtn').addEventListener('click', e => { e.currentTarget.blur(); if (W && $('start').style.display === 'none') openMenu(!menuOpen); });
   $('dsel').onclick = () => openDistMenu(true);
+  $('swache').onchange = e => setWacheSel(e.target.value);
   $('dok').onclick = () => openDistMenu(false);
   $('go').onclick = () => { if (TOUCH_UI && fsOK()) { let w = '1'; try { w = localStorage.getItem('sm_fs') ?? '1'; } catch (e) { } if (w !== '0') setFullscreen(true, false); }
     $('start').style.display = 'none'; document.body.classList.add('playing'); if (TOUCH_UI) try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } audio(); loadHorn(); startEngine(); updateCrew(); if (WACHE) { const w0 = WACHE; chooseWache(); if (WACHE !== w0) { placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); } toast(`Dienstbeginn an der ${WACHE.label}`); } schedule(1800); };

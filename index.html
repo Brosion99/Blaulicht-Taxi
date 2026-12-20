@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '597d26ce867d';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '2d5a5e5f9e43';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -46,7 +46,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #spdrow{display:flex;align-items:center;justify-content:flex-end;gap:12px}
 #lim{display:none;width:40px;height:40px;border-radius:50%;background:#fff;border:5px solid #c8102e;color:#111;font:700 19px/1 Arial,sans-serif;align-items:center;justify-content:center;box-sizing:border-box}
 #spd small{font-size:16px;color:#9fb6dc}
-#street{left:50%;bottom:64px;transform:translateX(-50%);background:#fff;color:#111;border:3px solid #111;border-radius:4px;padding:2px 14px;font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
+#street{left:50%;bottom:64px;transform:translateX(-50%);background:#fff;color:#111;border:3px solid #111;border-radius:5px;padding:2px 18px;font:700 30px/1.15 "Barlow Condensed",sans-serif;white-space:nowrap}
 #street.hwy{background:#1f4fa0;color:#fff;border-color:#fff;box-shadow:0 0 0 2px #1f4fa0}
 #street:empty{display:none}
 #keys{left:16px;bottom:16px;max-width:calc(100vw - 210px);background:var(--panel);padding:8px 12px;border-radius:6px;font-size:13px;color:#c6d2e6}
@@ -89,6 +89,7 @@ button:focus-visible{outline:3px solid var(--acc)}
 #note{right:16px;bottom:118px;max-width:min(300px,calc(100vw - 32px));background:var(--panel);border-right:3px solid #ff8a7a;border-radius:6px;padding:5px 10px;font:600 16px/1.25 "Barlow Condensed",sans-serif;color:#ffd0c8;text-align:right;opacity:0;transition:opacity .4s}
 #toast{left:50%;top:38%;transform:translate(-50%,-50%);font:700 46px "Barlow Condensed",sans-serif;color:var(--acc);text-shadow:0 3px 12px #000;opacity:0;transition:opacity .4s}
 #dsel{width:100%;margin:-6px 0 16px;font-size:16px}
+#wrow{display:flex;gap:10px;align-items:center;margin:-6px 0 16px;font-size:16px}#wrow select{flex:1;min-height:38px;background:#17243d;color:#fff;border:1px solid #2f4570;border-radius:6px;font:500 16px "Barlow",sans-serif;padding:0 6px}
 #dmenu{position:fixed;inset:0;display:none;place-items:center;align-items:center;justify-content:center;background:rgba(4,8,16,.72);z-index:5}
 #dmenu .card{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px);display:flex;flex-direction:column;padding:20px 22px}
 #dmenu h2{font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
@@ -147,7 +148,7 @@ body.touch .kbdonly{display:none}
 #tb{right:calc(108px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:86px;height:88px}
 #thb{right:calc(108px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));width:86px;height:36px;font-size:14px!important}
 #ta{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:calc(100vw - 440px);max-width:430px;pointer-events:none}
-#ta button,#tr2 button,#tF{position:static;width:50px;height:40px;border-radius:10px;touch-action:manipulation;display:grid;place-items:center}
+#ta button,#tr2 button,#tF{position:static;width:50px;height:40px;border-radius:10px;touch-action:none;display:grid;place-items:center}
 .ic{width:30px;height:26px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 /* v9z10 (Nutzer 20.12. 17:54): Symbole statt Woerter; Kamera unten links neben Bremse/zurueck, Strasse/Hilfe/Blaulicht rechts unter dem Tempo, Funk neben dem Funkspruch */
 #tCam{right:calc(202px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:58px;height:58px;display:grid;place-items:center}
@@ -165,7 +166,7 @@ body.touch #tF{width:44px}
 body.touch #topl{display:flex;position:fixed;top:calc(6px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;z-index:2}
 body.touch #tlrow>#radio{position:static}
 body.touch:not(.playing) #ta{display:none}
-body.touch #radio{pointer-events:auto;cursor:pointer;width:min(33vw,330px);padding:5px 10px;border-left-width:3px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body.touch #radio{pointer-events:auto;cursor:pointer;touch-action:none;width:min(33vw,330px);padding:5px 10px;border-left-width:3px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 body.touch #radio .lbl{font-size:12px;gap:8px;align-items:center}
 body.touch #radio .lbl::after{content:'▴';color:#9fb6dc;font-size:13px}
 body.touch #radio .msg{font-size:13px;line-height:1.15;margin-top:2px}
@@ -186,16 +187,16 @@ body.touch #stat .big{font-size:16px}
 body.touch #done,body.touch #menubtn{display:none}
 body.touch #crew{display:none}
 body.touch #dash{padding:3px 10px;text-align:right}
-#topc{display:flex;position:fixed;top:16px;left:50%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:1;max-width:40vw}
+#topc{display:flex;position:fixed;top:16px;left:50%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:1;max-width:44vw}
 #topc>.hud{position:static;transform:none;left:auto;right:auto;top:auto;bottom:auto}
 #topc>#dnow{margin:0;padding:1px 8px;background:rgba(10,18,32,.62);border-radius:4px;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
-#topc>#street{max-width:40vw;overflow:hidden;text-overflow:ellipsis}
-body.touch #topc{top:calc(6px + env(safe-area-inset-top));gap:3px;max-width:30vw}
+#topc>#street{max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+body.touch #topc{top:calc(6px + env(safe-area-inset-top));gap:3px;max-width:36vw}
 body.touch #topc>#dnow{font-size:12px;line-height:1.3;margin:0;padding:0 6px;background:rgba(10,18,32,.62);border-radius:4px;white-space:nowrap;max-width:30vw;overflow:hidden;text-overflow:ellipsis}
 body.touch #spd{font-size:30px}
 body.touch #spdrow{gap:8px}
 body.touch #lim{width:30px;height:30px;border-width:4px;font-size:14px}
-body.touch #topc>#street{font-size:15px;padding:1px 10px;border-width:2px;max-width:30vw;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
+body.touch #topc>#street{font-size:21px;line-height:1.15;padding:1px 12px;border-width:2px;max-width:36vw;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
 body.touch #hint{font-size:17px;padding:2px 10px 2px 4px}
 body.touch #harr{width:26px;height:26px}
 body.touch #sub{bottom:calc(50px + env(safe-area-inset-bottom));font-size:15px;max-width:calc(100vw - 440px)}
@@ -262,6 +263,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div class="mbody">
 <section><h3>Einsätze</h3>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
+<div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr; gilt ab der nächsten Rückkehr zur Wache)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
 <div class="opt"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart">Spielstand zurücksetzen</button></div></div>
@@ -296,16 +298,21 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 </div></div>
 <div id="start"><div class="card">
 <h1>Blaulicht-Taxi</h1>
-<p>Du fährst Streife in ganz Münster, Dienstbeginn an der Wache Friesenring. Die Leitstelle nennt dir per Funk Adressen: vier Kollegen abholen, dann zwei Einsätze, bei denen jeweils zwei aussteigen. Ohne Navi, nur mit Ortskenntnis. Mit <kbd>T</kbd> schaltest du eine Hilfe zu (Lichtsäule, Pfeil oder Wegmarkierung). Verkehrsregeln darfst du als Einsatzwagen brechen, es gibt nur Hinweise. Mit <kbd>Esc</kbd> öffnest du jederzeit das Menü.</p>
+<p>Du fährst Streife in ganz Münster, Dienstbeginn an der Wache. Die Leitstelle nennt dir per Funk Adressen: vier Kollegen abholen, dann zwei Einsätze, bei denen jeweils zwei aussteigen. Ohne Navi, nur mit Ortskenntnis. Mit <kbd>T</kbd> schaltest du eine Hilfe zu (Lichtsäule, Pfeil oder Wegmarkierung). Verkehrsregeln darfst du als Einsatzwagen brechen, es gibt nur Hinweise. Mit <kbd>Esc</kbd> öffnest du jederzeit das Menü.</p>
 <p style="margin-bottom:4px">Einsatzentfernung</p>
 <div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button></div>
 <button id="dsel">Stadtteile: alle</button>
+<div id="wrow" style="display:none"><label for="swache">Start-Wache</label><select id="swache"></select></div>
 <p class="touchonly tblock" style="margin:0 0 12px;color:#ffd23f;font-weight:600">Auf dem Handy: quer halten. Links lenken, rechts Gas und Bremse. Oben links Menü, Karte und neuer Einsatz, rechts unter dem Tempo Straße, Hilfe und Blaulicht.</p>
 <div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div>
 <button id="go" disabled>Dienst beginnen</button>
 <p class="note" style="margin:10px 0 8px">Neu: Du holst vier Kollegen ab, dann folgen zwei Einsätze. Der Funk klappt sich ein (Klick hält ihn offen), der Straßenname steht oben in der Mitte, die Rückansicht kommt nach 2 s Rückwärtsfahrt. Läuft auch auf dem Handy.</p>
-<p class="note" id="applink" style="display:none"><a href="app.html" style="color:var(--acc)">Als Android-App installieren</a> (Vollbild, Funkstimme, Updates automatisch)</p>
-<script>if (/Android/i.test(navigator.userAgent) && !window.SM_APP) document.getElementById('applink').style.display = '';</script>
+<p class="note" id="applink" style="display:none"><a id="applinka" href="app.html" style="color:var(--acc)">Als Android-App installieren</a> <span id="applinkt">(Vollbild, Funkstimme, Updates automatisch)</span></p>
+<script>(function () { var u = navigator.userAgent, a = document.getElementById('applinka'), t = document.getElementById('applinkt');
+if (window.SM_APP || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return;
+if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) { a.href = 'app.html#iphone'; a.textContent = 'Auf den Home-Bildschirm legen'; t.textContent = '(eigenes Symbol, ohne Browserleiste)'; }
+else if (!/Android/i.test(u)) { a.href = 'app.html#pc'; a.textContent = 'Als App installieren'; t.textContent = '(eigenes Fenster, Startmenü)'; }
+document.getElementById('applink').style.display = ''; })();</script>
 <p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Türen ohne Angabe sind geschätzt.</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
