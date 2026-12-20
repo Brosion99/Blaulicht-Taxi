@@ -2155,6 +2155,7 @@ function newMission() {
   const wache = false;
   let call = crew > 0 ? pickCall() : null, tg = null;
   if (call && call.sc === 'lza') { tg = pickLZA(); if (!tg) call = pickCall(true); }
+  if (!tg && EGG.test >= 0 && !(crew > 0)) tg = pickIn(120, 450);   // v9z14: Testlauf mit kurzen Wegen
   if (!tg) tg = pickTarget(); if (!tg) return;
   const dist = Math.hypot(tg.S[0] - st.x, tg.S[1] - st.z);
   const route = planRoute(st.x, st.z, tg.S[0], tg.S[1]);   // v9l: Sollzeit nach kuerzestem erlaubtem Weg
@@ -2200,7 +2201,12 @@ function checkMission() {
   if (m.kind === 'pickup') {
     boardPickup(); crew = CREW_FULL;
     toast(`${CREW_FULL} Kollegen eingestiegen +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Vier Kollegen an der ${full} aufgenommen.`;
-    setTimeout(() => sayCol(rnd(BOARD)), 600); schedule(4200);
+    const egg = m.egg != null ? EGGS[m.egg] : null;
+    setTimeout(() => egg ? sayEgg(egg) : sayCol(rnd(BOARD)), 600);
+    if (EGG.test >= 0) {   // v9z14 Testlauf: gleich den naechsten abholen
+      if (++EGG.test >= EGGS.length) { EGG.test = -1; setTimeout(() => toast('Test fertig: alle sieben abgeholt'), 2500); } else crew = 0;
+    }
+    schedule(4200);
   } else {
     done++; sinceWache++; $('done').textContent = `${done} Einsätze`; crew = Math.max(0, crew - CREW_PER_CALL);
     toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, zwei Kollegen übernehmen${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
@@ -2233,20 +2239,70 @@ function makeFigure(o) {   // Blickrichtung -z
     add(merge([boxG(0.11, 0.56, 0.12, 0, -0.28, 0, o.top), boxG(0.09, 0.09, 0.09, 0, -0.6, 0, o.skin)]), a);
   }
   const body = [boxG(0.42, 0.6, 0.24, 0, 1.2, 0, o.top), boxG(0.1, 0.08, 0.1, 0, 1.53, 0, o.skin)];
+  if (o.vest) body.push(boxG(0.45, 0.5, 0.28, 0, 1.24, 0, o.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#14181f'), boxG(0.07, 0.09, 0.05, -0.14, 1.44, -0.155, '#111'));   // v9z14: Schutzweste ueber Zivil
   if (o.officer) body.push(boxG(0.43, 0.035, 0.25, 0, 1.06, 0, '#c9ced6'), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#14181f'), boxG(0.08, 0.12, 0.05, -0.12, 1.36, -0.13, '#111'));  // Reflexstreifen, Koppel, Funkgeraet
   add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
   const hp = [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
-  if (o.officer) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
+  if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
+  else if (o.hs) hp.push(...hairGeo(o));
   else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
+  if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
   if (o.officer) {   // Schriftzug POLIZEI auf dem Ruecken
     if (!polMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = o.top; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e6e9ee'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; polMat = new THREE.MeshLambertMaterial({ map: t }); }
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.09), polMat); pl.position.set(0, 1.36, 0.122); g.add(pl);
   }
+  if (o.vest) {   // v9z14: POLIZEI auf der Weste (Zivilkraefte)
+    if (!vestMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = o.vest; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e6e9ee'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; vestMat = new THREE.MeshLambertMaterial({ map: t }); }
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.1), vestMat); pl.position.set(0, 1.34, 0.142); g.add(pl);
+    const pf = pl.clone(); pf.position.z = -0.142; pf.rotation.y = Math.PI; g.add(pf);
+  }
   const pad = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.015), new THREE.MeshLambertMaterial({ color: '#f2f2ea' })); pad.position.set(0, -0.6, -0.07); pad.visible = false; arms[0].add(pad);
   g.userData = { legs, arms, head, pad };
+  if (o.sc) { g.scale.set(o.sc[0], o.sc[1], o.sc[2]); head.scale.set(1, o.sc[0] / o.sc[1], 1); }   // v9z14: groesser/kleiner, Kopf bleibt rund
   scene.add(g); return g;
+}
+// v9z14: Haare und Gesicht fuer die besonderen Kollegen (Kopfmitte 0, Gesicht nach -z, Kopfradius 0,12)
+let vestMat = null;
+const mixCol = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+function hairGeo(o) {
+  const c = o.hair, S = (r, ws, hs, p0, pl, t0, tl, x, y, z) => colored(at(new THREE.SphereGeometry(r, ws, hs, p0, pl, t0, tl), x, y, z), c);
+  const g = [S(0.127, 12, 6, 0, 6.3, 0, 1.05, 0, 0.004, 0.004), S(0.127, 10, 8, 0, Math.PI, 0, 2.15, 0, 0, 0.002)];   // Oberkopf, Hinterkopf
+  if (o.hs === 'straight' || o.hs === 'curly') {
+    const k = o.hs === 'curly' ? 1.12 : 1;
+    g.push(boxG(0.235 * k, 0.34, 0.05, 0, -0.14, 0.112, c));   // offen ueber den Ruecken
+    for (const sx of [-1, 1]) g.push(boxG(0.035 * k, 0.27, 0.1, sx * 0.112 * k, -0.075, 0.03, c));   // seitlich am Gesicht vorbei
+    if (o.hs === 'curly') {   // leicht lockig: kleine Wellen an Rand und Spitzen
+      let q = 7; const r = () => (q = (q * 9301 + 49297) % 233280) / 233280;
+      for (let i = 0; i < 6; i++) g.push(S(0.036, 7, 5, 0, 6.3, 0, 3.15, -0.125 + i * 0.05, -0.3 + r() * 0.03, 0.112));   // gewellte Spitzen
+      for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) g.push(S(0.03, 7, 5, 0, 6.3, 0, 3.15, sx * 0.128, -0.03 - i * 0.065 - r() * 0.02, 0.035 + r() * 0.02));
+    }
+  }
+  return g;
+}
+function faceGeo(o) {
+  const g = [], b = o.bc || o.hair;
+  if (o.beard === 'full') {   // Vollbart
+    g.push(boxG(0.2, 0.09, 0.09, 0, -0.08, -0.058, b), boxG(0.09, 0.022, 0.02, 0, -0.035, -0.113, b));
+    for (const sx of [-1, 1]) g.push(boxG(0.03, 0.1, 0.07, sx * 0.106, -0.02, -0.01, b));
+  } else if (o.beard === 'light') {   // leichter Schnurrbart, Kinnbart, ganz leicht an den Wangen
+    const f = mixCol(b, o.skin, 0.55);
+    g.push(boxG(0.075, 0.014, 0.014, 0, -0.035, -0.113, b), boxG(0.055, 0.06, 0.04, 0, -0.095, -0.082, b));
+    for (const sx of [-1, 1]) g.push(boxG(0.022, 0.07, 0.06, sx * 0.094, -0.05, -0.052, f));
+  } else if (o.beard === 'stubble') {   // leichter Bart
+    const f = mixCol(b, o.skin, 0.3);
+    g.push(boxG(0.19, 0.075, 0.08, 0, -0.08, -0.055, f), boxG(0.075, 0.016, 0.016, 0, -0.035, -0.112, f));
+  }
+  if (o.glasses) {   // Brille
+    const k = '#1a1a1a';
+    for (const sx of [-1, 1]) { const x = sx * 0.046;
+      g.push(boxG(0.07, 0.01, 0.01, x, 0.047, -0.121, k), boxG(0.07, 0.01, 0.01, x, 0.006, -0.12, k), boxG(0.01, 0.045, 0.01, x - 0.034, 0.026, -0.12, k), boxG(0.01, 0.045, 0.01, x + 0.034, 0.026, -0.121, k),
+        boxG(0.008, 0.008, 0.11, sx * 0.116, 0.036, -0.066, k)); }
+    g.push(boxG(0.024, 0.008, 0.01, 0, 0.036, -0.123, k));
+  }
+  if (o.lips) g.push(boxG(0.045, 0.014, 0.012, 0, -0.06, -0.105, o.lips));
+  return g;
 }
 function makeDog() {
   const g = new THREE.Group(), c = '#8a5a2b', add = geo => { const m = new THREE.Mesh(geo, figMat); m.castShadow = true; g.add(m); };
@@ -2264,11 +2320,67 @@ function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertue
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
   return [st.x + rx * 1.35 + fx * al, st.z + rz * 1.35 + fz * al];
 }
+// v9z14 (Nutzer 20.12. 20:47): Easter Egg – etwa bei jedem 7. Abholen steht einer von sieben besonderen Kollegen bei den vier Kollegen
+// und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
+// Nutzer 21:05: Blonde 70 %, die beiden anderen Kolleginnen 80 % (vorher 50/60 %).
+const EGG_UNI = { top: '#26395f', pants: '#1b2336', officer: true, cap: false };
+const EGGS = [
+  { ...EGG_UNI, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
+    t: 'Hallo, du Süßmaus. Danke fürs Abholen!' },
+  { ...EGG_UNI, n: 'Kollege', sc: [1, 1.5, 1], skin: '#f1c9a5', hair: '#4e321e', hs: 'short', beard: 'full', bc: '#3f2817', v: { g: 'm', p: 0.1, r: 0.85 },
+    t: 'Was geht aaaaab?', s: [['Was geht', 0.85], ['ab?', 0.42]] },
+  { top: '#7d8590', pants: '#34435f', vest: '#2a2e35', n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f1c9a5', hair: '#4a2e1c', hs: 'straight', v: { g: 'f', p: 1.25, r: 1.05 },
+    t: 'Schon wieder 5 kg Koks sichergestellt. Können wir das bei dir zwischenlagern?', s: [['Schon wieder fünf Kilo Koks sichergestellt. Können wir das bei dir zwischenlagern?', 1]] },
+  { ...EGG_UNI, n: 'Kollege', skin: '#f5d6bd', hair: '#a5844c', hs: 'short', glasses: true, v: { g: 'm', p: 1.0, r: 1.05 },
+    t: 'Zum Glück heute mal kein Gewahrsamsdienst … lass uns was erleben!' },
+  { ...EGG_UNI, n: 'Kollege', skin: '#f1c9a5', hair: '#553620', hs: 'short', beard: 'light', bc: '#4a2e1a', v: { g: 'm', p: 0.92, r: 1.0 },
+    t: 'Ich hoffe, der nächste Einsatz wird ein Widerstand … Auf der Autobahn erlebt man echt nichts Spannendes.' },
+  { ...EGG_UNI, n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f5d6bd', hair: '#121212', hs: 'straight', lips: '#b3122b', v: { g: 'f', p: 1.18, r: 1.05 },
+    t: 'Gerade bei einem Häuserbrand gewesen, das Ding fackelte lichterloh!' },
+  { ...EGG_UNI, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 },
+    t: 'Ich sollte wirklich an meiner Bachelorarbeit weiterschreiben …' },
+];
+const EGG = { p: 1 / 7, test: -1 };
+function eggNext() {   // Beutel: alle sieben kommen einmal dran, bevor sich einer wiederholt
+  let bag = []; try { bag = JSON.parse(localStorage.getItem('sm_egg') || '[]'); } catch (e) { }
+  if (!Array.isArray(bag) || !bag.length) { bag = EGGS.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+  const i = bag.shift(); try { localStorage.setItem('sm_egg', JSON.stringify(bag)); } catch (e) { } return i;
+}
+const EGG_F = /katja|hedda|amala|seraphina|louisa|tanja|elke|gisela|ingrid|klarissa|maja|sonja|petra|helena|vicki|marlene|sabine|anna\b|female|weiblich|\bdea\b|\bdeb\b|\bnfh\b|^google deutsch$/i;
+const EGG_M = /conrad|killian|florian|stefan|kasper|bernd|christoph|ralf|jonas|klaus|markus|\bhans\b|\bmale\b|männlich|\bdeg\b/i;
+function eggVoice(e) {   // passende Stimme (Frau/Mann) aus den deutschen Stimmen, Maenner wechseln sich ab
+  initVoices(); const re = e.v.g === 'f' ? EGG_F : EGG_M, c = VOICE.list.filter(v => re.test(v.name) && !(e.v.g === 'm' && EGG_F.test(v.name)));
+  if (!c.length) return VOICE.col || VOICE.lst || null;
+  return c[EGGS.indexOf(e) % c.length];
+}
+function sayEgg(e) {
+  const parts = e.s || [[e.t, 1]];
+  if (holdVoice(() => sayEgg(e), 1.4 + parts.reduce((a, [t, k]) => a + t.length * 0.085 / k, 0))) return;
+  subtitle(e.n, e.t);
+  try {
+    RADIO.id++; speechSynthesis.cancel(); const v = eggVoice(e);
+    duck(true, 3 + parts.reduce((a, [t, k]) => a + t.length * 0.1 / k, 0));
+    parts.forEach(([t, k], i) => {
+      const u = new SpeechSynthesisUtterance(speakable(t)); u.lang = 'de-DE'; u.rate = e.v.r * k; u.pitch = e.v.p; u.volume = 1; if (v) u.voice = v;
+      if (i === parts.length - 1) u.onend = u.onerror = () => duck(false);
+      speechSynthesis.speak(u);
+    });
+  } catch (x) { }
+}
 // Abholpunkt: vier Kollegen winken (v9z9, vorher zwei), blauer Kreis
 function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
-  [-1.5, -0.5, 0.5, 1.5].forEach((s, i) => { const a = addActor(OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
+  if (m.egg == null) m.egg = EGG.test >= 0 ? EGG.test : Math.random() < EGG.p ? eggNext() : null;
+  const ek = m.egg != null ? Math.floor(Math.random() * 4) : -1;
+  [-1.5, -0.5, 0.5, 1.5].forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
   showRing(m.S);
+}
+// Testlauf (nur in der Testfassung im Menue): alle sieben nacheinander, Abholorte in der Naehe
+function eggTest() {
+  if (!W || $('start').style.display !== 'none') return;
+  openMenu(false); EGG.test = 0; crew = 0; updateCrew(); clearTimeout(nextT);
+  if (mission && !mission.ok) mission = null;
+  toast('Test: sieben besondere Kollegen nacheinander abholen'); nextT = setTimeout(newMission, 600);
 }
 function showRing(S) {   // blauer Kreis am Abhol- und am Einsatzort (Nutzer)
   if (!ACT.ring) {
@@ -3022,6 +3134,7 @@ function menuUI() {
   $('gwache').onchange = e => setWacheSel(e.target.value);
   $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; applyGfx(b.dataset.g === 'lite', true); syncMenu(); };
   $('gskip').onclick = () => { openMenu(false); newMission(); };
+  if (!window.SM_PUBLIC) { $('eggrow').style.display = ''; $('geggtest').onclick = eggTest; }   // v9z14: Testlauf nur in der Testfassung
   $('grestart').onclick = e => {   // zur Sicherheit zweimal klicken
     const b = e.currentTarget;
     if (!b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = 'Wirklich? Nochmal klicken'; restartAsk = performance.now(); return; }
@@ -3368,7 +3481,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
