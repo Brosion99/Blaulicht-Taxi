@@ -1471,7 +1471,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 // zurueck nach vorn erst mit Gas (W) oder sobald der Wagen vorwaerts rollt, damit sie beim Rangieren im Stand nicht hin und her springt
 // v9z2 (Nutzer 20.12. 02:18): erst nach 2,5 s Rueckwaertsfahrt umschalten, kurzes Zuruecksetzen behaelt die normale Ansicht
 let camRev = 0, camRevT = 0, revHold = 0;
-const REV_DELAY = 2.5;
+const REV_DELAY = 2.0;    // Nutzer 20.12. 17:24: 2 s (vorher 2,5)
 function updateCam(dt, snap) {
   if (window.__freeCam) { const [p, l] = window.__freeCam; camera.position.set(...p); camera.lookAt(...l); car.visible = true; return; }
   const upk = keys.KeyW || keys.ArrowUp;
@@ -1814,7 +1814,7 @@ function pickCall(noLza) {
 const BOARD = ['Danke fürs Abholen!', 'Da bist du ja. Weiter geht’s!', 'Wir sind hier fertig. Fahr los!', 'Moin! Gut, dass du da bist.'];
 const CALLSIGNS = ['Peter 11/31'];   // v9s (Nutzer): Rufname des eigenen Wagens, Leitstelle ist "Peter"
 let mission = null, score = 0, done = 0, callsign = CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)];
-let crew = true, sinceWache = 0, wacheAt = 5 + Math.floor(Math.random() * 6), nextT = 0, WACHE = null;   // WACHE: Polizeipraesidium Friesenring 43 (OSM amenity=police, amtliche Adresse)
+let crew = 4, sinceWache = 0, wacheAt = 5 + Math.floor(Math.random() * 6), nextT = 0, WACHE = null;   // WACHE: Polizeipraesidium Friesenring 43 (OSM amenity=police, amtliche Adresse)
 const TYPES = new Set(['residential', 'tertiary', 'secondary', 'primary', 'unclassified', 'living_street', 'pedestrian']);
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 function nearestSeg(si, px, pz) {   // naechster Punkt, Richtung und Breite der Strasse
@@ -2067,32 +2067,34 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
   const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     sceneClear(); prepClear(); clearPickup(); mission = null; chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); rewarm();
-    crew = true; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true);
+    crew = 4; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true);
     $('msg').textContent = restart ? `${callsign}: Neustart. Dienstbeginn an der ${WACHE.label}.` : `${callsign}: Zurück an der ${WACHE.label}. Neue Kollegen an Bord.`;
     setTimeout(() => { f.style.opacity = 0; toast(restart ? `Neustart an der ${WACHE.label}` : WACHE.label); schedule(2500); }, 900);
   }, 900);
 }
-function updateCrew() { $('crew').textContent = crew ? 'Kollegen an Bord' : 'Wagen leer'; }
+// v9z9 (Nutzer 20.12. 17:22): immer 4 Kollegen abholen, dann 2 Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus
+const CREW_FULL = 4, CREW_PER_CALL = 2;
+function updateCrew() { $('crew').textContent = crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; }
 function schedule(ms) { clearTimeout(nextT); nextT = setTimeout(newMission, ms); }
 function newMission() {
   if (REVP.open) { REVP.pend = newMission; return; }   // erst nach "Weiter"
   clearTimeout(nextT); clearPickup(); prepClear();
   const wache = false;
-  let call = crew ? pickCall() : null, tg = null;
+  let call = crew > 0 ? pickCall() : null, tg = null;
   if (call && call.sc === 'lza') { tg = pickLZA(); if (!tg) call = pickCall(true); }
   if (!tg) tg = pickTarget(); if (!tg) return;
   const dist = Math.hypot(tg.S[0] - st.x, tg.S[1] - st.z);
   const route = planRoute(st.x, st.z, tg.S[0], tg.S[1]);   // v9l: Sollzeit nach kuerzestem erlaubtem Weg
-  mission = { ...tg, kind: crew ? 'deliver' : 'pickup', wache, call, t0: performance.now(), par: route ? 40 + route.len / 10.4 : 40 + dist / 8, help: hintMode > 0, onStreet: false, route, trk: [[st.x, st.z]], driven: 0 };
+  mission = { ...tg, kind: crew > 0 ? 'deliver' : 'pickup', wache, call, t0: performance.now(), par: route ? 40 + route.len / 10.4 : 40 + dist / 8, help: hintMode > 0, onStreet: false, route, trk: [[st.x, st.z]], driven: 0 };
   const name = W.streets[tg.si].n, head = `${callsign} für den ${LST_CALL}, kommen. `;
   const [dp, dv] = distPhrase(tg.adr[1], tg.adr[2]); mission.dp = dp; mission.dv = dv;
   const [ap, an] = addrPhrase(name), full = `${an} ${tg.adr[0]}`, dpT = dp ? ` ${dp}${dv ? ` (${dv})` : ''}` : '', dpS = dp ? ` ${dp}` : '';
   const msg = $('msg'); msg.innerHTML = ''; const B = t => Object.assign(document.createElement('b'), { textContent: t });
   // v9w9 (Nutzer 23:50): "Peter 11/31 für den Peter, kommen. Einsatz XY an der XYZ-Straße 123 in Münster-Stadtviertel." ohne "Kommen" am Ende
-  if (!crew) {
+  if (!(crew > 0)) {
     spawnPickup(mission);
-    msg.append(head + `Kollegen abholen${ap}`, B(full), dpT + '.');
-    mission.spoken = `Kollegen abholen${ap}${an} ${spokenNr(tg.adr[0])}${dpS}.`;
+    msg.append(head + `Vier Kollegen abholen${ap}`, B(full), dpT + '.');
+    mission.spoken = `Vier Kollegen abholen${ap}${an} ${spokenNr(tg.adr[0])}${dpS}.`;
   } else {
     showRing(mission.S); prepScene(mission);
     const t = call.t + (call.t.includes(',') && ap !== ', ' ? ',' : '');
@@ -2123,12 +2125,12 @@ function checkMission() {
   if (m.trk && m.trk.length > 3) { ROUTE.last = { trk: m.trk, route: m.route, goal: m.S, driven: m.driven, viol: m.viol || 0, name: `${W.streets[m.si].n} ${m.adr[0]}`,
     res: `${m.kind === 'pickup' ? 'Kollegen eingestiegen' : 'Am Einsatzort'} +${pts} Punkte${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe, halbe Punkte)' : ''}` }; showReview(ROUTE.last); }
   if (m.kind === 'pickup') {
-    boardPickup(); crew = true;
-    toast(`Kollegen eingestiegen +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Kollegen an der ${full} aufgenommen.`;
+    boardPickup(); crew = CREW_FULL;
+    toast(`${CREW_FULL} Kollegen eingestiegen +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Vier Kollegen an der ${full} aufgenommen.`;
     setTimeout(() => sayCol(rnd(BOARD)), 600); schedule(4200);
   } else {
-    done++; sinceWache++; $('done').textContent = `${done} Einsätze`; crew = false;
-    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, Kollegen übernehmen.`;
+    done++; sinceWache++; $('done').textContent = `${done} Einsätze`; crew = Math.max(0, crew - CREW_PER_CALL);
+    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, zwei Kollegen übernehmen${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
     if (WACHE && sinceWache >= wacheAt) { clearTimeout(nextT); nextT = setTimeout(toWache, 9000); } else schedule(10000);
@@ -2186,13 +2188,13 @@ function addActor(o, p, h, mode) { const a = { g: o === 'dog' ? makeDog() : make
 function removeActor(a) { scene.remove(a.g); a.g.traverse(o => { if (o.geometry && o.material === figMat) o.geometry.dispose(); }); ACT.list = ACT.list.filter(b => b !== a); }
 function walkTo(a, p, spd, then, faceP, onArrive) { a.tgt = p; a.spd = spd; a.then = then || 'idle'; a.faceP = faceP || null; a.onArrive = onArrive || null; }
 function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertuer, Schiebetuer)
-  const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = k ? -0.9 : 0.6;
+  const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
   return [st.x + rx * 1.35 + fx * al, st.z + rz * 1.35 + fz * al];
 }
-// Abholpunkt: zwei Kollegen winken, blauer Kreis
+// Abholpunkt: vier Kollegen winken (v9z9, vorher zwei), blauer Kreis
 function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
-  for (const s of [-1, 1]) { const a = addActor(OFFICER(), [m.S[0] + m.d[0] * 0.6 * s, m.S[1] + m.d[1] * 0.6 * s], h, 'wave'); a.both = s > 0; ACT.pick.push(a); }
+  [-1.5, -0.5, 0.5, 1.5].forEach((s, i) => { const a = addActor(OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
   showRing(m.S);
 }
 function showRing(S) {   // blauer Kreis am Abhol- und am Einsatzort (Nutzer)
@@ -3116,15 +3118,20 @@ function setTouchUI(on, save) {
   // v9z3 (Nutzer 20.12. 03:13): auf dem Handy oben rechts Punkte, Tempo, Strassenname untereinander; oben links Funk (einklappbar) + Knoepfe
   // v9z4 (Nutzer 20.12. 03:40): Strassenname (+ Stadtteil, Pfeil-Hilfe) oben in der Mitte, rechts nur kleine Punkte + Tempo
   for (const id of ['stat', 'dash']) (on ? $('topr') : document.body).append($(id));
-  if (on) $('topc').append($('street'), $('dnow'), $('hint')); else { document.body.append($('street'), $('hint')); $('dash').prepend($('dnow')); }
+  // v9z9 (Nutzer 20.12. 17:22): auch am PC Strassenname (+ Stadtteil, Pfeil-Hilfe) oben in der Mitte
+  $('topc').append($('street'), $('dnow'), $('hint'));
   if (on) $('topl').append($('radio'), $('ta')); else { $('c').after($('radio')); $('tc').append($('ta')); }
-  $('radio').classList.toggle('col', on && FUNKP.col);
+  FUNKP.pin = funkPinGet(); if (FUNKP.pin) FUNKP.col = false;
+  $('radio').classList.toggle('col', FUNKP.col); $('radio').style.maxWidth = '';
   if (!on) for (const k of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']) keys[k] = false;
   if (save) try { localStorage.setItem('sm_touch', on ? 1 : 0); } catch (e) { }
 }
-// Funkspruch ein-/ausklappbar (nur Touch): neuer Spruch klappt fuer 10 s auf, Antippen schaltet um
-const FUNKP = { col: true, t: 0, last: '' };
-function radioCollapse(c) { FUNKP.col = c; clearTimeout(FUNKP.t); $('radio').classList.toggle('col', TOUCH_UI && c); fitRadio(); placeTopc(); }
+// Funkspruch ein-/ausklappbar: neuer Spruch klappt auf und nach 5 s (PC) bzw. 10 s (Handy) wieder zu.
+// v9z9 (Nutzer 20.12. 17:22, PC): nach links einklappbar; per Klick aufgeklappt bleibt er dauerhaft offen (pin, je Geraeteart gespeichert), Klick klappt wieder zu
+const FUNKP = { col: true, t: 0, last: '', pin: false };
+const funkPinKey = () => TOUCH_UI ? 'sm_rpin_t' : 'sm_rpin';
+function funkPinGet() { try { return localStorage.getItem(funkPinKey()) === '1'; } catch (e) { return false; } }
+function radioCollapse(c) { FUNKP.col = c; clearTimeout(FUNKP.t); $('radio').classList.toggle('col', c); fitRadio(); placeTopc(); }
 // v9z8 (Nutzer 20.12. 12:25): ausgeklappter Funk darf die Knoepfe (Blaulicht ...) nicht bis in die Lenkknoepfe schieben.
 // Schrift 13 px, bei Bedarf schrittweise bis 9 px kleiner; reicht das nicht, wird der Text gekuerzt (scrollbar per Antippen aus/ein bleibt).
 function fitRadio() {
@@ -3142,22 +3149,28 @@ function fitRadio() {
   const lh = fs * 1.15, n = Math.max(1, Math.floor((m.getBoundingClientRect().height - o) / lh));   // sonst ganze Zeilen kuerzen (…)
   Object.assign(m.style, { display: '-webkit-box', webkitLineClamp: String(n), webkitBoxOrient: 'vertical', overflow: 'hidden' });
 }
-// Strassenschild oben mittig; ist der ausgeklappte Funk breit (niedrige Bildschirme), rueckt es nach rechts statt verdeckt zu werden
+// Strassenschild oben mittig; ist der ausgeklappte Funk breit (niedrige Bildschirme), rueckt es nach rechts statt verdeckt zu werden.
+// PC (v9z9): der Funk wird hoechstens so breit, dass er das Schild nicht erreicht (mind. 280 px); nur wenn auch das nicht reicht, rueckt das Schild.
 function placeTopc() {
-  const c = $('topc'); if (!TOUCH_UI) { c.style.left = ''; return; }
-  const r = $('radio').getBoundingClientRect(), w = c.offsetWidth, R = $('topr').getBoundingClientRect().left;
-  c.style.left = Math.round(Math.min(Math.max(innerWidth / 2, r.right + 8 + w / 2), Math.max(innerWidth / 2, R - 8 - w / 2))) + 'px';
+  const c = $('topc'), rd = $('radio'), w = c.offsetWidth;
+  if (!TOUCH_UI) rd.style.maxWidth = Math.max(280, Math.min(460, Math.floor(innerWidth / 2 - Math.max(w / 2, 170) - 30))) + 'px';
+  const r = rd.getBoundingClientRect(), R = $(TOUCH_UI ? 'topr' : 'stat').getBoundingClientRect().left;
+  const x = Math.round(Math.min(Math.max(innerWidth / 2, r.right + (TOUCH_UI ? 8 : 14) + w / 2), Math.max(innerWidth / 2, R - 8 - w / 2)));
+  c.style.left = x === Math.round(innerWidth / 2) ? '' : x + 'px';
 }
 function radioUI() {
   const m = $('msg');
   const upd = () => {
     const b = m.querySelector('b'), txt = m.textContent.trim();
     $('rsum').textContent = b ? (/Kollegen abholen/.test(txt) ? 'Abholen: ' : /Einsatz/.test(txt) ? 'Einsatz: ' : '') + [...m.querySelectorAll('b')].map(x => x.textContent).join(' · ') : txt.replace(/^Peter 11\/31:?\s*/, '');
-    if (txt && txt !== FUNKP.last) { FUNKP.last = txt; if (TOUCH_UI && document.body.classList.contains('playing')) { radioCollapse(false); FUNKP.t = setTimeout(() => radioCollapse(true), 10000); } }
+    if (txt && txt !== FUNKP.last) { FUNKP.last = txt; if (document.body.classList.contains('playing')) { radioCollapse(false); if (!FUNKP.pin) FUNKP.t = setTimeout(() => radioCollapse(true), TOUCH_UI ? 10000 : 5000); } }
     else fitRadio();
   };
   new MutationObserver(upd).observe(m, { childList: true, characterData: true, subtree: true }); upd();
-  $('radio').addEventListener('click', () => { if (TOUCH_UI) radioCollapse(!FUNKP.col); });
+  $('radio').addEventListener('click', () => {
+    FUNKP.pin = FUNKP.col; radioCollapse(!FUNKP.col);   // aufklappen per Klick = dauerhaft offen, zuklappen = wieder automatisch
+    try { localStorage.setItem(funkPinKey(), FUNKP.pin ? '1' : '0'); } catch (e) { }
+  });
 }
 function touchUI() {
   radioUI();
@@ -3184,14 +3197,15 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v; }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
   const paused = mapOpen || distMenuOpen || menuOpen || REVP.open;
   if (!paused) physics(dt);
   updateCarLights();
-  if (TOUCH_UI) { $('tH').classList.toggle('on', !!siren); if (t - (loop.tc || 0) > 250) { loop.tc = t; placeTopc(); } }
+  if (TOUCH_UI) $('tH').classList.toggle('on', !!siren);
+  if (t - (loop.tc || 0) > 250) { loop.tc = t; placeTopc(); }
   if (ROUTE.revT > 0 && (ROUTE.revT -= dt) <= 0) $('rev').style.display = 'none';
   updateCam(dt);
   if ((tileT -= dt) < 0) { tileT = 0.5; updateTiles(st.x, st.z); updateDensity(st.x, st.z); }
