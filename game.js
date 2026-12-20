@@ -1791,8 +1791,21 @@ function speakable(t) {
 }
 // v9z13 (Nutzer 20.12. 20:07): im Rueckblick (Pause) keine Stimmen; Funk und Kollegen sprechen erst nach "Weiter", der Reihe nach
 function holdVoice(f, est) { if (!REVP.open) return false; REVP.sq.push([f, est]); return true; }
+// v9z14c (Nutzer 20.12. 21:15): der naechste Funkspruch wartet, bis die Kollegen ihren Satz wirklich zu Ende gesprochen haben
+// (Ende der Sprachausgabe statt geschaetzter Dauer; Notfall-Zeitgrenze, falls onend ausbleibt)
+const TALK = { n: 0, busy: false, wait: [], fb: 0 };
+function talkStart(est) {
+  const n = ++TALK.n; TALK.busy = true; clearTimeout(TALK.fb); TALK.fb = setTimeout(() => talkEnd(n), (est * 2 + 4) * 1000);
+  return () => talkEnd(n);
+}
+function talkEnd(n) {
+  if (n !== TALK.n || !TALK.busy) return; TALK.busy = false; clearTimeout(TALK.fb);
+  const w = TALK.wait; TALK.wait = []; w.forEach((f, i) => setTimeout(f, 500 + i * 50));
+}
+function afterTalk(f) { if (!TALK.busy) return false; TALK.wait.push(f); return true; }
 function say(text) {
   if (holdVoice(() => say(text), 1.6 + text.length * 0.085)) return;
+  if (afterTalk(() => say(text))) return;
   try {
     initVoices(); RADIO.id++; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(speakable(text)); u.lang = 'de-DE'; u.rate = 1.0;
     if (VOICE.lst) u.voice = VOICE.lst;
@@ -1806,6 +1819,7 @@ const LST_CALL = 'Peter';
 const RADIO = { id: 0 };
 function radioExchange(parts) {   // parts: [['lst'|'car', text], ...]
   if (holdVoice(() => radioExchange(parts), parts.reduce((s, [, t]) => s + 1.2 + t.length * 0.085, 0))) return;
+  if (afterTalk(() => radioExchange(parts))) return;
   try {
     initVoices(); const id = ++RADIO.id; speechSynthesis.cancel();
     const est = parts.reduce((s, [, t]) => s + 1.2 + t.length * 0.085, 0); duck(true, est + 4);
@@ -2116,7 +2130,8 @@ function sayCol(text) {   // Kollegen: andere Stimme, kein Funkpiepen
   try {
     initVoices(); RADIO.id++; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(speakable(text)); u.lang = 'de-DE'; u.rate = 1.05;
     if (VOICE.col) u.voice = VOICE.col; if (VOICE.col === VOICE.lst) u.pitch = 0.85;
-    speakDucked(u); speechSynthesis.speak(u);
+    const fin = talkStart(1 + text.length * 0.085); speakDucked(u); const de = u.onend; u.onend = u.onerror = e => { de && de(e); fin(); };
+    speechSynthesis.speak(u);
   } catch (e) { }
 }
 function placeAtWache() {
@@ -2328,7 +2343,7 @@ const EGGS = [
   { ...EGG_UNI, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
     t: 'Hallo, du Süßmaus. Danke fürs Abholen!' },
   { ...EGG_UNI, n: 'Kollege', sc: [1, 1.5, 1], skin: '#f1c9a5', hair: '#4e321e', hs: 'short', beard: 'full', bc: '#3f2817', v: { g: 'm', p: 0.1, r: 0.85 },
-    t: 'Was geht aaaaab?', s: [['Was geht', 0.85], ['ab?', 0.42]] },
+    t: 'Was geht aaaaab?', s: [['Was geht', 0.85], ['ab?', 0.42]], rec: 'sound/wasgeht.txt' },
   { top: '#7d8590', pants: '#34435f', vest: '#2a2e35', n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f1c9a5', hair: '#4a2e1c', hs: 'straight', v: { g: 'f', p: 1.25, r: 1.05 },
     t: 'Schon wieder 5 kg Koks sichergestellt. Können wir das bei dir zwischenlagern?', s: [['Schon wieder fünf Kilo Koks sichergestellt. Können wir das bei dir zwischenlagern?', 1]] },
   { ...EGG_UNI, n: 'Kollege', skin: '#f5d6bd', hair: '#a5844c', hs: 'short', glasses: true, v: { g: 'm', p: 1.0, r: 1.05 },
@@ -2353,16 +2368,39 @@ function eggVoice(e) {   // passende Stimme (Frau/Mann) aus den deutschen Stimme
   if (!c.length) return VOICE.col || VOICE.lst || null;
   return c[EGGS.indexOf(e) % c.length];
 }
+// v9z14c (Nutzer 20.12. 21:18): Kollege „Was geht aaaaab?“ spricht mit Nutzers Sprachaufnahme (rec, WAV als Base64 wie horn.txt).
+// Fehlt die Datei (oeffentliche Fassung ohne Freigabe) oder laesst sie sich nicht laden, bleibt es bei der Computerstimme.
+const EGG_REC = {};
+function eggRec(e) {   // laedt die Aufnahme einmal (beim Erscheinen am Abholort), gibt den AudioBuffer oder null
+  if (!e || !e.rec) return null; const r = EGG_REC[e.rec] || (EGG_REC[e.rec] = { buf: null, p: null });
+  if (!r.p) {
+    const a = audio(); if (!a) return null;
+    r.p = fetch(e.rec).then(x => { if (!x.ok) throw new Error(x.status); return x.text(); }).then(t => {
+      const bin = atob(t.trim()), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new Promise((res, rej) => a.decodeAudioData(u.buffer, res, rej));
+    }).then(b => r.buf = b).catch(() => { r.buf = null; });
+  }
+  return r.buf;
+}
 function sayEgg(e) {
-  const parts = e.s || [[e.t, 1]];
-  if (holdVoice(() => sayEgg(e), 1.4 + parts.reduce((a, [t, k]) => a + t.length * 0.085 / k, 0))) return;
+  const parts = e.s || [[e.t, 1]], buf = eggRec(e);
+  if (holdVoice(() => sayEgg(e), buf ? buf.duration + 0.4 : 1.4 + parts.reduce((a, [t, k]) => a + t.length * 0.085 / k, 0))) return;
   subtitle(e.n, e.t);
+  if (buf) {
+    try {
+      const a = audio(); try { RADIO.id++; speechSynthesis.cancel(); } catch (x) { }
+      const fin = talkStart(buf.duration + 0.5); duck(true, buf.duration + 2);
+      const src = a.createBufferSource(), g = a.createGain(); src.buffer = buf; g.gain.value = 1; src.connect(g).connect(a.destination);
+      src.onended = () => { duck(false); fin(); }; src.start(a.currentTime + 0.05); return;
+    } catch (x) { }
+  }
   try {
     RADIO.id++; speechSynthesis.cancel(); const v = eggVoice(e);
+    const est = 1.4 + parts.reduce((a, [t, k]) => a + t.length * 0.085 / k, 0), fin = talkStart(est);
     duck(true, 3 + parts.reduce((a, [t, k]) => a + t.length * 0.1 / k, 0));
     parts.forEach(([t, k], i) => {
       const u = new SpeechSynthesisUtterance(speakable(t)); u.lang = 'de-DE'; u.rate = e.v.r * k; u.pitch = e.v.p; u.volume = 1; if (v) u.voice = v;
-      if (i === parts.length - 1) u.onend = u.onerror = () => duck(false);
+      if (i === parts.length - 1) u.onend = u.onerror = () => { duck(false); fin(); };
       speechSynthesis.speak(u);
     });
   } catch (x) { }
@@ -2371,6 +2409,7 @@ function sayEgg(e) {
 function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
   if (m.egg == null) m.egg = EGG.test >= 0 ? EGG.test : Math.random() < EGG.p ? eggNext() : null;
+  if (m.egg != null) eggRec(EGGS[m.egg]);   // Aufnahme schon vorladen
   const ek = m.egg != null ? Math.floor(Math.random() * 4) : -1;
   [-1.5, -0.5, 0.5, 1.5].forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
   showRing(m.S);
@@ -3481,7 +3520,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
