@@ -54,7 +54,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), new THREE.Sha
   fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 sd; varying vec3 vP; void main(){ float h = clamp(vP.y, 0.0, 1.0); vec3 c = mix(hor, top, pow(h, 0.5)); float s = max(dot(normalize(vP), sd), 0.0); c += vec3(1.0, 0.93, 0.78) * (pow(s, 900.0) * 3.0 + pow(s, 14.0) * 0.22); gl_FragColor = vec4(c, 1.0); }'
 }));
 sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
-const REVP = { open: false, pend: null, r: null, t0: 0 };   // Rueckblick als ganze Seite (Handy), siehe showReview
+const REVP = { open: false, pend: null, r: null, t0: 0, sq: [] };   // Rueckblick als ganze Seite (Handy), siehe showReview
 function resize() { if (typeof fitRadio === 'function') try { fitRadio(); } catch (e) { } renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); loop.frozen = false; if (REVP.open && REVP.r) requestAnimationFrame(() => showReview(REVP.r)); }
 addEventListener('resize', resize); resize();
 
@@ -1789,7 +1789,10 @@ function speakable(t) {
   return t.replace(/\bPkw\b/gi, 'Pe-Ka-We').replace(/\bLkw\b/gi, 'El-Ka-We').replace(/\bKfz\b/gi, 'Ka-Eff-Zett')
     .replace(/\bStr\.(?=\s|$)/g, 'Straße').replace(/\bNr\.\s*/g, 'Nummer ').replace(/(\d+)\/(\d+)/g, '$1 $2');
 }
+// v9z13 (Nutzer 20.12. 20:07): im Rueckblick (Pause) keine Stimmen; Funk und Kollegen sprechen erst nach "Weiter", der Reihe nach
+function holdVoice(f, est) { if (!REVP.open) return false; REVP.sq.push([f, est]); return true; }
 function say(text) {
+  if (holdVoice(() => say(text), 1.6 + text.length * 0.085)) return;
   try {
     initVoices(); RADIO.id++; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(speakable(text)); u.lang = 'de-DE'; u.rate = 1.0;
     if (VOICE.lst) u.voice = VOICE.lst;
@@ -1802,6 +1805,7 @@ function say(text) {
 const LST_CALL = 'Peter';
 const RADIO = { id: 0 };
 function radioExchange(parts) {   // parts: [['lst'|'car', text], ...]
+  if (holdVoice(() => radioExchange(parts), parts.reduce((s, [, t]) => s + 1.2 + t.length * 0.085, 0))) return;
   try {
     initVoices(); const id = ++RADIO.id; speechSynthesis.cancel();
     const est = parts.reduce((s, [, t]) => s + 1.2 + t.length * 0.085, 0); duck(true, est + 4);
@@ -2107,6 +2111,7 @@ function missionTarget() { return mission ? mission.S : null; }
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); }
 function subtitle(who, t) { const e = $('sub'); e.textContent = `${who}: „${t}“`; e.style.opacity = 1; clearTimeout(subtitle.t); subtitle.t = setTimeout(() => e.style.opacity = 0, 4200 + t.length * 30); }
 function sayCol(text) {   // Kollegen: andere Stimme, kein Funkpiepen
+  if (holdVoice(() => sayCol(text), 1 + text.length * 0.085)) return;
   subtitle('Kollege', text);
   try {
     initVoices(); RADIO.id++; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(speakable(text)); u.lang = 'de-DE'; u.rate = 1.05;
@@ -3157,7 +3162,9 @@ function closeReview() {
   $('rev').style.display = 'none'; ROUTE.revT = 0;
   if (!REVP.open) return; REVP.open = false; pauseSound(false);
   if (mission && !mission.ok && mission.t0) mission.t0 += performance.now() - REVP.t0;
-  const f = REVP.pend; REVP.pend = null; if (f) { clearTimeout(nextT); nextT = setTimeout(f, 1200); }
+  const q = REVP.sq; REVP.sq = []; let tq = 250;   // zurueckgehaltene Stimmen nacheinander, der naechste Funkspruch danach
+  for (const [g, est] of q) { setTimeout(g, tq); tq += est * 1000 + 300; }
+  const f = REVP.pend; REVP.pend = null; if (f) { clearTimeout(nextT); nextT = setTimeout(f, Math.max(1200, tq + 200)); }
 }
 function showReview(r) {
   if (!r) return; const box = $('rev'), full = TOUCH_UI; REVP.r = r;
