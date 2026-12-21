@@ -1368,6 +1368,9 @@ function makeCar() {
     // neongelber Streifen unter den Fenstern, vorn als Schwung entlang der Haubenkante bis zum Scheinwerfer
     const yl = []; for (let x = 0; x <= LEN + 0.001; x += 0.04) yl.push([x, yTop(x)]); for (let x = LEN; x >= -0.001; x -= 0.04) yl.push([x, yTop(x) - (x > DOOR ? 0.075 + (x - DOOR) * 0.05 : 0.075)]);
     poly(yl, NEON);
+    // v9z19c (Nutzer 22.12. 00:18: Textur an Scheinwerfern/Haubenrand verbuggt): runde Haubenschultern liegen je Dreieck mal in der Seiten-,
+    // mal in der Dachtextur -> beide zeigen dort dasselbe: ueber dem gelben Streifen bis zur Haubenkante Gelb (wie der Haubenrand oben)
+    { const t = []; for (let x = 4.12; x <= LEN + 0.001; x += 0.02) t.push([x, yTop(x) - 0.005]); t.push([LEN, 1.7], [4.12, 1.7]); poly(t, NEON); }
     // Karostreifen oben und unten am Band
     CHK(g, 0.02, DOOR - 0.04, 1.035, 1.072, X, Y); CHK(g, 0.02, DOOR - 0.04, 0.79, 0.826, X, Y);
     // Reihe gelb-blauer Bloecke (hinten schraeg auslaufend)
@@ -1395,8 +1398,9 @@ function makeCar() {
     poly([[2.22, 1.115], [2.38, 1.115], [2.38, 1.08], [2.22, 1.08]], '#15181c');     // v9z17: Griffe im gelben Streifen wie auf dem Foto
     poly([[2.84, 1.115], [3.00, 1.115], [3.00, 1.08], [2.84, 1.08]], '#15181c');
     poly([[3.79, 0.845], [3.86, 0.845], [3.86, 0.815], [3.79, 0.815]], '#e08a1e');
-    poly([[4.66, 0.78], [LEN, 0.78], [LEN, 0.85], [4.97, 0.865], [4.80, 0.975]], BLUE);   // gelber Schwung endet ueber dem Scheinwerfer, darunter Blau
-    poly([[4.80, 0.975], [LEN, 1.0], [LEN, 0.85], [4.97, 0.865]], '#3a424c'); poly([[4.84, 0.97], [LEN, 0.993], [LEN, 0.975], [4.86, 0.958]], '#f2f6fa');   // v9z18: Scheinwerfer seitlich
+    { const yb = x => yTop(x) - 0.075 - (x - DOOR) * 0.05;   // gelber Schwung endet spitz am Scheinwerfer, darunter Blau
+      poly([[4.50, yb(4.50)], [4.80, 0.975], [4.87, 0.865], [LEN, 0.85], [LEN, 0.64], [4.50, 0.64]], BLUE); }
+    poly([[4.80, 0.975], [LEN, 1.0], [LEN, 0.85], [4.87, 0.865]], '#3a424c'); poly([[4.84, 0.97], [LEN, 0.993], [LEN, 0.975], [4.86, 0.958]], '#f2f6fa');   // v9z18: Scheinwerfer seitlich
     // Radlaeufe mit grauen Verbreiterungen
     for (const ax of [1.00, 4.20]) {
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.47 / LEN, H * 0.47 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.47), Y(0.2)); g.lineTo(X(ax - 0.47), Y(0.2)); g.fillStyle = '#7c838b'; g.fill();
@@ -1414,7 +1418,7 @@ function makeCar() {
     ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
     g.fillStyle = BLUE; g.fillRect(0, Y(1.16), W, Y(0.62) - Y(1.16));
-    for (const s of [1, -1]) P(g, [[0.52 * s, 1.0], [0.99 * s, 1.07], [0.99 * s, 1.035], [0.70 * s, 0.995]], NEON);   // Schwung ueber dem Scheinwerfer
+    for (const s of [1, -1]) P(g, [[0.76 * s, 1.02], [0.99 * s, 1.042], [0.99 * s, 1.2], [0.78 * s, 1.2]], NEON);   // v9z19c: Haubenrand gelb ueber dem Scheinwerfer   // Schwung ueber dem Scheinwerfer
     g.fillStyle = NEON; g.fillRect(0, Y(0.635), W, Y(0.50) - Y(0.635));                                                   // gelbes Stossfaengerband
     g.fillStyle = '#a4aab1'; g.fillRect(0, Y(0.50), W, Y(0.28) - Y(0.50));                                                // Stossfaenger unten
     g.fillStyle = '#1b1e22'; g.beginPath(); g.moveTo(U(0.58), Y(0.47)); g.lineTo(U(-0.58), Y(0.47)); g.lineTo(U(-0.47), Y(0.34)); g.lineTo(U(0.47), Y(0.34)); g.closePath(); g.fill();
@@ -1493,7 +1497,10 @@ function makeCar() {
     const r = g.createLinearGradient(0, V(3.42), 0, V(4.08)); r.addColorStop(0, 'rgba(170,200,225,.25)'); r.addColorStop(1, 'rgba(170,200,225,0)'); g.fillStyle = r; g.fillRect(0, V(3.42), W, V(4.08) - V(3.42));
     g.fillStyle = '#111519'; g.fillRect(0, V(4.08), W, V(4.16) - V(4.08));
     g.fillStyle = BLUE; g.fillRect(0, V(4.16), W, H - V(4.16));
-    for (const s of [1, -1]) { g.beginPath(); g.moveTo(U(0.99 * s), V(4.16)); g.lineTo(U(0.87 * s), V(4.16)); g.lineTo(U(0.80 * s), V(5.14)); g.lineTo(U(0.99 * s), V(5.14)); g.closePath(); g.fillStyle = NEON; g.fill(); }
+    // v9z19c: Haubenrand gelb ab |z| 0,78 (deckt die runde Schulter), vorn an den Ecken Oberseite der Scheinwerfer
+    for (const s of [1, -1]) { g.beginPath(); g.moveTo(U(0.99 * s), V(4.16)); g.lineTo(U(0.80 * s), V(4.16)); g.lineTo(U(0.775 * s), V(4.90)); g.lineTo(U(0.99 * s), V(4.90)); g.closePath(); g.fillStyle = NEON; g.fill();
+      g.beginPath(); g.moveTo(U(0.48 * s), V(4.93)); g.lineTo(U(0.60 * s), V(4.90)); g.lineTo(U(0.99 * s), V(4.90)); g.lineTo(U(0.99 * s), V(5.14)); g.lineTo(U(0.48 * s), V(5.14)); g.closePath(); g.fillStyle = '#3a424c'; g.fill();
+      g.fillStyle = '#f2f6fa'; g.fillRect(Math.min(U(0.60 * s), U(0.98 * s)), V(4.91), Math.abs(U(0.98 * s) - U(0.60 * s)), V(4.93) - V(4.91)); }
     g.save(); g.translate(W / 2, (V(4.30) + V(4.90)) / 2); word(g, 'POLIZEI', 0, 0, W * 0.16, '#a9c1ea', W * 0.62); g.restore();   // von vorn lesbar wie auf dem Foto
     return tex(c);
   }
