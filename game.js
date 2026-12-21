@@ -1257,12 +1257,15 @@ function makeCar() {
   // Querschnitte entlang der Laenge (x = Abstand vom Heck): [x, Unterkante, Oberkante, halbe Breite unten, halbe Breite oben]
   const S = [[0.00, 0.46, 1.78, 0.90, 0.78], [0.035, 0.36, 1.865, 0.95, 0.835], [0.13, 0.30, 1.90, 0.965, 0.852],
     [1.6, 0.30, 1.915, 0.965, 0.856], [3.0, 0.30, 1.912, 0.965, 0.856], [3.27, 0.30, 1.90, 0.965, 0.858], [3.40, 0.30, 1.866, 0.965, 0.862],
-    [3.56, 0.30, 1.72, 0.965, 0.872], [3.74, 0.30, 1.555, 0.965, 0.884], [3.92, 0.30, 1.385, 0.965, 0.898], [4.12, 0.30, 1.225, 0.965, 0.915],
-    [4.36, 0.30, 1.17, 0.965, 0.928], [4.62, 0.30, 1.105, 0.965, 0.934], [4.84, 0.30, 1.045, 0.962, 0.934], [4.98, 0.31, 0.99, 0.947, 0.918],
-    [5.06, 0.33, 0.93, 0.915, 0.885], [5.11, 0.36, 0.82, 0.87, 0.83], [5.14, 0.43, 0.66, 0.80, 0.76]];
+    [3.56, 0.30, 1.735, 0.965, 0.872], [3.74, 0.30, 1.59, 0.965, 0.884], [3.92, 0.30, 1.445, 0.965, 0.898], [4.12, 0.30, 1.29, 0.965, 0.915],
+    [4.36, 0.30, 1.245, 0.965, 0.926], [4.60, 0.30, 1.18, 0.965, 0.93], [4.80, 0.30, 1.105, 0.962, 0.925], [4.92, 0.30, 1.045, 0.955, 0.91],
+    [4.98, 0.31, 0.975, 0.945, 0.89], [5.05, 0.33, 0.87, 0.92, 0.86], [5.10, 0.36, 0.75, 0.875, 0.82], [5.14, 0.43, 0.62, 0.80, 0.76]];
   // v9z16 (Nutzer 21.12. 23:01: Haube zu klein, Scheibe ragt in die Haube): Windschutzscheibe von der Dachkante (3,40) bis zur
   // Wasserkastenkante (4,12, knapp vor der Vorderachse 4,20), Haube 1 m lang wie beim W447; Tueren entsprechend: Fahrertuer 3,20-4,05,
   // Schiebetuer 1,85-3,10.
+  // v9z17 (Nutzer 21.12. 23:16-23:20, Seitenfoto NRW-Vito als Massstab, an den Radachsen vermessen): Haube hoeher und kuerzer
+  // (Wasserkasten 1,29 m, Haubenvorderkante 1,045 m bei 4,92, darunter steile Front mit Scheinwerfern); Fahrertuer beginnt hinter dem
+  // vorderen Radlauf (3,72), B-Saeule 2,60-2,74, Schiebetuer 1,45-2,62, Spiegel bei 3,62, Lichtbalken ueber der B-Saeule.
   const BELT = 1.12;
   const section = ([x, yb, yt, hb, ht]) => {
     const belt = Math.min(BELT, yt - 0.04), rb = 0.07, rt = Math.min(0.13, Math.max(0.02, yt - belt - 0.01));
@@ -1354,7 +1357,7 @@ function makeCar() {
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
     const gr = g.createLinearGradient(0, Y(1.9), 0, Y(0.3)); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.10)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const DOOR = 4.05, yTop = x => Math.min(1.15, profileTop(x) - 0.015);   // Gurtlinie bzw. Haubenkante
+    const DOOR = 3.72, yTop = x => Math.min(1.15, profileTop(x) - 0.015);   // Gurtlinie bzw. Haubenkante
     // blaues Band (hinten bis zur Fahrertuer 0,62 m hoch, am Kotfluegel bis zum Stossfaengerband)
     const bp = [[0, 0.62]]; for (let x = 0; x <= LEN + 0.001; x += 0.04) bp.push([x, yTop(x) - 0.075]); bp.push([LEN, 0.62]); poly(bp, BLUE);
     // neongelber Streifen unter den Fenstern, vorn als Schwung entlang der Haubenkante bis zum Scheinwerfer
@@ -1363,7 +1366,7 @@ function makeCar() {
     // Karostreifen oben und unten am Band
     CHK(g, 0.02, DOOR - 0.04, 1.035, 1.072, X, Y); CHK(g, 0.02, DOOR - 0.04, 0.79, 0.826, X, Y);
     // Reihe gelb-blauer Bloecke (hinten schraeg auslaufend)
-    for (let i = 0, x = DOOR - 0.05; x > 0.05; i++, x -= 0.27) { const x0 = Math.max(0.02, x - 0.27); poly([[x0, 0.62], [x, 0.62], [x, 0.79], [x0, 0.79]], i % 2 ? BLUE : NEON); }
+    for (let i = 0, x = DOOR - 0.05; x > 0.05; i++, x -= 0.27) { const x0 = Math.max(0.02, x - 0.27); poly([[x0, 0.54], [x, 0.54], [x - 0.14, 0.79], [Math.max(0.02, x0 - 0.14), 0.79]], i % 2 ? BLUE : NEON); }   // v9z17: hoeher und schraeg wie auf dem Foto
     poly([[0, 0.62], [0.34, 0.62], [0.16, 1.035], [0, 1.035]], NEON); poly([[0, 0.36], [0.30, 0.36], [0, 0.62]], BLUE);
     // Kotfluegel vorn: gelbes Stossfaengerband laeuft bis zum Radlauf
     poly([[DOOR + 0.05, 0.50], [LEN, 0.50], [LEN, 0.63], [DOOR + 0.05, 0.63]], NEON);
@@ -1371,29 +1374,29 @@ function makeCar() {
     poly([[0, 0.28], [LEN, 0.28], [LEN, 0.37], [0, 0.37]], '#5a5f66');
     // Fenster: Fond (getoent), Schiebetuer, Fahrertuer
     const glass = (pts) => { poly(pts, GLASS); const r = g.createLinearGradient(X(pts[0][0]), Y(1.8), X(pts[2][0]), Y(1.15)); r.addColorStop(0, 'rgba(160,190,215,.20)'); r.addColorStop(0.5, 'rgba(160,190,215,0)'); r.addColorStop(1, 'rgba(160,190,215,.10)'); poly(pts, r); };
-    glass([[0.20, 1.17], [3.08, 1.17], [3.08, 1.81], [0.24, 1.81]]);
+    glass([[0.20, 1.17], [2.60, 1.17], [2.60, 1.81], [0.24, 1.81]]);
     // Fahrertuerfenster: vorn entlang der A-Saeule (Scheibenkante minus Rahmen), endet vor der Haube
     const wx = [], wtop = x => Math.min(1.81, profileTop(x) - 0.10);
-    for (let x = 3.24; x <= 3.96; x += 0.02) wx.push([x, wtop(x)]);
-    glass([[3.24, 1.16], [3.96, 1.16], ...wx.reverse()]);
-    poly([[1.82, 1.16], [1.89, 1.16], [1.89, 1.82], [1.82, 1.82]], '#111519');
-    poly([[3.08, 1.10], [3.22, 1.10], [3.22, 1.84], [3.08, 1.84]], '#111519');
+    for (let x = 2.74; x <= 3.98; x += 0.02) wx.push([x, wtop(x)]);
+    glass([[2.74, 1.16], [3.98, 1.16], ...wx.reverse()]);
+    poly([[1.42, 1.16], [1.49, 1.16], [1.49, 1.82], [1.42, 1.82]], '#111519');
+    poly([[2.60, 1.10], [2.74, 1.10], [2.74, 1.84], [2.60, 1.84]], '#111519');
     const seam = 'rgba(20,24,30,.75)';
-    line([[3.16, 0.36], [3.16, 1.13]], seam, 3); line([[4.02, 0.40], [4.06, 1.12]], seam, 3);
-    line([[1.85, 0.36], [1.85, 1.13]], seam, 3); line([[3.10, 0.36], [3.10, 1.13]], seam, 3);
-    line([[0.30, 0.93], [1.82, 0.93]], 'rgba(10,20,40,.55)', 4);                     // Schiebetuerschiene im blauen Band
+    line([[2.68, 0.36], [2.68, 1.13]], seam, 3); line([[3.72, 0.40], [3.73, 0.98], [3.80, 1.07], [3.98, 1.14]], seam, 3);
+    line([[1.45, 0.36], [1.45, 1.13]], seam, 3); line([[2.62, 0.36], [2.62, 1.13]], seam, 3);
+    line([[0.30, 0.93], [1.42, 0.93]], 'rgba(10,20,40,.55)', 4);                     // Schiebetuerschiene im blauen Band
     line([[0.08, 0.40], [0.08, 1.80]], seam, 3);
     // Tuergriffe schwarz, Seitenblinker
-    poly([[2.91, 1.0], [3.06, 1.0], [3.06, 0.965], [2.91, 0.965]], '#15181c');
-    poly([[3.26, 1.0], [3.41, 1.0], [3.41, 0.965], [3.26, 0.965]], '#15181c');
-    poly([[4.72, 0.86], [4.80, 0.86], [4.80, 0.83], [4.72, 0.83]], '#e08a1e');
+    poly([[2.22, 1.115], [2.38, 1.115], [2.38, 1.08], [2.22, 1.08]], '#15181c');     // v9z17: Griffe im gelben Streifen wie auf dem Foto
+    poly([[2.84, 1.115], [3.00, 1.115], [3.00, 1.08], [2.84, 1.08]], '#15181c');
+    poly([[3.79, 0.845], [3.86, 0.845], [3.86, 0.815], [3.79, 0.815]], '#e08a1e');
     // Radlaeufe mit grauen Verbreiterungen
     for (const ax of [1.00, 4.20]) {
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.47 / LEN, H * 0.47 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.47), Y(0.2)); g.lineTo(X(ax - 0.47), Y(0.2)); g.fillStyle = '#7c838b'; g.fill();
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.43 / LEN, H * 0.43 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.43), Y(0.2)); g.lineTo(X(ax - 0.43), Y(0.2)); g.fillStyle = '#0e0f11'; g.fill();
     }
-    word(g, 'POLIZEI', X(3.62), Y(0.93), H * 0.115, '#ffffff', W * 0.13);
-    NRWSTAR(g, X(2.50), Y(0.93), H * 0.068);
+    word(g, 'POLIZEI', X(3.20), Y(0.93), H * 0.115, '#ffffff', W * 0.16);
+    NRWSTAR(g, X(2.05), Y(0.93), H * 0.068);
     poly([[0, 0.95], [0.05, 0.95], [0.05, 1.55], [0, 1.55]], '#b3121a');
     return tex(c);
   }
@@ -1404,22 +1407,22 @@ function makeCar() {
     ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
     g.fillStyle = BLUE; g.fillRect(0, Y(1.16), W, Y(0.62) - Y(1.16));
-    for (const s of [1, -1]) P(g, [[0.50 * s, 1.03], [0.99 * s, 1.10], [0.99 * s, 1.01], [0.56 * s, 0.975]], NEON);   // Schwung ueber dem Scheinwerfer
+    for (const s of [1, -1]) P(g, [[0.50 * s, 1.045], [0.99 * s, 1.10], [0.99 * s, 1.02], [0.56 * s, 0.99]], NEON);   // Schwung ueber dem Scheinwerfer
     g.fillStyle = NEON; g.fillRect(0, Y(0.635), W, Y(0.50) - Y(0.635));                                                   // gelbes Stossfaengerband
     g.fillStyle = '#a4aab1'; g.fillRect(0, Y(0.50), W, Y(0.28) - Y(0.50));                                                // Stossfaenger unten
     g.fillStyle = '#1b1e22'; g.beginPath(); g.roundRect(U(0.56), Y(0.47), U(-0.56) - U(0.56), Y(0.34) - Y(0.47), 14); g.fill();
     g.strokeStyle = '#3a3f45'; g.lineWidth = 3; for (let z = -0.5; z <= 0.5; z += 0.05) { g.beginPath(); g.moveTo(U(z), Y(0.46)); g.lineTo(U(z + 0.025), Y(0.35)); g.stroke(); }
     // Kuehlergrill: Chromrahmen, zwei Lamellen, grosser Stern
-    g.fillStyle = '#d3d8dd'; g.beginPath(); g.roundRect(U(0.43), Y(0.93), U(-0.43) - U(0.43), Y(0.645) - Y(0.93), 22); g.fill();
-    g.fillStyle = '#121519'; g.beginPath(); g.roundRect(U(0.40), Y(0.905), U(-0.40) - U(0.40), Y(0.668) - Y(0.905), 16); g.fill();
-    g.fillStyle = '#d9dde2'; for (const y of [0.83, 0.75]) g.fillRect(U(0.39), Y(y), U(-0.39) - U(0.39), H * 0.012);
-    { const cx = U(0), cy = Y(0.785), r = H * 0.052; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = '#121519'; g.fill(); g.lineWidth = H * 0.009; g.strokeStyle = '#e8ecef'; g.stroke();
+    g.fillStyle = '#d3d8dd'; g.beginPath(); g.roundRect(U(0.43), Y(0.975), U(-0.43) - U(0.43), Y(0.65) - Y(0.975), 22); g.fill();
+    g.fillStyle = '#121519'; g.beginPath(); g.roundRect(U(0.40), Y(0.95), U(-0.40) - U(0.40), Y(0.673) - Y(0.95), 16); g.fill();
+    g.fillStyle = '#d9dde2'; for (const y of [0.87, 0.78]) g.fillRect(U(0.39), Y(y), U(-0.39) - U(0.39), H * 0.012);
+    { const cx = U(0), cy = Y(0.815), r = H * 0.052; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = '#121519'; g.fill(); g.lineWidth = H * 0.009; g.strokeStyle = '#e8ecef'; g.stroke();
       g.fillStyle = '#e8ecef'; for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); g.lineTo(cx + Math.cos(a + 1.2) * r * 0.16, cy + Math.sin(a + 1.2) * r * 0.16); g.lineTo(cx + Math.cos(a - 1.2) * r * 0.16, cy + Math.sin(a - 1.2) * r * 0.16); g.fill(); } }
     for (const s of [1, -1]) {
-      const pts = [[0.46 * s, 0.965], [0.93 * s, 1.00], [0.97 * s, 0.88], [0.50 * s, 0.82]];
+      const pts = [[0.46 * s, 0.985], [0.93 * s, 1.02], [0.97 * s, 0.90], [0.50 * s, 0.84]];
       P(g, pts, '#dfe5ea'); P(ge, pts, '#fff6d8');
-      P(g, [[0.52 * s, 0.93], [0.88 * s, 0.96], [0.90 * s, 0.93], [0.54 * s, 0.90]], '#f7fbff');          // LED-Tagfahrlicht
-      g.fillStyle = '#7d8a96'; g.beginPath(); g.arc(U(0.64 * s), Y(0.89), H * 0.028, 0, 7); g.fill(); g.beginPath(); g.arc(U(0.80 * s), Y(0.90), H * 0.024, 0, 7); g.fill();
+      P(g, [[0.52 * s, 0.95], [0.88 * s, 0.98], [0.90 * s, 0.95], [0.54 * s, 0.92]], '#f7fbff');          // LED-Tagfahrlicht
+      g.fillStyle = '#7d8a96'; g.beginPath(); g.arc(U(0.64 * s), Y(0.91), H * 0.028, 0, 7); g.fill(); g.beginPath(); g.arc(U(0.80 * s), Y(0.92), H * 0.024, 0, 7); g.fill();
       g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(U(0.74 * s), Y(0.41), H * 0.026, 0, 7); g.fill(); ge.fillStyle = '#7a7465'; ge.beginPath(); ge.arc(U(0.74 * s), Y(0.41), H * 0.026, 0, 7); ge.fill();
     }
     g.fillStyle = '#fafafa'; g.fillRect(U(0.26), Y(0.625), U(-0.26) - U(0.26), Y(0.515) - Y(0.625));
@@ -1475,7 +1478,7 @@ function makeCar() {
     g.fillStyle = '#111519'; g.fillRect(0, V(4.08), W, V(4.16) - V(4.08));
     g.fillStyle = BLUE; g.fillRect(0, V(4.16), W, H - V(4.16));
     for (const s of [1, -1]) { g.beginPath(); g.moveTo(U(0.99 * s), V(4.16)); g.lineTo(U(0.87 * s), V(4.16)); g.lineTo(U(0.80 * s), V(5.14)); g.lineTo(U(0.99 * s), V(5.14)); g.closePath(); g.fillStyle = NEON; g.fill(); }
-    g.save(); g.translate(W / 2, (V(4.40) + V(4.98)) / 2); word(g, 'POLIZEI', 0, 0, W * 0.16, '#a9c1ea', W * 0.62); g.restore();   // von vorn lesbar wie auf dem Foto
+    g.save(); g.translate(W / 2, (V(4.30) + V(4.90)) / 2); word(g, 'POLIZEI', 0, 0, W * 0.16, '#a9c1ea', W * 0.62); g.restore();   // von vorn lesbar wie auf dem Foto
     return tex(c);
   }
   const ph = (map, o = {}) => new THREE.MeshPhongMaterial({ map, shininess: 70, specular: '#555a60', ...o });
@@ -1489,15 +1492,15 @@ function makeCar() {
   const dark = L('#1b1d20');
   // Aussenspiegel
   for (const s of [-1, 1]) {
-    box(0.10, 0.05, 0.05, dark, s * 0.99, 1.19, Z0 - 3.97);
-    const m = box(0.07, 0.20, 0.24, new THREE.MeshPhongMaterial({ color: '#16191d', shininess: 40 }), s * 1.07, 1.26, Z0 - 3.95);
-    box(0.012, 0.17, 0.2, L('#2b3440'), s * (1.07 - 0.04), 1.26, Z0 - 3.93 + 0.0);
+    box(0.10, 0.05, 0.05, dark, s * 0.99, 1.17, Z0 - 3.66);
+    const m = box(0.07, 0.20, 0.24, new THREE.MeshPhongMaterial({ color: '#16191d', shininess: 40 }), s * 1.07, 1.23, Z0 - 3.64);
+    box(0.012, 0.17, 0.2, L('#2b3440'), s * (1.07 - 0.04), 1.23, Z0 - 3.62);
     m.rotation.y = s * 0.08;
   }
   // Scheibenwischer
-  for (const z of [-0.35, 0.35]) { const w = box(0.62, 0.025, 0.03, dark, z, 1.24, Z0 - 4.10); w.rotation.z = z > 0 ? 0.05 : -0.05; }
+  for (const z of [-0.35, 0.35]) { const w = box(0.62, 0.025, 0.03, dark, z, 1.31, Z0 - 4.09); w.rotation.z = z > 0 ? 0.05 : -0.05; }
   // Flacher Lichtbalken auf dem Dach (vorn) und Heck-Blaulichter
-  const bar = new THREE.Group(); bar.position.set(0, 1.93, Z0 - 3.10); car.add(bar);
+  const bar = new THREE.Group(); bar.position.set(0, 1.93, Z0 - 2.55); car.add(bar);
   const bx = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); bar.add(b); return b; };
   bx(0.06, 0.05, 0.06, dark, -0.55, 0.0, 0); bx(0.06, 0.05, 0.06, dark, 0.55, 0.0, 0);
   bx(1.46, 0.045, 0.30, L('#22262b'), 0, 0.04, 0);
@@ -1507,7 +1510,7 @@ function makeCar() {
   for (const s of [-1, 1]) { const e = bx(0.06, 0.06, 0.25, lensMat(), s * 0.76, 0.095, 0); e.material = s < 0 ? lA.material : lB.material; }
   // v9z15: blaue Frontblitzer im Kuehlergrill (wie auf Nutzers Foto), blinken mit dem Lichtbalken
   for (const s of [-1, 1]) box(0.11, 0.032, 0.03, s < 0 ? lA.material : lB.material, s * 0.31, 0.70, Z0 - 5.125);
-  { const ant = box(0.012, 0.22, 0.012, dark, 0.25, 2.02, Z0 - 2.6); ant.rotation.x = 0.25; box(0.05, 0.03, 0.08, dark, 0.25, 1.925, Z0 - 2.62); }
+  { const ant = box(0.012, 0.22, 0.012, dark, 0.25, 2.02, Z0 - 1.9); ant.rotation.x = 0.25; box(0.05, 0.03, 0.08, dark, 0.25, 1.925, Z0 - 1.92); }
   const rA = box(0.16, 0.08, 0.12, lensMat(), -0.74, 1.96, Z0 - 0.16), rB = box(0.16, 0.08, 0.12, lensMat(), 0.74, 1.96, Z0 - 0.16);
   // Raeder 225/55 R17 mit Alufelgen, Spur 1,67 m
   const rimTex = (() => { const [c, g] = cv(256, 256); g.fillStyle = '#16181b'; g.fillRect(0, 0, 256, 256);   // v9z15: Radzierblende wie auf den Fotos
@@ -1824,14 +1827,38 @@ function updateCam(dt, snap) {
 
 // ------------------------------------------------------------ Audio
 let ac = null, sirenNode = null;
-function audio() { if (!ac) { try { ac = new AudioContext(); } catch (e) { } } return ac; }
+function audio() { if (!ac) { try { ac = new AudioContext(); setTimeout(loadCrash, 0); } catch (e) { } } return ac; }
 function beep(f = 1200, d = 0.12, t0 = 0) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = 0.05; o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + d); }
 // v9z16 (Nutzer 21.12. 23:04: Kollisionssound verbessern): Aufprall aus drei Teilen statt Saegezahn: dumpfer Schlag (Sinus mit
 // fallender Tonhoehe), Knautschen (gefiltertes Rauschen) und bei Blech kurzes metallisches Nachklingen; Staerke nach Aufprallgeschwindigkeit.
 // kind: 'wall' (Bande, Mauer), 'car' (Blech an Blech), 'soft' (Fussgaenger, Radfahrer: nur gedaempfter Schlag)
 const BUMP = { noise: null, t: 0 };
+// v9z17 (Nutzer 21.12. 23:26, zwei freie Crash-Aufnahmen): sound/crash1.txt = schwerer Aufprall (Aufnahme 1 ab dem Einschlag, 1,9 s),
+// crash2.txt = mittlerer Aufprall (Aufnahme 2, 1,26 s); WAV 24 kHz mono als Base64 wie horn.txt. Leichte Stoesse = nur der Anfang von
+// crash2, kurz ausgeblendet. Fussgaenger/Radfahrer ('soft') und solange die Aufnahmen noch laden: die synthetischen Klaenge von v9z16.
+const CRASH = { bufs: [null, null], loading: null };
+function loadCrash() {
+  if (CRASH.loading) return CRASH.loading; const a = audio(); if (!a) return null;
+  CRASH.loading = Promise.all(['sound/crash1.txt', 'sound/crash2.txt'].map((f, i) => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.text(); }).then(t => {
+    const bin = atob(t.trim()), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    return new Promise((res, rej) => a.decodeAudioData(u.buffer, res, rej));
+  }).then(b => { CRASH.bufs[i] = b; }))).catch(e => { console.warn('Crash-Aufnahmen nicht geladen', e); });
+  return CRASH.loading;
+}
+function crashRec(a, t, s, kind) {
+  const heavy = s > 0.68, light = s < 0.38, buf = CRASH.bufs[heavy ? 0 : 1]; if (!buf) return false;
+  const src = a.createBufferSource(); src.buffer = buf; src.playbackRate.value = (kind === 'wall' ? 0.9 : 1) * (0.94 + Math.random() * 0.12);
+  const g = a.createGain(), vol = (0.22 + 0.5 * s) * (kind === 'wall' ? 0.9 : 1);
+  g.gain.setValueAtTime(vol, t);
+  if (light) { g.gain.setValueAtTime(vol, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); }
+  let node = src;
+  if (kind === 'wall') { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600 + 3000 * s; src.connect(f); node = f; }   // Mauer/Bande etwas dumpfer
+  node.connect(g).connect(a.destination); src.start(t); src.stop(t + (light ? 0.5 : buf.duration / src.playbackRate.value + 0.05));
+  return true;
+}
 function bump(sp = 8, kind = 'wall') {
   const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t - BUMP.t < 0.12) return; BUMP.t = t;
+  if (kind !== 'soft') { if (!CRASH.loading) loadCrash(); if (crashRec(a, t, Math.min(1, Math.max(0.2, sp / 14)), kind)) return; }
   if (!BUMP.noise) { const n = a.sampleRate, b = a.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; BUMP.noise = b; }
   const s = Math.min(1, Math.max(0.25, sp / 14)), out = a.createGain(); out.gain.value = kind === 'soft' ? 0.5 : 0.9; out.connect(a.destination);
   const env = (node, peak, dec, t0 = 0) => { const g = a.createGain(); g.gain.setValueAtTime(0.0001, t + t0); g.gain.exponentialRampToValueAtTime(peak, t + t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + dec); node.connect(g).connect(out); return g; };
@@ -2549,6 +2576,7 @@ const ACT = { list: [], pick: [], scene: newBox(), prep: newBox(), ring: null };
 const figMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const HAIR = ['#2b1d14', '#4a3423', '#8a6a3c', '#c9b28a', '#1c1c1c', '#6d6d6d', '#a0522d'];
 let polMat = null;
+const UNI = { top: '#2a3556', pants: '#27314d', vest: '#1e2332', pouch: '#2b3143' };   // v9z17: Uniform Polizei NRW (dunkelblau)
 const boxG = (w, h, d, x, y, z, col) => colored(at(new THREE.BoxGeometry(w, h, d), x, y, z), col);
 function makeFigure(o) {   // Blickrichtung -z
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
@@ -2556,13 +2584,29 @@ function makeFigure(o) {   // Blickrichtung -z
   const legs = [], arms = [];
   for (const s of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(s * 0.1, 0.9, 0); g.add(p); legs.push(p);
-    add(merge([boxG(0.15, 0.84, 0.16, 0, -0.42, 0, o.pants), boxG(0.15, 0.08, 0.27, 0, -0.86, -0.05, o.officer ? '#0e0f12' : '#3a3a3a')]), p);
+    const lg = [boxG(0.15, 0.84, 0.16, 0, -0.42, 0, o.pants), boxG(0.15, 0.08, 0.27, 0, -0.86, -0.05, o.officer ? '#0e0f12' : '#3a3a3a')];
+    if (o.officer) {   // v9z17: Uniformhose NRW mit weisser Paspel aussen, Beintasche; rechts Holster am Oberschenkel
+      lg.push(boxG(0.008, 0.74, 0.014, s * 0.077, -0.44, 0, '#dfe4ea'), boxG(0.012, 0.15, 0.1, s * 0.079, -0.30, -0.005, mixCol(o.pants, '#000', 0.25)));
+      if (s > 0) lg.push(boxG(0.05, 0.2, 0.085, 0.1, -0.2, 0.0, '#0b0c0e'), boxG(0.16, 0.025, 0.17, 0, -0.27, 0, '#0b0c0e'));
+    }
+    add(merge(lg), p);
     const a = new THREE.Group(); a.position.set(s * 0.275, 1.46, 0); g.add(a); arms.push(a);
-    add(merge([boxG(0.11, 0.56, 0.12, 0, -0.28, 0, o.top), boxG(0.09, 0.09, 0.09, 0, -0.6, 0, o.skin)]), a);
+    const am = [boxG(0.11, 0.56, 0.12, 0, -0.28, 0, o.top), boxG(0.09, 0.09, 0.09, 0, -0.6, 0, o.skin)];
+    if (o.officer) {   // weisse Paspel um den Oberarm, Strickbuendchen; links das NRW-Aermelabzeichen (Wappen auf Dunkelblau)
+      am.push(boxG(0.116, 0.014, 0.126, 0, -0.19, 0, '#e8ecf0'), boxG(0.115, 0.05, 0.125, 0, -0.52, 0, mixCol(o.top, '#000', 0.2)));
+      if (s < 0) am.push(boxG(0.012, 0.09, 0.07, -0.058, -0.1, 0, '#1a2338'), boxG(0.014, 0.022, 0.05, -0.058, -0.075, 0, '#e9ecef'),
+        boxG(0.015, 0.03, 0.024, -0.058, -0.105, -0.012, '#2f7d3a'), boxG(0.015, 0.03, 0.024, -0.058, -0.105, 0.012, '#c8202a'));
+    }
+    add(merge(am), a);
   }
   const body = [boxG(0.42, 0.6, 0.24, 0, 1.2, 0, o.top), boxG(0.1, 0.08, 0.1, 0, 1.53, 0, o.skin)];
   if (o.vest) body.push(boxG(0.45, 0.5, 0.28, 0, 1.24, 0, o.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#14181f'), boxG(0.07, 0.09, 0.05, -0.14, 1.44, -0.155, '#111'));   // v9z14: Schutzweste ueber Zivil
-  if (o.officer) body.push(boxG(0.43, 0.035, 0.25, 0, 1.06, 0, '#c9ced6'), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#14181f'), boxG(0.08, 0.12, 0.05, -0.12, 1.36, -0.13, '#111'));  // Reflexstreifen, Koppel, Funkgeraet
+  // v9z17 (Nutzer 21.12. 23:22, Fotos Polizei Muenster): dunkelblaue Strickjacke, dunkle Schutzweste mit Taschen und POLIZEI, hellblauer
+  // Hemdkragen, schwarzes Koppel, Funkgeraet an der Schulter; Reflektoren eingeklappt (kein Neongelb, keine hellen Streifen)
+  if (o.officer) body.push(boxG(0.45, 0.48, 0.28, 0, 1.25, 0, UNI.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#111318'),
+    boxG(0.17, 0.06, 0.15, 0, 1.5, 0, '#a9c3e2'), boxG(0.12, 0.13, 0.04, -0.11, 1.09, -0.155, UNI.pouch), boxG(0.12, 0.13, 0.04, 0.11, 1.09, -0.155, UNI.pouch),
+    boxG(0.09, 0.08, 0.04, 0.12, 1.24, -0.152, UNI.pouch), boxG(0.06, 0.12, 0.04, -0.15, 1.39, -0.16, '#0c0d10'), boxG(0.012, 0.07, 0.012, -0.135, 1.48, -0.16, '#0c0d10'),
+    boxG(0.46, 0.04, 0.05, 0, 1.47, 0.0, UNI.vest));
   add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
   const hp = [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
@@ -2571,9 +2615,10 @@ function makeFigure(o) {   // Blickrichtung -z
   else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
   if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
-  if (o.officer) {   // Schriftzug POLIZEI auf dem Ruecken
-    if (!polMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = o.top; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e6e9ee'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; polMat = new THREE.MeshLambertMaterial({ map: t }); }
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.09), polMat); pl.position.set(0, 1.36, 0.122); g.add(pl);
+  if (o.officer) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
+    if (!polMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = UNI.vest; x.fillRect(0, 0, 128, 32); x.fillStyle = '#d9dee6'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; polMat = new THREE.MeshLambertMaterial({ map: t }); }
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.095), polMat); pl.position.set(0, 1.33, 0.142); g.add(pl);
+    const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.045), polMat); pf.position.set(0.06, 1.37, -0.142); pf.rotation.y = Math.PI; g.add(pf);
   }
   if (o.vest) {   // v9z14: POLIZEI auf der Weste (Zivilkraefte)
     if (!vestMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = o.vest; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e6e9ee'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; vestMat = new THREE.MeshLambertMaterial({ map: t }); }
@@ -2591,6 +2636,7 @@ const mixCol = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k)
 function hairGeo(o) {
   const c = o.hair, S = (r, ws, hs, p0, pl, t0, tl, x, y, z) => colored(at(new THREE.SphereGeometry(r, ws, hs, p0, pl, t0, tl), x, y, z), c);
   const g = [S(0.127, 12, 6, 0, 6.3, 0, 1.05, 0, 0.004, 0.004), S(0.127, 10, 8, 0, Math.PI, 0, 2.15, 0, 0, 0.002)];   // Oberkopf, Hinterkopf
+  if (o.hs === 'bun') g.push(S(0.055, 8, 6, 0, 6.3, 0, 3.15, 0, 0.03, 0.135));   // v9z17: zusammengebunden (Dutt)
   if (o.hs === 'straight' || o.hs === 'curly') {
     const k = o.hs === 'curly' ? 1.12 : 1;
     g.push(boxG(0.235 * k, 0.34, 0.05, 0, -0.14, 0.112, c));   // offen ueber den Ruecken
@@ -2632,7 +2678,11 @@ function makeDog() {
   const legs = []; for (const [x, z] of [[-0.08, -0.22], [0.08, -0.22], [-0.08, 0.22], [0.08, 0.22]]) { const p = new THREE.Group(); p.position.set(x, 0.36, z); g.add(p); legs.push(p); const m = new THREE.Mesh(boxG(0.07, 0.36, 0.07, 0, -0.18, 0, c), figMat); p.add(m); }
   g.userData = { legs }; scene.add(g); return g;
 }
-const OFFICER = () => ({ top: '#26395f', pants: '#1b2336', skin: rnd(SKIN), officer: true });
+const OFFICER = () => {   // v9z17: ohne Muetze wie auf Nutzers Fotos; Haare kurz oder zusammengebunden, teils Bart
+  const tied = Math.random() < 0.3, hair = rnd(HAIR), o = { top: UNI.top, pants: UNI.pants, skin: rnd(SKIN), officer: true, cap: false, hair, hs: tied ? 'bun' : 'short' };
+  if (!tied && Math.random() < 0.4) { o.beard = Math.random() < 0.5 ? 'stubble' : 'light'; o.bc = hair; }
+  return o;
+};
 const MEDIC = () => ({ top: '#f26b1d', pants: '#2d3442', skin: rnd(SKIN), hair: rnd(HAIR) });   // Rettungsdienst (Warnkleidung)
 const CIVIL = () => ({ top: rnd(TOPS), pants: rnd(PANTS), skin: rnd(SKIN), hair: rnd(HAIR) });
 function addActor(o, p, h, mode) { const a = { g: o === 'dog' ? makeDog() : makeFigure(o), dog: o === 'dog', x: p[0], z: p[1], h: h || 0, mode: mode || 'idle', tgt: null, spd: 1.4, then: 'idle', faceP: null, ph: Math.random() * 6 }; ACT.list.push(a); pose(a); return a; }
@@ -2645,7 +2695,7 @@ function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertue
 // v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 3. bis 5. Abholung (seit 21.12., vorher 4–6, davor etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
 // und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
 // Nutzer 21:05: Blonde 70 %, die beiden anderen Kolleginnen 80 % (vorher 50/60 %).
-const EGG_UNI = { top: '#26395f', pants: '#1b2336', officer: true, cap: false };
+const EGG_UNI = { top: UNI.top, pants: UNI.pants, officer: true, cap: false };
 const EGGS = [
   { ...EGG_UNI, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
     t: 'Hallo, du Süßmaus. Danke fürs Abholen!' },
@@ -3837,7 +3887,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
