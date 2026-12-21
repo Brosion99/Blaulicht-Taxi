@@ -1424,9 +1424,9 @@ function makeCar() {
     const trap = (gg, wt, wb, yt, yb, col, bow) => { gg.beginPath(); gg.moveTo(U(wt), Y(yt)); gg.quadraticCurveTo(U(0), Y(yt + bow), U(-wt), Y(yt)); gg.lineTo(U(-wb), Y(yb));
       gg.quadraticCurveTo(U(0), Y(yb - bow * 0.4), U(wb), Y(yb)); gg.closePath(); gg.fillStyle = col; gg.fill(); };
     trap(g, 0.50, 0.37, 0.99, 0.645, '#d3d8dd', 0.03); trap(g, 0.465, 0.35, 0.965, 0.668, '#121519', 0.03);
-    // v9z19 (Nutzer 22.12. 00:08: Lamellen schraeg wie auf dem Foto): vier Lamellen, von aussen zum Stern hin ansteigend
-    for (const [y, w] of [[0.915, 0.445], [0.858, 0.425], [0.80, 0.405], [0.742, 0.385]]) for (const sx of [1, -1]) {
-      const yo = y - 0.035, yi = y + 0.012, xi = 0.075 * sx, xo = w * sx;
+    // v9z19 (Nutzer 22.12. 00:08: Lamellen schraeg wie auf dem Foto); v9z19b (00:16): drei Lamellen, aussen hoeher, zum Stern hin abfallend
+    for (const [y, w] of [[0.885, 0.446], [0.808, 0.416], [0.731, 0.386]]) for (const sx of [1, -1]) {
+      const yo = y + 0.022, yi = y - 0.024, xi = 0.075 * sx, xo = w * sx;
       g.beginPath(); g.moveTo(U(xi), Y(yi + 0.017)); g.lineTo(U(xo), Y(yo + 0.017)); g.lineTo(U(xo), Y(yo - 0.006)); g.lineTo(U(xi), Y(yi - 0.006)); g.closePath(); g.fillStyle = '#4a5058'; g.fill();
       g.beginPath(); g.moveTo(U(xi), Y(yi + 0.017)); g.lineTo(U(xo), Y(yo + 0.017)); g.lineTo(U(xo), Y(yo + 0.011)); g.lineTo(U(xi), Y(yi + 0.011)); g.closePath(); g.fillStyle = '#9aa2ab'; g.fill();
     }
@@ -1525,7 +1525,7 @@ function makeCar() {
   bx(0.24, 0.075, 0.28, L('#dfe3e8'), 0, 0.10, 0);
   for (const s of [-1, 1]) { const e = bx(0.06, 0.06, 0.25, lensMat(), s * 0.76, 0.095, 0); e.material = s < 0 ? lA.material : lB.material; }
   // v9z15: blaue Frontblitzer im Kuehlergrill (wie auf Nutzers Foto), blinken mit dem Lichtbalken
-  for (const s of [-1, 1]) box(0.10, 0.028, 0.04, s < 0 ? lA.material : lB.material, s * 0.36, 0.895, Z0 - 5.035);   // v9z19: oben aussen im Grill wie auf dem Foto
+  for (const s of [-1, 1]) box(0.10, 0.028, 0.04, s < 0 ? lA.material : lB.material, s * 0.36, 0.905, Z0 - 5.035);   // v9z19: oben aussen im Grill wie auf dem Foto
   { const ant = box(0.012, 0.22, 0.012, dark, 0.25, 2.02, Z0 - 1.9); ant.rotation.x = 0.25; box(0.05, 0.03, 0.08, dark, 0.25, 1.925, Z0 - 1.92); }
   const rA = box(0.16, 0.08, 0.12, lensMat(), -0.74, 1.96, Z0 - 0.16), rB = box(0.16, 0.08, 0.12, lensMat(), 0.74, 1.96, Z0 - 0.16);
   // Raeder 225/55 R17 mit Alufelgen, Spur 1,67 m
