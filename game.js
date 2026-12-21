@@ -1262,7 +1262,8 @@ function makeCar() {
     [4.98, 0.31, 0.975, 0.932, 0.875], [5.05, 0.33, 0.87, 0.895, 0.84], [5.10, 0.36, 0.75, 0.84, 0.79], [5.14, 0.43, 0.62, 0.74, 0.70]];
   // v9z18 (Nutzer 21.12. 23:53: Haubenform noch nicht wie das Original): Haube gewoelbt (Mitte 5 cm hoeher als die Kanten zum Kotfluegel),
   // Front im Grundriss staerker gerundet, Kuehlergrill als Trapez (oben breiter), Scheinwerfer bis an den Grill und um die Ecke gezogen.
-  const crown = x => x <= 4.12 ? 0 : Math.min(0.05, (x - 4.12) * 0.5);
+  // v9z19 (Nutzer 22.12. 00:08: Haube von links nach rechts runder, kein Kasten): Woelbung 8 cm, Querschnitt als Parabel, runde Schultern
+  const crown = x => x <= 4.12 ? 0 : Math.min(0.08, (x - 4.12) * 0.45);
   // v9z16 (Nutzer 21.12. 23:01: Haube zu klein, Scheibe ragt in die Haube): Windschutzscheibe von der Dachkante (3,40) bis zur
   // Wasserkastenkante (4,12, knapp vor der Vorderachse 4,20), Haube 1 m lang wie beim W447; Tueren entsprechend: Fahrertuer 3,20-4,05,
   // Schiebetuer 1,85-3,10.
@@ -1271,10 +1272,10 @@ function makeCar() {
   // vorderen Radlauf (3,72), B-Saeule 2,60-2,74, Schiebetuer 1,45-2,62, Spiegel bei 3,62, Lichtbalken ueber der B-Saeule.
   const BELT = 1.12;
   const section = ([x, yb, yt, hb, ht]) => {
-    const cw = crown(x), ye = yt - cw;   // ye = Kante zum Kotfluegel, yt = Mitte (Silhouette von der Seite)
-    const belt = Math.min(BELT, ye - 0.04), rb = 0.07, rt = Math.min(0.13, Math.max(0.02, ye - belt - 0.01));
+    const cw = crown(x), ye = yt - cw, hk = cw / 0.08;   // ye = Kante zum Kotfluegel, yt = Mitte (Silhouette von der Seite)
+    const belt = Math.min(BELT, ye - 0.04 - 0.05 * hk), rb = 0.07, rt = Math.min(0.13, Math.max(0.02, ye - belt - 0.01));
     const R = [[yb, 0], [yb, hb - rb], [yb + rb * 0.29, hb - rb * 0.29], [yb + rb, hb], [belt, hb],
-      [ye - rt, ht], [ye - rt * 0.29, ht - rt * 0.29], [ye, ht - rt], [ye + 0.75 * (yt + 0.018 - ye), (ht - rt) * 0.5], [yt + 0.018, 0]];
+      [ye - rt, ht], [ye - rt * 0.29, ht - rt * 0.29], [ye, ht - rt], [ye + (hk ? 0.70 : 0.75) * (yt + 0.018 - ye), (ht - rt) * (hk ? 0.55 : 0.5)], [yt + 0.018, 0]];
     const ring = R.slice();
     for (let k = R.length - 2; k >= 1; k--) ring.push([R[k][0], -R[k][1]]);
     return ring.map(([y, z]) => [x, y, z]);
@@ -1423,7 +1424,12 @@ function makeCar() {
     const trap = (gg, wt, wb, yt, yb, col, bow) => { gg.beginPath(); gg.moveTo(U(wt), Y(yt)); gg.quadraticCurveTo(U(0), Y(yt + bow), U(-wt), Y(yt)); gg.lineTo(U(-wb), Y(yb));
       gg.quadraticCurveTo(U(0), Y(yb - bow * 0.4), U(wb), Y(yb)); gg.closePath(); gg.fillStyle = col; gg.fill(); };
     trap(g, 0.50, 0.37, 0.99, 0.645, '#d3d8dd', 0.03); trap(g, 0.465, 0.35, 0.965, 0.668, '#121519', 0.03);
-    g.fillStyle = '#d9dde2'; for (const [y, w] of [[0.885, 0.44], [0.79, 0.40]]) { g.beginPath(); g.moveTo(U(w), Y(y + 0.006)); g.quadraticCurveTo(U(0), Y(y + 0.03), U(-w), Y(y + 0.006)); g.lineTo(U(-w), Y(y - 0.006)); g.quadraticCurveTo(U(0), Y(y + 0.018), U(w), Y(y - 0.006)); g.fill(); }
+    // v9z19 (Nutzer 22.12. 00:08: Lamellen schraeg wie auf dem Foto): vier Lamellen, von aussen zum Stern hin ansteigend
+    for (const [y, w] of [[0.915, 0.445], [0.858, 0.425], [0.80, 0.405], [0.742, 0.385]]) for (const sx of [1, -1]) {
+      const yo = y - 0.035, yi = y + 0.012, xi = 0.075 * sx, xo = w * sx;
+      g.beginPath(); g.moveTo(U(xi), Y(yi + 0.017)); g.lineTo(U(xo), Y(yo + 0.017)); g.lineTo(U(xo), Y(yo - 0.006)); g.lineTo(U(xi), Y(yi - 0.006)); g.closePath(); g.fillStyle = '#4a5058'; g.fill();
+      g.beginPath(); g.moveTo(U(xi), Y(yi + 0.017)); g.lineTo(U(xo), Y(yo + 0.017)); g.lineTo(U(xo), Y(yo + 0.011)); g.lineTo(U(xi), Y(yi + 0.011)); g.closePath(); g.fillStyle = '#9aa2ab'; g.fill();
+    }
     { const cx = U(0), cy = Y(0.815), r = H * 0.052; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = '#121519'; g.fill(); g.lineWidth = H * 0.009; g.strokeStyle = '#e8ecef'; g.stroke();
       g.fillStyle = '#e8ecef'; for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); g.lineTo(cx + Math.cos(a + 1.2) * r * 0.16, cy + Math.sin(a + 1.2) * r * 0.16); g.lineTo(cx + Math.cos(a - 1.2) * r * 0.16, cy + Math.sin(a - 1.2) * r * 0.16); g.fill(); } }
     for (const s of [1, -1]) {
@@ -1519,7 +1525,7 @@ function makeCar() {
   bx(0.24, 0.075, 0.28, L('#dfe3e8'), 0, 0.10, 0);
   for (const s of [-1, 1]) { const e = bx(0.06, 0.06, 0.25, lensMat(), s * 0.76, 0.095, 0); e.material = s < 0 ? lA.material : lB.material; }
   // v9z15: blaue Frontblitzer im Kuehlergrill (wie auf Nutzers Foto), blinken mit dem Lichtbalken
-  for (const s of [-1, 1]) box(0.10, 0.03, 0.03, s < 0 ? lA.material : lB.material, s * 0.27, 0.71, Z0 - 5.122);
+  for (const s of [-1, 1]) box(0.10, 0.028, 0.04, s < 0 ? lA.material : lB.material, s * 0.36, 0.895, Z0 - 5.035);   // v9z19: oben aussen im Grill wie auf dem Foto
   { const ant = box(0.012, 0.22, 0.012, dark, 0.25, 2.02, Z0 - 1.9); ant.rotation.x = 0.25; box(0.05, 0.03, 0.08, dark, 0.25, 1.925, Z0 - 1.92); }
   const rA = box(0.16, 0.08, 0.12, lensMat(), -0.74, 1.96, Z0 - 0.16), rB = box(0.16, 0.08, 0.12, lensMat(), 0.74, 1.96, Z0 - 0.16);
   // Raeder 225/55 R17 mit Alufelgen, Spur 1,67 m
