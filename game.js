@@ -1394,8 +1394,8 @@ function makeCar() {
     poly([[2.22, 1.115], [2.38, 1.115], [2.38, 1.08], [2.22, 1.08]], '#15181c');     // v9z17: Griffe im gelben Streifen wie auf dem Foto
     poly([[2.84, 1.115], [3.00, 1.115], [3.00, 1.08], [2.84, 1.08]], '#15181c');
     poly([[3.79, 0.845], [3.86, 0.845], [3.86, 0.815], [3.79, 0.815]], '#e08a1e');
-    poly([[4.66, 0.80], [LEN, 0.80], [LEN, 0.875], [4.97, 0.885], [4.80, 0.975]], BLUE);   // gelber Schwung endet ueber dem Scheinwerfer, darunter Blau
-    poly([[4.80, 0.975], [LEN, 1.0], [LEN, 0.875], [4.97, 0.885]], '#3a424c'); poly([[4.84, 0.97], [LEN, 0.993], [LEN, 0.975], [4.86, 0.958]], '#f2f6fa');   // v9z18: Scheinwerfer seitlich
+    poly([[4.66, 0.78], [LEN, 0.78], [LEN, 0.85], [4.97, 0.865], [4.80, 0.975]], BLUE);   // gelber Schwung endet ueber dem Scheinwerfer, darunter Blau
+    poly([[4.80, 0.975], [LEN, 1.0], [LEN, 0.85], [4.97, 0.865]], '#3a424c'); poly([[4.84, 0.97], [LEN, 0.993], [LEN, 0.975], [4.86, 0.958]], '#f2f6fa');   // v9z18: Scheinwerfer seitlich
     // Radlaeufe mit grauen Verbreiterungen
     for (const ax of [1.00, 4.20]) {
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.47 / LEN, H * 0.47 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.47), Y(0.2)); g.lineTo(X(ax - 0.47), Y(0.2)); g.fillStyle = '#7c838b'; g.fill();
@@ -1428,11 +1428,11 @@ function makeCar() {
       g.fillStyle = '#e8ecef'; for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); g.lineTo(cx + Math.cos(a + 1.2) * r * 0.16, cy + Math.sin(a + 1.2) * r * 0.16); g.lineTo(cx + Math.cos(a - 1.2) * r * 0.16, cy + Math.sin(a - 1.2) * r * 0.16); g.fill(); } }
     for (const s of [1, -1]) {
       // v9z18: Scheinwerfer gross, innen schmal an der oberen Grillecke, aussen hoch und um die Ecke gezogen (wie auf den Fotos)
-      const pts = [[0.505 * s, 0.995], [0.99 * s, 1.045], [0.99 * s, 0.885], [0.78 * s, 0.88], [0.495 * s, 0.925]];
+      const pts = [[0.505 * s, 0.995], [0.99 * s, 1.045], [0.99 * s, 0.855], [0.78 * s, 0.85], [0.492 * s, 0.905]];
       P(g, pts, '#3a424c'); P(ge, pts, '#4a4740');
       const drl = [[0.52 * s, 0.99], [0.98 * s, 1.035], [0.98 * s, 1.012], [0.52 * s, 0.97]]; P(g, drl, '#f2f6fa'); P(ge, drl, '#fff8e8');   // LED-Tagfahrlichtleiste oben
-      P(g, [[0.53 * s, 0.958], [0.76 * s, 0.978], [0.77 * s, 0.905], [0.52 * s, 0.93]], '#b9c3cd');                  // Linse innen
-      g.fillStyle = '#8b97a3'; g.beginPath(); g.arc(U(0.64 * s), Y(0.94), H * 0.022, 0, 7); g.fill(); g.beginPath(); g.arc(U(0.88 * s), Y(0.955), H * 0.024, 0, 7); g.fill();
+      P(g, [[0.53 * s, 0.958], [0.76 * s, 0.978], [0.77 * s, 0.875], [0.52 * s, 0.915]], '#b9c3cd');                  // Linse innen
+      g.fillStyle = '#8b97a3'; g.beginPath(); g.arc(U(0.64 * s), Y(0.93), H * 0.024, 0, 7); g.fill(); g.beginPath(); g.arc(U(0.88 * s), Y(0.94), H * 0.028, 0, 7); g.fill();
       g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(U(0.74 * s), Y(0.41), H * 0.026, 0, 7); g.fill(); ge.fillStyle = '#7a7465'; ge.beginPath(); ge.arc(U(0.74 * s), Y(0.41), H * 0.026, 0, 7); ge.fill();
     }
     g.fillStyle = '#fafafa'; g.fillRect(U(0.26), Y(0.625), U(-0.26) - U(0.26), Y(0.515) - Y(0.625));
