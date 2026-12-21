@@ -1258,8 +1258,11 @@ function makeCar() {
   const S = [[0.00, 0.46, 1.78, 0.90, 0.78], [0.035, 0.36, 1.865, 0.95, 0.835], [0.13, 0.30, 1.90, 0.965, 0.852],
     [1.6, 0.30, 1.915, 0.965, 0.856], [3.0, 0.30, 1.912, 0.965, 0.856], [3.27, 0.30, 1.90, 0.965, 0.858], [3.40, 0.30, 1.866, 0.965, 0.862],
     [3.56, 0.30, 1.735, 0.965, 0.872], [3.74, 0.30, 1.59, 0.965, 0.884], [3.92, 0.30, 1.445, 0.965, 0.898], [4.12, 0.30, 1.29, 0.965, 0.915],
-    [4.36, 0.30, 1.245, 0.965, 0.926], [4.60, 0.30, 1.18, 0.965, 0.93], [4.80, 0.30, 1.105, 0.962, 0.925], [4.92, 0.30, 1.045, 0.955, 0.91],
-    [4.98, 0.31, 0.975, 0.945, 0.89], [5.05, 0.33, 0.87, 0.92, 0.86], [5.10, 0.36, 0.75, 0.875, 0.82], [5.14, 0.43, 0.62, 0.80, 0.76]];
+    [4.36, 0.30, 1.245, 0.965, 0.926], [4.60, 0.30, 1.18, 0.965, 0.928], [4.80, 0.30, 1.105, 0.96, 0.92], [4.92, 0.30, 1.045, 0.948, 0.9],
+    [4.98, 0.31, 0.975, 0.932, 0.875], [5.05, 0.33, 0.87, 0.895, 0.84], [5.10, 0.36, 0.75, 0.84, 0.79], [5.14, 0.43, 0.62, 0.74, 0.70]];
+  // v9z18 (Nutzer 21.12. 23:53: Haubenform noch nicht wie das Original): Haube gewoelbt (Mitte 5 cm hoeher als die Kanten zum Kotfluegel),
+  // Front im Grundriss staerker gerundet, Kuehlergrill als Trapez (oben breiter), Scheinwerfer bis an den Grill und um die Ecke gezogen.
+  const crown = x => x <= 4.12 ? 0 : Math.min(0.05, (x - 4.12) * 0.5);
   // v9z16 (Nutzer 21.12. 23:01: Haube zu klein, Scheibe ragt in die Haube): Windschutzscheibe von der Dachkante (3,40) bis zur
   // Wasserkastenkante (4,12, knapp vor der Vorderachse 4,20), Haube 1 m lang wie beim W447; Tueren entsprechend: Fahrertuer 3,20-4,05,
   // Schiebetuer 1,85-3,10.
@@ -1268,9 +1271,10 @@ function makeCar() {
   // vorderen Radlauf (3,72), B-Saeule 2,60-2,74, Schiebetuer 1,45-2,62, Spiegel bei 3,62, Lichtbalken ueber der B-Saeule.
   const BELT = 1.12;
   const section = ([x, yb, yt, hb, ht]) => {
-    const belt = Math.min(BELT, yt - 0.04), rb = 0.07, rt = Math.min(0.13, Math.max(0.02, yt - belt - 0.01));
+    const cw = crown(x), ye = yt - cw;   // ye = Kante zum Kotfluegel, yt = Mitte (Silhouette von der Seite)
+    const belt = Math.min(BELT, ye - 0.04), rb = 0.07, rt = Math.min(0.13, Math.max(0.02, ye - belt - 0.01));
     const R = [[yb, 0], [yb, hb - rb], [yb + rb * 0.29, hb - rb * 0.29], [yb + rb, hb], [belt, hb],
-      [yt - rt, ht], [yt - rt * 0.29, ht - rt * 0.29], [yt, ht - rt], [yt + 0.018, 0]];
+      [ye - rt, ht], [ye - rt * 0.29, ht - rt * 0.29], [ye, ht - rt], [ye + 0.75 * (yt + 0.018 - ye), (ht - rt) * 0.5], [yt + 0.018, 0]];
     const ring = R.slice();
     for (let k = R.length - 2; k >= 1; k--) ring.push([R[k][0], -R[k][1]]);
     return ring.map(([y, z]) => [x, y, z]);
@@ -1357,7 +1361,7 @@ function makeCar() {
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
     const gr = g.createLinearGradient(0, Y(1.9), 0, Y(0.3)); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.10)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const DOOR = 3.72, yTop = x => Math.min(1.15, profileTop(x) - 0.015);   // Gurtlinie bzw. Haubenkante
+    const DOOR = 3.72, yTop = x => Math.min(1.15, profileTop(x) - crown(x) - 0.015);   // Gurtlinie bzw. Haubenkante
     // blaues Band (hinten bis zur Fahrertuer 0,62 m hoch, am Kotfluegel bis zum Stossfaengerband)
     const bp = [[0, 0.62]]; for (let x = 0; x <= LEN + 0.001; x += 0.04) bp.push([x, yTop(x) - 0.075]); bp.push([LEN, 0.62]); poly(bp, BLUE);
     // neongelber Streifen unter den Fenstern, vorn als Schwung entlang der Haubenkante bis zum Scheinwerfer
@@ -1390,6 +1394,8 @@ function makeCar() {
     poly([[2.22, 1.115], [2.38, 1.115], [2.38, 1.08], [2.22, 1.08]], '#15181c');     // v9z17: Griffe im gelben Streifen wie auf dem Foto
     poly([[2.84, 1.115], [3.00, 1.115], [3.00, 1.08], [2.84, 1.08]], '#15181c');
     poly([[3.79, 0.845], [3.86, 0.845], [3.86, 0.815], [3.79, 0.815]], '#e08a1e');
+    poly([[4.66, 0.80], [LEN, 0.80], [LEN, 0.875], [4.97, 0.885], [4.80, 0.975]], BLUE);   // gelber Schwung endet ueber dem Scheinwerfer, darunter Blau
+    poly([[4.80, 0.975], [LEN, 1.0], [LEN, 0.875], [4.97, 0.885]], '#3a424c'); poly([[4.84, 0.97], [LEN, 0.993], [LEN, 0.975], [4.86, 0.958]], '#f2f6fa');   // v9z18: Scheinwerfer seitlich
     // Radlaeufe mit grauen Verbreiterungen
     for (const ax of [1.00, 4.20]) {
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.47 / LEN, H * 0.47 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.47), Y(0.2)); g.lineTo(X(ax - 0.47), Y(0.2)); g.fillStyle = '#7c838b'; g.fill();
@@ -1407,22 +1413,26 @@ function makeCar() {
     ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
     g.fillStyle = BLUE; g.fillRect(0, Y(1.16), W, Y(0.62) - Y(1.16));
-    for (const s of [1, -1]) P(g, [[0.50 * s, 1.045], [0.99 * s, 1.10], [0.99 * s, 1.02], [0.56 * s, 0.99]], NEON);   // Schwung ueber dem Scheinwerfer
+    for (const s of [1, -1]) P(g, [[0.52 * s, 1.0], [0.99 * s, 1.07], [0.99 * s, 1.035], [0.70 * s, 0.995]], NEON);   // Schwung ueber dem Scheinwerfer
     g.fillStyle = NEON; g.fillRect(0, Y(0.635), W, Y(0.50) - Y(0.635));                                                   // gelbes Stossfaengerband
     g.fillStyle = '#a4aab1'; g.fillRect(0, Y(0.50), W, Y(0.28) - Y(0.50));                                                // Stossfaenger unten
-    g.fillStyle = '#1b1e22'; g.beginPath(); g.roundRect(U(0.56), Y(0.47), U(-0.56) - U(0.56), Y(0.34) - Y(0.47), 14); g.fill();
+    g.fillStyle = '#1b1e22'; g.beginPath(); g.moveTo(U(0.58), Y(0.47)); g.lineTo(U(-0.58), Y(0.47)); g.lineTo(U(-0.47), Y(0.34)); g.lineTo(U(0.47), Y(0.34)); g.closePath(); g.fill();
     g.strokeStyle = '#3a3f45'; g.lineWidth = 3; for (let z = -0.5; z <= 0.5; z += 0.05) { g.beginPath(); g.moveTo(U(z), Y(0.46)); g.lineTo(U(z + 0.025), Y(0.35)); g.stroke(); }
     // Kuehlergrill: Chromrahmen, zwei Lamellen, grosser Stern
-    g.fillStyle = '#d3d8dd'; g.beginPath(); g.roundRect(U(0.43), Y(0.975), U(-0.43) - U(0.43), Y(0.65) - Y(0.975), 22); g.fill();
-    g.fillStyle = '#121519'; g.beginPath(); g.roundRect(U(0.40), Y(0.95), U(-0.40) - U(0.40), Y(0.673) - Y(0.95), 16); g.fill();
-    g.fillStyle = '#d9dde2'; for (const y of [0.87, 0.78]) g.fillRect(U(0.39), Y(y), U(-0.39) - U(0.39), H * 0.012);
+    // v9z18: Kuehlergrill als Trapez wie beim W447 (oben 0,96 m breit, unten 0,70 m), Oberkante folgt leicht gewoelbt der Haube
+    const trap = (gg, wt, wb, yt, yb, col, bow) => { gg.beginPath(); gg.moveTo(U(wt), Y(yt)); gg.quadraticCurveTo(U(0), Y(yt + bow), U(-wt), Y(yt)); gg.lineTo(U(-wb), Y(yb));
+      gg.quadraticCurveTo(U(0), Y(yb - bow * 0.4), U(wb), Y(yb)); gg.closePath(); gg.fillStyle = col; gg.fill(); };
+    trap(g, 0.50, 0.37, 0.99, 0.645, '#d3d8dd', 0.03); trap(g, 0.465, 0.35, 0.965, 0.668, '#121519', 0.03);
+    g.fillStyle = '#d9dde2'; for (const [y, w] of [[0.885, 0.44], [0.79, 0.40]]) { g.beginPath(); g.moveTo(U(w), Y(y + 0.006)); g.quadraticCurveTo(U(0), Y(y + 0.03), U(-w), Y(y + 0.006)); g.lineTo(U(-w), Y(y - 0.006)); g.quadraticCurveTo(U(0), Y(y + 0.018), U(w), Y(y - 0.006)); g.fill(); }
     { const cx = U(0), cy = Y(0.815), r = H * 0.052; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = '#121519'; g.fill(); g.lineWidth = H * 0.009; g.strokeStyle = '#e8ecef'; g.stroke();
       g.fillStyle = '#e8ecef'; for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); g.lineTo(cx + Math.cos(a + 1.2) * r * 0.16, cy + Math.sin(a + 1.2) * r * 0.16); g.lineTo(cx + Math.cos(a - 1.2) * r * 0.16, cy + Math.sin(a - 1.2) * r * 0.16); g.fill(); } }
     for (const s of [1, -1]) {
-      const pts = [[0.46 * s, 0.985], [0.93 * s, 1.02], [0.97 * s, 0.90], [0.50 * s, 0.84]];
-      P(g, pts, '#dfe5ea'); P(ge, pts, '#fff6d8');
-      P(g, [[0.52 * s, 0.95], [0.88 * s, 0.98], [0.90 * s, 0.95], [0.54 * s, 0.92]], '#f7fbff');          // LED-Tagfahrlicht
-      g.fillStyle = '#7d8a96'; g.beginPath(); g.arc(U(0.64 * s), Y(0.91), H * 0.028, 0, 7); g.fill(); g.beginPath(); g.arc(U(0.80 * s), Y(0.92), H * 0.024, 0, 7); g.fill();
+      // v9z18: Scheinwerfer gross, innen schmal an der oberen Grillecke, aussen hoch und um die Ecke gezogen (wie auf den Fotos)
+      const pts = [[0.505 * s, 0.995], [0.99 * s, 1.045], [0.99 * s, 0.885], [0.78 * s, 0.88], [0.495 * s, 0.925]];
+      P(g, pts, '#3a424c'); P(ge, pts, '#4a4740');
+      const drl = [[0.52 * s, 0.99], [0.98 * s, 1.035], [0.98 * s, 1.012], [0.52 * s, 0.97]]; P(g, drl, '#f2f6fa'); P(ge, drl, '#fff8e8');   // LED-Tagfahrlichtleiste oben
+      P(g, [[0.53 * s, 0.958], [0.76 * s, 0.978], [0.77 * s, 0.905], [0.52 * s, 0.93]], '#b9c3cd');                  // Linse innen
+      g.fillStyle = '#8b97a3'; g.beginPath(); g.arc(U(0.64 * s), Y(0.94), H * 0.022, 0, 7); g.fill(); g.beginPath(); g.arc(U(0.88 * s), Y(0.955), H * 0.024, 0, 7); g.fill();
       g.fillStyle = '#dfe3e6'; g.beginPath(); g.arc(U(0.74 * s), Y(0.41), H * 0.026, 0, 7); g.fill(); ge.fillStyle = '#7a7465'; ge.beginPath(); ge.arc(U(0.74 * s), Y(0.41), H * 0.026, 0, 7); ge.fill();
     }
     g.fillStyle = '#fafafa'; g.fillRect(U(0.26), Y(0.625), U(-0.26) - U(0.26), Y(0.515) - Y(0.625));
@@ -1509,7 +1519,7 @@ function makeCar() {
   bx(0.24, 0.075, 0.28, L('#dfe3e8'), 0, 0.10, 0);
   for (const s of [-1, 1]) { const e = bx(0.06, 0.06, 0.25, lensMat(), s * 0.76, 0.095, 0); e.material = s < 0 ? lA.material : lB.material; }
   // v9z15: blaue Frontblitzer im Kuehlergrill (wie auf Nutzers Foto), blinken mit dem Lichtbalken
-  for (const s of [-1, 1]) box(0.11, 0.032, 0.03, s < 0 ? lA.material : lB.material, s * 0.31, 0.70, Z0 - 5.125);
+  for (const s of [-1, 1]) box(0.10, 0.03, 0.03, s < 0 ? lA.material : lB.material, s * 0.27, 0.71, Z0 - 5.122);
   { const ant = box(0.012, 0.22, 0.012, dark, 0.25, 2.02, Z0 - 1.9); ant.rotation.x = 0.25; box(0.05, 0.03, 0.08, dark, 0.25, 1.925, Z0 - 1.92); }
   const rA = box(0.16, 0.08, 0.12, lensMat(), -0.74, 1.96, Z0 - 0.16), rB = box(0.16, 0.08, 0.12, lensMat(), 0.74, 1.96, Z0 - 0.16);
   // Raeder 225/55 R17 mit Alufelgen, Spur 1,67 m
@@ -2712,16 +2722,11 @@ const EGGS = [
   { ...EGG_UNI, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 },
     t: 'Ich sollte wirklich an meiner Bachelorarbeit weiterschreiben …' },
 ];
-const EGG = { gap: [3, 5], test: -1 };   // Nutzer 21.12. 11:28: 4–6 noch zu selten -> 3–5
-// Nutzer 20.12. 21:54: jedes 7. Mal (Zufall) war zu selten -> fester Abstand: ein besonderer Kollege bei jeder 4. bis 6. Abholung.
-// localStorage sm_eggn = Abholungen bis zum naechsten (diese mitgezaehlt), danach neu 4–6 ausgelost.
+const EGG = { p: 0.25, test: -1 };   // v9z18 (Nutzer 21.12. 23:53): bei jeder Abholung 25 % Chance (im Schnitt jede 4.), statt festem Abstand
+// Vorher: Nutzer 20.12. 21:54 fester Abstand 4–6, 21.12. 11:28 3–5 (localStorage sm_eggn, entfaellt).
 function eggDue() {
-  const draw = () => EGG.gap[0] + Math.floor(Math.random() * (EGG.gap[1] - EGG.gap[0] + 1));
-  let n = NaN; try { n = parseInt(localStorage.getItem('sm_eggn'), 10); } catch (e) { }
-  if (!(n >= 1 && n <= EGG.gap[1])) n = draw();
-  const due = --n <= 0; if (due) n = draw();
-  try { localStorage.setItem('sm_eggn', String(n)); } catch (e) { }
-  return due;
+  try { localStorage.removeItem('sm_eggn'); } catch (e) { }
+  return Math.random() < EGG.p;
 }
 function eggNext() {   // Beutel: alle sieben kommen einmal dran, bevor sich einer wiederholt
   let bag = []; try { bag = JSON.parse(localStorage.getItem('sm_egg') || '[]'); } catch (e) { }
