@@ -2335,7 +2335,7 @@ function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertue
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
   return [st.x + rx * 1.35 + fx * al, st.z + rz * 1.35 + fz * al];
 }
-// v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 4. bis 6. Abholen (seit 21:54, vorher etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
+// v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 3. bis 5. Abholung (seit 21.12., vorher 4–6, davor etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
 // und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
 // Nutzer 21:05: Blonde 70 %, die beiden anderen Kolleginnen 80 % (vorher 50/60 %).
 const EGG_UNI = { top: '#26395f', pants: '#1b2336', officer: true, cap: false };
@@ -2355,7 +2355,7 @@ const EGGS = [
   { ...EGG_UNI, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 },
     t: 'Ich sollte wirklich an meiner Bachelorarbeit weiterschreiben …' },
 ];
-const EGG = { gap: [4, 6], test: -1 };
+const EGG = { gap: [3, 5], test: -1 };   // Nutzer 21.12. 11:28: 4–6 noch zu selten -> 3–5
 // Nutzer 20.12. 21:54: jedes 7. Mal (Zufall) war zu selten -> fester Abstand: ein besonderer Kollege bei jeder 4. bis 6. Abholung.
 // localStorage sm_eggn = Abholungen bis zum naechsten (diese mitgezaehlt), danach neu 4–6 ausgelost.
 function eggDue() {
