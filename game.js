@@ -1256,10 +1256,13 @@ function makeCar() {
   const SILVER = '#c4c9cf', BLUE = '#1f4f9e', NEON = '#d4f51c', GLASS = '#17212b';
   // Querschnitte entlang der Laenge (x = Abstand vom Heck): [x, Unterkante, Oberkante, halbe Breite unten, halbe Breite oben]
   const S = [[0.00, 0.46, 1.78, 0.90, 0.78], [0.035, 0.36, 1.865, 0.95, 0.835], [0.13, 0.30, 1.90, 0.965, 0.852],
-    [1.6, 0.30, 1.915, 0.965, 0.856], [3.2, 0.30, 1.912, 0.965, 0.856], [3.70, 0.30, 1.90, 0.965, 0.858], [3.84, 0.30, 1.862, 0.965, 0.862],
-    [4.02, 0.30, 1.69, 0.965, 0.874], [4.22, 0.30, 1.50, 0.965, 0.888], [4.42, 0.30, 1.31, 0.965, 0.905], [4.62, 0.30, 1.135, 0.965, 0.928],
-    [4.80, 0.30, 1.075, 0.962, 0.935], [4.96, 0.31, 1.015, 0.947, 0.918], [5.05, 0.33, 0.95, 0.915, 0.885], [5.105, 0.36, 0.83, 0.87, 0.83],
-    [5.14, 0.43, 0.66, 0.80, 0.76]];
+    [1.6, 0.30, 1.915, 0.965, 0.856], [3.0, 0.30, 1.912, 0.965, 0.856], [3.27, 0.30, 1.90, 0.965, 0.858], [3.40, 0.30, 1.866, 0.965, 0.862],
+    [3.56, 0.30, 1.72, 0.965, 0.872], [3.74, 0.30, 1.555, 0.965, 0.884], [3.92, 0.30, 1.385, 0.965, 0.898], [4.12, 0.30, 1.225, 0.965, 0.915],
+    [4.36, 0.30, 1.17, 0.965, 0.928], [4.62, 0.30, 1.105, 0.965, 0.934], [4.84, 0.30, 1.045, 0.962, 0.934], [4.98, 0.31, 0.99, 0.947, 0.918],
+    [5.06, 0.33, 0.93, 0.915, 0.885], [5.11, 0.36, 0.82, 0.87, 0.83], [5.14, 0.43, 0.66, 0.80, 0.76]];
+  // v9z16 (Nutzer 21.12. 23:01: Haube zu klein, Scheibe ragt in die Haube): Windschutzscheibe von der Dachkante (3,40) bis zur
+  // Wasserkastenkante (4,12, knapp vor der Vorderachse 4,20), Haube 1 m lang wie beim W447; Tueren entsprechend: Fahrertuer 3,20-4,05,
+  // Schiebetuer 1,85-3,10.
   const BELT = 1.12;
   const section = ([x, yb, yt, hb, ht]) => {
     const belt = Math.min(BELT, yt - 0.04), rb = 0.07, rt = Math.min(0.13, Math.max(0.02, yt - belt - 0.01));
@@ -1351,7 +1354,7 @@ function makeCar() {
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
     const gr = g.createLinearGradient(0, Y(1.9), 0, Y(0.3)); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.10)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const DOOR = 4.56, yTop = x => Math.min(1.15, profileTop(x) - 0.015);   // Gurtlinie bzw. Haubenkante
+    const DOOR = 4.05, yTop = x => Math.min(1.15, profileTop(x) - 0.015);   // Gurtlinie bzw. Haubenkante
     // blaues Band (hinten bis zur Fahrertuer 0,62 m hoch, am Kotfluegel bis zum Stossfaengerband)
     const bp = [[0, 0.62]]; for (let x = 0; x <= LEN + 0.001; x += 0.04) bp.push([x, yTop(x) - 0.075]); bp.push([LEN, 0.62]); poly(bp, BLUE);
     // neongelber Streifen unter den Fenstern, vorn als Schwung entlang der Haubenkante bis zum Scheinwerfer
@@ -1368,28 +1371,29 @@ function makeCar() {
     poly([[0, 0.28], [LEN, 0.28], [LEN, 0.37], [0, 0.37]], '#5a5f66');
     // Fenster: Fond (getoent), Schiebetuer, Fahrertuer
     const glass = (pts) => { poly(pts, GLASS); const r = g.createLinearGradient(X(pts[0][0]), Y(1.8), X(pts[2][0]), Y(1.15)); r.addColorStop(0, 'rgba(160,190,215,.20)'); r.addColorStop(0.5, 'rgba(160,190,215,0)'); r.addColorStop(1, 'rgba(160,190,215,.10)'); poly(pts, r); };
-    glass([[0.20, 1.17], [3.66, 1.17], [3.66, 1.81], [0.24, 1.81]]);
-    const wx = [], wtop = x => Math.min(1.81, profileTop(x) - 0.085);
-    for (let x = 3.80; x <= 4.52; x += 0.02) wx.push([x, wtop(x)]);
-    glass([[3.80, 1.16], [4.52, 1.16], ...wx.reverse()]);
-    poly([[2.40, 1.16], [2.47, 1.16], [2.47, 1.82], [2.40, 1.82]], '#111519');
-    poly([[3.66, 1.10], [3.80, 1.10], [3.80, 1.84], [3.66, 1.84]], '#111519');
+    glass([[0.20, 1.17], [3.08, 1.17], [3.08, 1.81], [0.24, 1.81]]);
+    // Fahrertuerfenster: vorn entlang der A-Saeule (Scheibenkante minus Rahmen), endet vor der Haube
+    const wx = [], wtop = x => Math.min(1.81, profileTop(x) - 0.10);
+    for (let x = 3.24; x <= 3.96; x += 0.02) wx.push([x, wtop(x)]);
+    glass([[3.24, 1.16], [3.96, 1.16], ...wx.reverse()]);
+    poly([[1.82, 1.16], [1.89, 1.16], [1.89, 1.82], [1.82, 1.82]], '#111519');
+    poly([[3.08, 1.10], [3.22, 1.10], [3.22, 1.84], [3.08, 1.84]], '#111519');
     const seam = 'rgba(20,24,30,.75)';
-    line([[3.73, 0.36], [3.73, 1.13]], seam, 3); line([[4.56, 0.40], [4.60, 1.10]], seam, 3);
-    line([[2.43, 0.36], [2.43, 1.13]], seam, 3); line([[3.64, 0.36], [3.64, 1.13]], seam, 3);
-    line([[0.55, 0.93], [2.40, 0.93]], 'rgba(10,20,40,.55)', 4);                     // Schiebetuerschiene im blauen Band
+    line([[3.16, 0.36], [3.16, 1.13]], seam, 3); line([[4.02, 0.40], [4.06, 1.12]], seam, 3);
+    line([[1.85, 0.36], [1.85, 1.13]], seam, 3); line([[3.10, 0.36], [3.10, 1.13]], seam, 3);
+    line([[0.30, 0.93], [1.82, 0.93]], 'rgba(10,20,40,.55)', 4);                     // Schiebetuerschiene im blauen Band
     line([[0.08, 0.40], [0.08, 1.80]], seam, 3);
     // Tuergriffe schwarz, Seitenblinker
-    poly([[3.47, 1.0], [3.62, 1.0], [3.62, 0.965], [3.47, 0.965]], '#15181c');
-    poly([[3.80, 1.0], [3.95, 1.0], [3.95, 0.965], [3.80, 0.965]], '#15181c');
+    poly([[2.91, 1.0], [3.06, 1.0], [3.06, 0.965], [2.91, 0.965]], '#15181c');
+    poly([[3.26, 1.0], [3.41, 1.0], [3.41, 0.965], [3.26, 0.965]], '#15181c');
     poly([[4.72, 0.86], [4.80, 0.86], [4.80, 0.83], [4.72, 0.83]], '#e08a1e');
     // Radlaeufe mit grauen Verbreiterungen
     for (const ax of [1.00, 4.20]) {
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.47 / LEN, H * 0.47 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.47), Y(0.2)); g.lineTo(X(ax - 0.47), Y(0.2)); g.fillStyle = '#7c838b'; g.fill();
       g.beginPath(); g.ellipse(X(ax), Y(0.345), W * 0.43 / LEN, H * 0.43 / HT, 0, Math.PI, 2 * Math.PI); g.lineTo(X(ax + 0.43), Y(0.2)); g.lineTo(X(ax - 0.43), Y(0.2)); g.fillStyle = '#0e0f11'; g.fill();
     }
-    word(g, 'POLIZEI', X(4.14), Y(0.93), H * 0.115, '#ffffff', W * 0.13);
-    NRWSTAR(g, X(3.36), Y(0.93), H * 0.068);
+    word(g, 'POLIZEI', X(3.62), Y(0.93), H * 0.115, '#ffffff', W * 0.13);
+    NRWSTAR(g, X(2.50), Y(0.93), H * 0.068);
     poly([[0, 0.95], [0.05, 0.95], [0.05, 1.55], [0, 1.55]], '#b3121a');
     return tex(c);
   }
@@ -1441,8 +1445,8 @@ function makeCar() {
       d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
     }
     g.putImageData(img, 0, y0p);
-    P([[-0.98, 0.90], [-0.16, 0.90], [-0.16, 1.10], [-0.98, 1.10]], BLUE);
-    word(g, 'POLIZEI', U(-0.57), Y(0.995), H * 0.075, '#ffffff', U(-0.20) - U(-0.94));
+    P([[-0.79, 0.90], [-0.15, 0.90], [-0.15, 1.10], [-0.79, 1.10]], BLUE);
+    word(g, 'POLIZEI', U(-0.47), Y(0.995), H * 0.072, '#ffffff', U(-0.19) - U(-0.75));   // v9z16: ganz neben der Rueckleuchte (|z| >= 0,80)
     { const cx = U(0), cy = Y(0.99), r = H * 0.032; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.lineWidth = H * 0.006; g.strokeStyle = '#d7dce1'; g.stroke();
       g.fillStyle = '#d7dce1'; for (let q = 0; q < 3; q++) { const a = -Math.PI / 2 + q * 2 * Math.PI / 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.lineTo(cx + Math.cos(a + 1.2) * r * 0.18, cy + Math.sin(a + 1.2) * r * 0.18); g.lineTo(cx + Math.cos(a - 1.2) * r * 0.18, cy + Math.sin(a - 1.2) * r * 0.18); g.fill(); } }
     // Karostreifen unter der Scheibe
@@ -1463,14 +1467,15 @@ function makeCar() {
     const W = 512, H = 1280, [c, g] = cv(W, H);
     const U = z => (0.5 - z / 2) * W, V = x => (x / LEN) * H;   // Canvas oben = Heck
     g.fillStyle = SILVER; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(0,0,0,.06)'; for (const z of [-0.55, -0.18, 0.18, 0.55]) g.fillRect(U(z) - 2, V(0.25), 4, V(3.55) - V(0.25));   // Dachsicken
+    g.fillStyle = 'rgba(0,0,0,.06)'; for (const z of [-0.55, -0.18, 0.18, 0.55]) g.fillRect(U(z) - 2, V(0.25), 4, V(3.15) - V(0.25));   // Dachsicken
     g.fillStyle = NEON; g.fillRect(0, 0, W, V(0.05));
-    g.fillStyle = GLASS; g.fillRect(0, V(3.86), W, V(4.60) - V(3.86));
-    const r = g.createLinearGradient(0, V(3.86), 0, V(4.6)); r.addColorStop(0, 'rgba(170,200,225,.25)'); r.addColorStop(1, 'rgba(170,200,225,0)'); g.fillStyle = r; g.fillRect(0, V(3.86), W, V(4.6) - V(3.86));
-    g.fillStyle = '#111519'; g.fillRect(0, V(4.58), W, V(4.66) - V(4.58));
-    g.fillStyle = BLUE; g.fillRect(0, V(4.66), W, H - V(4.66));
-    for (const s of [1, -1]) { g.beginPath(); g.moveTo(U(0.99 * s), V(4.62)); g.lineTo(U(0.86 * s), V(4.62)); g.lineTo(U(0.80 * s), V(5.14)); g.lineTo(U(0.99 * s), V(5.14)); g.closePath(); g.fillStyle = NEON; g.fill(); }
-    g.save(); g.translate(W / 2, (V(4.70) + V(5.02)) / 2); word(g, 'POLIZEI', 0, 0, W * 0.15, '#a9c1ea', W * 0.6); g.restore();   // von vorn lesbar wie auf dem Foto
+    // v9z16: Scheibe genau zwischen Dachkante und Wasserkasten (Geometrie 3,40-4,12), dahinter schwarzer Wasserkasten, dann Haube
+    g.fillStyle = GLASS; g.fillRect(0, V(3.42), W, V(4.08) - V(3.42));
+    const r = g.createLinearGradient(0, V(3.42), 0, V(4.08)); r.addColorStop(0, 'rgba(170,200,225,.25)'); r.addColorStop(1, 'rgba(170,200,225,0)'); g.fillStyle = r; g.fillRect(0, V(3.42), W, V(4.08) - V(3.42));
+    g.fillStyle = '#111519'; g.fillRect(0, V(4.08), W, V(4.16) - V(4.08));
+    g.fillStyle = BLUE; g.fillRect(0, V(4.16), W, H - V(4.16));
+    for (const s of [1, -1]) { g.beginPath(); g.moveTo(U(0.99 * s), V(4.16)); g.lineTo(U(0.87 * s), V(4.16)); g.lineTo(U(0.80 * s), V(5.14)); g.lineTo(U(0.99 * s), V(5.14)); g.closePath(); g.fillStyle = NEON; g.fill(); }
+    g.save(); g.translate(W / 2, (V(4.40) + V(4.98)) / 2); word(g, 'POLIZEI', 0, 0, W * 0.16, '#a9c1ea', W * 0.62); g.restore();   // von vorn lesbar wie auf dem Foto
     return tex(c);
   }
   const ph = (map, o = {}) => new THREE.MeshPhongMaterial({ map, shininess: 70, specular: '#555a60', ...o });
@@ -1484,15 +1489,15 @@ function makeCar() {
   const dark = L('#1b1d20');
   // Aussenspiegel
   for (const s of [-1, 1]) {
-    box(0.10, 0.05, 0.05, dark, s * 0.99, 1.17, Z0 - 4.42);
-    const m = box(0.07, 0.20, 0.24, new THREE.MeshPhongMaterial({ color: '#16191d', shininess: 40 }), s * 1.07, 1.24, Z0 - 4.40);
-    box(0.012, 0.17, 0.2, L('#2b3440'), s * (1.07 - 0.04), 1.24, Z0 - 4.38 + 0.0);
+    box(0.10, 0.05, 0.05, dark, s * 0.99, 1.19, Z0 - 3.97);
+    const m = box(0.07, 0.20, 0.24, new THREE.MeshPhongMaterial({ color: '#16191d', shininess: 40 }), s * 1.07, 1.26, Z0 - 3.95);
+    box(0.012, 0.17, 0.2, L('#2b3440'), s * (1.07 - 0.04), 1.26, Z0 - 3.93 + 0.0);
     m.rotation.y = s * 0.08;
   }
   // Scheibenwischer
-  for (const z of [-0.35, 0.35]) { const w = box(0.62, 0.025, 0.03, dark, z, 1.16, Z0 - 4.56); w.rotation.z = z > 0 ? 0.05 : -0.05; }
+  for (const z of [-0.35, 0.35]) { const w = box(0.62, 0.025, 0.03, dark, z, 1.24, Z0 - 4.10); w.rotation.z = z > 0 ? 0.05 : -0.05; }
   // Flacher Lichtbalken auf dem Dach (vorn) und Heck-Blaulichter
-  const bar = new THREE.Group(); bar.position.set(0, 1.93, Z0 - 3.42); car.add(bar);
+  const bar = new THREE.Group(); bar.position.set(0, 1.93, Z0 - 3.10); car.add(bar);
   const bx = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); bar.add(b); return b; };
   bx(0.06, 0.05, 0.06, dark, -0.55, 0.0, 0); bx(0.06, 0.05, 0.06, dark, 0.55, 0.0, 0);
   bx(1.46, 0.045, 0.30, L('#22262b'), 0, 0.04, 0);
@@ -1572,19 +1577,28 @@ function physics(dt) {
   // v9z15 (Nutzer 21.12. 22:10): Driften. Voll eingeschlagen + Bremse oder Handbremse ab ca. 25 km/h -> Heck bricht aus (st.drift 0..1).
   // Mit Gas und eingeschlagener Lenkung haelt sich der Drift, ohne Lenkung faengt sich der Wagen. Der Wagen (st.h) dreht dann schneller,
   // als die Bewegungsrichtung (st.th) folgt; der Schraeglauf (st.slip) kostet etwas Tempo.
-  const brakeIn = hb || (dn && st.v > 0.5);
-  if (st.v > 7 && target && brakeIn) st.drift = Math.min(1, st.drift + dt * 3.2);
-  else if (st.v > 5 && target && st.drift > 0.2 && up) st.drift = Math.max(0, st.drift - dt * 0.15);
-  else st.drift = Math.max(0, st.drift - dt * (target ? 1.1 : 2.4));
+  // v9z16 (Nutzer 21.12. 23:03: uebersteuert zu schnell, Gegenlenken zu heftig, um Kurven schwer): Drift baut sich langsamer auf,
+  // Drehrate im Drift begrenzt (max. ca. 1,5 rad/s), Gegenlenken dreht sanft und nur bis zur Fahrtrichtung zurueck,
+  // Haftung kehrt allmaehlich zurueck. Gas + Lenken in Driftrichtung haelt einen gleichmaessigen Schraeglauf um die Kurve.
+  const brakeIn = hb || (dn && st.v > 0.5), into = target && Math.sign(target) === Math.sign(st.slip || target), cs = target && !into;
+  if (st.v > 7 && target && brakeIn) st.drift = Math.min(1, st.drift + dt * 2.6);
+  else if (st.v > 5 && st.drift > 0.2 && up && into) st.drift = Math.max(0, st.drift - dt * 0.12);
+  else st.drift = Math.max(0, st.drift - dt * (cs ? 0.9 : target ? 0.8 : 1.6) * (Math.abs(st.slip) > 0.3 ? 0.75 : 1));
   if (st.v <= 0.5) st.drift = 0;
   // v9f: Lenkung ruhiger (Nutzer). Vito-Radstand 3,20 m, Einschlag max. ca. 0,55 rad (Wendekreis ca. 12 m);
   // mit dem Tempo deutlich weniger Einschlag, Lenkrad dreht langsamer ein als zurueck (im Drift mehr Einschlag)
-  const sT = target * 0.55 / (1 + Math.abs(st.v) / 8 * (1 - 0.55 * st.drift)), ds = sT - st.steer;
-  st.steer += ds * Math.min(1, dt * (Math.abs(sT) > Math.abs(st.steer) ? 2.6 + 3 * st.drift : 5));
-  st.h += st.v * Math.tan(st.steer) / 3.2 * dt * (hb ? 1.5 : 1) * (1 + (up ? 1.0 : 0.75) * st.drift);
+  const sT = target * 0.55 / (1 + Math.abs(st.v) / 8 * (1 - 0.45 * st.drift)), ds = sT - st.steer;
+  st.steer += ds * Math.min(1, dt * (Math.abs(sT) > Math.abs(st.steer) ? 2.6 + 1.2 * st.drift : 4));
+  let yaw = st.v * Math.tan(st.steer) / 3.2 * (hb && st.drift < 0.4 ? 1.3 : 1);
+  if (st.drift > 0.02) {
+    if (cs) yaw = Math.sign(yaw) * Math.min(Math.abs(yaw) * 0.6, Math.max(0.35, 2.0 * Math.abs(st.slip)));   // Gegenlenken: nur bis zur Fahrtrichtung
+    else yaw *= 1 + (up ? 0.4 : 0.3) * st.drift;
+    const wmax = 1.5 + 1.5 * (1 - st.drift); yaw = Math.max(-wmax, Math.min(wmax, yaw));
+  }
+  st.h += yaw * dt;
   if (st.v < 0.5) { st.th = st.h; st.slip = 0; }
   else {
-    const k = 18 * (1 - st.drift) + 2.1 * st.drift; st.th += angD(st.h, st.th) * Math.min(1, k * dt);
+    const k = 2.2 + 15.8 * Math.pow(1 - st.drift, 3); st.th += angD(st.h, st.th) * Math.min(1, k * dt);
     let sl = angD(st.h, st.th); if (Math.abs(sl) > 1.1) { st.th = st.h - Math.sign(sl) * 1.1; sl = Math.sign(sl) * 1.1; } st.slip = sl;
     st.v = Math.max(0, st.v - Math.abs(Math.sin(sl)) * 4.2 * dt * Math.min(1, st.v / 5));
   }
@@ -1626,7 +1640,7 @@ function physics(dt) {
       if (dn < 0) { let tx = fx - dn * hnx, tz = fz - dn * hnz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
         const ht = Math.atan2(-tx * sg, -tz * sg); let dh = Math.atan2(Math.sin(ht - st.th), Math.cos(ht - st.th)); st.h += dh * 0.6; st.th += dh * 0.6; }
     }
-    if (v0 * hitC > 6) bump();
+    if (v0 * hitC > 6) bump(v0 * hitC, 'wall');
   }
   npcContacts(dt); updateSkid(dt);
   if (LEVG.size) {   // Neigung aus Vorder- und Hinterachse (Radstand 3,2 m)
@@ -1662,7 +1676,7 @@ function setPolVel(vx, vz) {   // Geschwindigkeit nach dem Stoss zurueck in Temp
   else { st.v = pr; st.th = st.h; }
 }
 function npcContacts(dt) {
-  let worst = 0;
+  let worst = 0, wk = 'soft';
   if (TRAFFIC.net) for (const c of TRAFFIC.cars) {
     const md = CARMODELS[c.model], bl = md.L / 2, bw = 0.92, cx = c.x + (c.kx || 0), cz = c.z + (c.kz || 0), ch = c.h + (c.kh || 0);
     if (Math.abs(cx - st.x) > 7 || Math.abs(cz - st.z) > 7) continue;
@@ -1676,7 +1690,7 @@ function npcContacts(dt) {
       c.kvx = (c.kvx || 0) - j / mB * nx; c.kvz = (c.kvz || 0) - j / mB * nz;
       const rx = st.x - cx, rz = st.z - cz, tq = (rx * -nz - rz * -nx) * j;   // Drehimpuls aus dem Hebel zur Fahrzeugmitte
       c.kw = (c.kw || 0) + Math.max(-2.5, Math.min(2.5, tq / (mB * (md.L * md.L + 3.4) / 12) * 0.6));
-      c.stun = 2 + Math.random() * 1.5; worst = Math.max(worst, -vn);
+      c.stun = 2 + Math.random() * 1.5; worst = Math.max(worst, -vn); wk = 'car';
     }
   }
   for (const [list, R, m] of [[PEDS.list, 0.32, 0.08], [BIKES.list, 0.45, 0.1]]) for (const p of list) {
@@ -1697,10 +1711,10 @@ function npcContacts(dt) {
     p.kx = (p.kx || 0) + nx * (R - d); p.kz = (p.kz || 0) + nz * (R - d);
     if (vn > 2.2) {   // umfallen: Schwung aus dem Stoss, faellt in Stossrichtung
       const kv = Math.min(5.5, vn * 0.7); p.kvx = nx * kv + vx * 0.1; p.kvz = nz * kv + vz * 0.1; p.down = 0.001; p.fdx = p.kvx / Math.hypot(p.kvx, p.kvz); p.fdz = p.kvz / Math.hypot(p.kvx, p.kvz);
-      const j = m * kv; setPolVel(vx - j / M_POL * nx, vz - j / M_POL * nz); worst = Math.max(worst, 3);
+      const j = m * kv; setPolVel(vx - j / M_POL * nx, vz - j / M_POL * nz); if (worst < vn) { worst = vn; if (wk !== 'car') wk = 'soft'; }
     } else if (vn > 0) { p.kvx = (p.kvx || 0) + nx * vn; p.kvz = (p.kvz || 0) + nz * vn; }
   }
-  if (worst > 3) bump();
+  if (worst > (wk === 'soft' ? 2.2 : 3)) bump(worst, wk);
 }
 // Knuff-Zustand eines Fussgaengers/Radfahrers: Rutschen, Liegen (down 0..3,2 s), Aufstehen, dann zurueck auf den Weg
 function knockStep(p, dt) {
@@ -1725,28 +1739,33 @@ function fallMat(m, p, x, y, z, side) {   // Matrix m um den Fusspunkt kippen (i
   return m.premultiply(_fm);
 }
 // Reifenspuren und Quietschen beim Driften und bei Vollbremsungen
-const SKID = { n: 700, i: 0, geo: null, mesh: null, last: [null, null], snd: null };
+const SKID = { n: 1400, i: 0, geo: null, mesh: null, last: [null, null, null, null], snd: null, bt: 0 };
 function initSkid() {
   const g = new THREE.BufferGeometry(), P = new Float32Array(SKID.n * 6 * 3); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setDrawRange(0, 0);
-  SKID.geo = g; SKID.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#141414', transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  SKID.geo = g; SKID.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#0d0d0d', transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   SKID.mesh.frustumCulled = false; SKID.mesh.renderOrder = 1; scene.add(SKID.mesh);
 }
 function updateSkid(dt) {
+  // v9z16 (Nutzer 21.12. 23:04: Bremsspuren selten sichtbar, nie direkt beim Bremsen): Spuren lagen 3 cm hoch, die ebenen Fahrbahnen
+  // aber 8 cm -> meist verdeckt. Jetzt knapp ueber der Fahrbahn; Vollbremsung zeichnet sofort an allen vier Raedern, Drift/Handbremse hinten.
   if (!SKID.geo) initSkid();
-  const dn = keys.KeyS || keys.ArrowDown, hard = (dn && st.v > 9) || (keys.Space && st.v > 5);
-  const amt = Math.max(Math.min(1, (Math.abs(st.slip) - 0.1) * 3), hard ? 0.6 : 0) * Math.min(1, Math.abs(st.v) / 6);
+  const dn = keys.KeyS || keys.ArrowDown, brk = dn && st.v > 2.5, hbk = keys.Space && st.v > 3;
+  SKID.bt = brk || hbk ? SKID.bt + dt : 0;
+  const sp = Math.min(1, Math.abs(st.v) / 5), drift = Math.min(1, Math.max(0, (Math.abs(st.slip) - 0.08) * 3.5));
+  const rear = Math.max(drift, brk || hbk ? 0.85 : 0) * sp, front = (brk ? 0.7 : 0) * sp * (SKID.bt < 1.2 ? 1 : 0.5);
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), P = SKID.geo.attributes.position.array;
-  for (let w = 0; w < 2; w++) {
-    const lx = w ? 0.86 : -0.86, x = st.x - fz * lx - fx * 1.57, z = st.z + fx * lx - fz * 1.57, y = st.y + 0.03;   // Hinterraeder
-    const L = SKID.last[w];
-    if (amt > 0.05 && L && Math.hypot(x - L[0], z - L[1]) > 0.35) {
-      const dx = x - L[0], dz = z - L[1], l = Math.hypot(dx, dz), ox = -dz / l * 0.11, oz = dx / l * 0.11, o = (SKID.i % SKID.n) * 18;
+  const yRoad = Math.abs(st.y) < 0.02 ? 0.095 : st.y + 0.045;   // ebene Welt: Fahrbahn liegt 8 cm hoch, Markierungen 9 cm
+  for (let w = 0; w < 4; w++) {
+    const fr = w >= 2, amt = fr ? front : rear, lx = w % 2 ? 0.86 : -0.86, ax = fr ? 1.63 : -1.57;
+    const x = st.x - fz * lx + fx * ax, z = st.z + fx * lx + fz * ax, y = yRoad, L = SKID.last[w];
+    if (amt > 0.05 && L && Math.hypot(x - L[0], z - L[1]) > 0.3) {
+      const dx = x - L[0], dz = z - L[1], l = Math.hypot(dx, dz), hw = 0.115, ox = -dz / l * hw, oz = dx / l * hw, o = (SKID.i % SKID.n) * 18;
       const q = [L[0] - ox, L[2], L[1] - oz, L[0] + ox, L[2], L[1] + oz, x + ox, y, z + oz, L[0] - ox, L[2], L[1] - oz, x + ox, y, z + oz, x - ox, y, z - oz];
       for (let k = 0; k < 18; k++) P[o + k] = q[k];
       SKID.i++; SKID.geo.setDrawRange(0, Math.min(SKID.i, SKID.n) * 6); SKID.geo.attributes.position.needsUpdate = true; SKID.last[w] = [x, z, y];
     } else if (amt <= 0.05 || !L) SKID.last[w] = amt > 0.05 ? [x, z, y] : null;
   }
-  squeal(amt);
+  squeal(Math.max(rear, front * 0.8));
 }
 function squeal(amt) {
   const a = ac; if (!a || !engBus) return;
@@ -1807,7 +1826,33 @@ function updateCam(dt, snap) {
 let ac = null, sirenNode = null;
 function audio() { if (!ac) { try { ac = new AudioContext(); } catch (e) { } } return ac; }
 function beep(f = 1200, d = 0.12, t0 = 0) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = 0.05; o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + d); }
-function bump() { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.value = 70; g.gain.setValueAtTime(0.15, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.25); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.25); }
+// v9z16 (Nutzer 21.12. 23:04: Kollisionssound verbessern): Aufprall aus drei Teilen statt Saegezahn: dumpfer Schlag (Sinus mit
+// fallender Tonhoehe), Knautschen (gefiltertes Rauschen) und bei Blech kurzes metallisches Nachklingen; Staerke nach Aufprallgeschwindigkeit.
+// kind: 'wall' (Bande, Mauer), 'car' (Blech an Blech), 'soft' (Fussgaenger, Radfahrer: nur gedaempfter Schlag)
+const BUMP = { noise: null, t: 0 };
+function bump(sp = 8, kind = 'wall') {
+  const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t - BUMP.t < 0.12) return; BUMP.t = t;
+  if (!BUMP.noise) { const n = a.sampleRate, b = a.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; BUMP.noise = b; }
+  const s = Math.min(1, Math.max(0.25, sp / 14)), out = a.createGain(); out.gain.value = kind === 'soft' ? 0.5 : 0.9; out.connect(a.destination);
+  const env = (node, peak, dec, t0 = 0) => { const g = a.createGain(); g.gain.setValueAtTime(0.0001, t + t0); g.gain.exponentialRampToValueAtTime(peak, t + t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + dec); node.connect(g).connect(out); return g; };
+  // 1) dumpfer Schlag
+  const o = a.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(kind === 'soft' ? 130 : 105, t); o.frequency.exponentialRampToValueAtTime(kind === 'soft' ? 60 : 42, t + 0.2);
+  env(o, 0.55 * s, kind === 'soft' ? 0.18 : 0.32); o.start(t); o.stop(t + 0.4);
+  // 2) Knautschen / Aufschlag: Rauschen, tief- oder bandpassgefiltert
+  const n1 = a.createBufferSource(); n1.buffer = BUMP.noise; n1.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f1 = a.createBiquadFilter(); f1.type = kind === 'soft' ? 'lowpass' : 'bandpass'; f1.frequency.value = kind === 'soft' ? 500 : 700 + 500 * s; f1.Q.value = 0.7;
+  n1.connect(f1); env(f1, (kind === 'soft' ? 0.35 : 0.5) * s, kind === 'soft' ? 0.12 : 0.22 + 0.12 * s); n1.start(t, Math.random() * 0.5); n1.stop(t + 0.5);
+  if (kind === 'soft') return;
+  // 3) Blech: kurzes Nachklingen auf zwei, drei unharmonischen Frequenzen, bei starkem Stoss Splittern (Kunststoff/Glas)
+  for (const fr of [1630, 2470, 3710].slice(0, kind === 'car' ? 3 : 2)) {
+    const n2 = a.createBufferSource(); n2.buffer = BUMP.noise; const f2 = a.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = fr * (0.92 + Math.random() * 0.16); f2.Q.value = 28;
+    n2.connect(f2); env(f2, (kind === 'car' ? 0.9 : 0.55) * s, 0.35 + 0.25 * s, 0.005); n2.start(t, Math.random() * 0.5); n2.stop(t + 0.7);
+  }
+  if (s > 0.6) for (let k = 0; k < 3 + Math.round(4 * s); k++) {
+    const n3 = a.createBufferSource(); n3.buffer = BUMP.noise; const f3 = a.createBiquadFilter(); f3.type = 'highpass'; f3.frequency.value = 4500 + Math.random() * 2500;
+    n3.connect(f3); env(f3, 0.12 * s, 0.03 + Math.random() * 0.04, 0.03 + Math.random() * 0.22); n3.start(t, Math.random() * 0.5); n3.stop(t + 0.4);
+  }
+}
 // Martinshorn: drei Klangvarianten zum Vergleich (Taste J). Belegte Eckdaten: reine Quarte a' 440 Hz / d'' 587,3 Hz
 // (DIN 14610 laut Wikipedia "Folgetonhorn"/"Sondersignal"), Polizei-Zyklus ca. 2,3 s, Feuerwehr/Rettung ca. 4 s
 // (Howard u. a., Acoustics Australia 2011), Martin-Horn ca. 3 s (Hersteller). Elektronische Anlagen (z. B. Haensch)
@@ -3792,7 +3837,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
