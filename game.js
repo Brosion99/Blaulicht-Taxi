@@ -265,6 +265,9 @@ const towerTex = maskTex(128, 256, P => {
   P.O(c - hw - 6, sill - 6, c + hw + 6, sill - 2, 196, 182, 152);                             // Sohlbank
 });
 MATS.push(maskMat(towerTex));   // mat 15
+// v9z28 (Nutzer 22.12. 19:30 Berlin, Unterfuehrung Wolbecker Str.: Brueckenunterseite fast schwarz): Untersichten von Bruecken und Tunneldecken
+// bekommen nur das Bodenlicht -> eigenes Material mit etwas Eigenhelligkeit (mat 16)
+MATS.push(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: '#858279' }));   // mat 16
 // Vertexfarben kommen als sRGB-Bytes; three.js rechnet linear -> umrechnen
 const S2L = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
@@ -446,7 +449,9 @@ function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (
     const tc = t < 0 ? 0 : t > 1 ? 1 : t, lat = (o.dz * (x - o.x1) - o.dx * (z - o.z1)) / o.L, hh = o.h1 + tc * (o.h2 - o.h1);
     const e = lat > 0 ? o.eL : o.eR, a = cap ? Math.hypot(al < 0 ? al : al - o.L, lat) : Math.abs(lat);
     if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3 && hh > dk) dk = hh; continue; }
-    const sw = lat > 0 ? o.s1 + tc * (o.s2 - o.s1) : o.r1 + tc * (o.r2 - o.r1), r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3);
+    const sw = lat > 0 ? o.s1 + tc * (o.s2 - o.s1) : o.r1 + tc * (o.r2 - o.r1);
+    let r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3);
+    if (cap) { const bey = al < 0 ? -al : al - o.L; if (bey > r * 2.5) r = bey / 2.5; }   // v9z28: Kappe hinter dem Segmentende schnell abschwaechen (sonst Treppe an Hangstrecken)
     if (r >= 1) continue;
     const w = ((1 - r) / (r + 0.02)) ** 2; num += w * hh * (1 - r); den += w;   // gewichtetes Mittel wie road3d.T
   }
