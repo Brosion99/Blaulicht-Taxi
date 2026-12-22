@@ -514,6 +514,22 @@ function initHwy(d) {
     const ks = new Set([0, 1].map(k => Math.floor(c.p[i + k][0] / HG) * 100000 + Math.floor(c.p[i + k][1] / HG)));
     for (const k of ks) { if (!HWY.g.has(k)) HWY.g.set(k, []); HWY.g.get(k).push(ci * 100000 + i); } } });
 }
+// v9z22 (Nutzer 22.12. 07:07 Berlin): Namen von Plaetzen und Parks wie bei den Rastanlagen (OSM, scripts/placenames.py -> hwy.json "p").
+// Im Park/auf dem Platz ohne Strasse: Name allein; auf einer Strasse darin: Strasse + Name (die Strasse bleibt fuers Navigieren vorn).
+function initPlaces(d) {
+  HWY.p = (d.p || []).map(a => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, ar = 0;
+    for (let i = 0, j = a.p.length - 1; i < a.p.length; j = i++) { const [x, z] = a.p[i]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      ar += (a.p[j][0] - x) * (a.p[j][1] + z); }
+    return { n: a.n, k: a.k, p: a.p, ar: Math.abs(ar / 2), bb: [x0 - 3, z0 - 3, x1 + 3, z1 + 3] }; }).sort((a, b) => a.ar - b.ar);   // kleinste zuerst (Platz im Park)
+}
+function placeAt(px, pz) {
+  for (const a of HWY.p || []) { const [x0, z0, x1, z1] = a.bb; if (px < x0 || px > x1 || pz < z0 || pz > z1) continue;
+    let ins = false, dm = 1e9; const r = a.p;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j];
+      if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi) + xi) ins = !ins; dm = Math.min(dm, pdist(px, pz, xi, zi, xj, zj)); }
+    if (ins || dm < 3) return a.n; }
+  return null;
+}
 function hwyArea(px, pz) {
   for (const a of HWY.a) { const [x0, z0, x1, z1] = a.bb; if (px < x0 || px > x1 || pz < z0 || pz > z1) continue;
     let ins = false, dm = 1e9; const r = a.p;
@@ -3989,7 +4005,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { st, scene, camera, surfAt, LEVG, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
@@ -4003,8 +4019,11 @@ function loop(t) {
   if ((tileT -= dt) < 0) { tileT = 0.5; updateTiles(st.x, st.z); updateDensity(st.x, st.z); }
   if ((signT -= dt) < 0) { signT = 0.3; const s = nearestStreet(st.x, st.z, 12); let lbl = '', hw = null;
     if (showStreet) { hw = hwyArea(st.x, st.z); if (!hw && (!s || /^A \d/.test(W.streets[s[0]].n))) hw = hwyLine(st.x, st.z); }   // v9w6
-    if (hw) lbl = hw; else if (showStreet && s) { const n = W.streets[s[0]].n, a = nearestAddr(n, st.x, st.z); lbl = a ? `${n} ${a[1]}` : n; }
-    $('street').textContent = lbl; $('street').classList.toggle('hwy', !!hw); checkMission();
+    const pl = showStreet && !hw ? placeAt(st.x, st.z) : null;   // v9z22: Platz/Park
+    if (hw) lbl = hw; else if (showStreet && s) { const n = W.streets[s[0]].n, a = nearestAddr(n, st.x, st.z); lbl = a ? `${n} ${a[1]}` : n;
+      if (pl && !n.includes(pl) && !pl.includes(n)) lbl += (TOUCH_UI ? '\n' : ' · ') + pl; }
+    else if (pl) lbl = pl;
+    $('street').textContent = TOUCH_UI ? lbl.replace(' · km ', '\nkm ') : lbl; $('street').classList.toggle('hwy', !!hw);   // v9z22 (Nutzer 07:09): Handy km in 2. Zeile checkMission();
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(t);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
@@ -4065,7 +4084,7 @@ function loop(t) {
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
-  try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) initHwy(await r.json()); } catch (e) { console.warn('hwy.json', e); }   // v9w6
+  try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
   TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initBikes(); initDensity(); updateDensity(st.x, st.z);
   const [b0, b1, b2, b3] = W.bounds;
