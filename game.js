@@ -1680,12 +1680,20 @@ function updateCarLights() {
   if (rev !== ud.reversing) { ud.reversing = rev; ud.revGlow.opacity = rev ? 0.8 : 0; }
 }
 const car = makeCar(); scene.add(car);
-const st = { x: 0, z: 0, h: 0, v: 0, steer: 0, y: 0, vy: 0, pitch: 0, th: 0, drift: 0, slip: 0 }; // h: Wagenrichtung (0 = -z = Norden); y: Hoehe (v9t); th: Bewegungsrichtung (v9z15, Driften)
+const st = { x: 0, z: 0, h: 0, v: 0, steer: 0, y: 0, vy: 0, pitch: 0, th: 0, drift: 0, slip: 0, dmode: false, dmArm: false }; // h: Wagenrichtung (0 = -z = Norden); y: Hoehe (v9t); th: Bewegungsrichtung (v9z15, Driften)
 const angD = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; onKey(e); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let camMode = 0, showStreet = true, siren = false, mapOpen = false;
+// v9z24 (Nutzer 22.12. 09:21 Berlin): Driftmodus zum Umschalten. PC: Strg antippen, Handy: Handbremse antippen. Im Driftmodus bricht das
+// Heck beim Einlenken ab ca. 25 km/h aus wie mit der Handbremse, aber ohne zu bremsen; mit Gas bleibt der Drift und kostet kaum Tempo.
+// Aus: erneut antippen oder anhalten (unter ca. 7 km/h, nachdem der Wagen im Modus schon schnell war).
+function toggleDrift(on) {
+  st.dmode = on === undefined ? !st.dmode : !!on; st.dmArm = false;
+  const b = document.getElementById('thb'); if (b) b.classList.toggle('on', st.dmode);
+  const d = document.getElementById('dmode'); if (d) d.style.display = st.dmode ? 'block' : 'none';
+}
 try { camMode = (+localStorage.getItem('sm_cam') || 0) % 3; showStreet = localStorage.getItem('sm_street') !== '0'; } catch (e) { }
 
 function physics(dt) {
@@ -1706,7 +1714,9 @@ function physics(dt) {
   // v9z16 (Nutzer 21.12. 23:03: uebersteuert zu schnell, Gegenlenken zu heftig, um Kurven schwer): Drift baut sich langsamer auf,
   // Drehrate im Drift begrenzt (max. ca. 1,5 rad/s), Gegenlenken dreht sanft und nur bis zur Fahrtrichtung zurueck,
   // Haftung kehrt allmaehlich zurueck. Gas + Lenken in Driftrichtung haelt einen gleichmaessigen Schraeglauf um die Kurve.
-  const brakeIn = hb || (dn && st.v > 0.5), into = target && Math.sign(target) === Math.sign(st.slip || target), cs = target && !into;
+  const dm = st.dmode; if (dm && st.v > 7) st.dmArm = true;
+  if (dm && st.dmArm && Math.abs(st.v) < 2) toggleDrift(false);
+  const brakeIn = hb || dm || (dn && st.v > 0.5), into = target && Math.sign(target) === Math.sign(st.slip || target), cs = target && !into;
   if (st.v > 7 && target && brakeIn) st.drift = Math.min(1, st.drift + dt * 2.6);
   else if (st.v > 5 && st.drift > 0.2 && up && into) st.drift = Math.max(0, st.drift - dt * 0.12);
   else st.drift = Math.max(0, st.drift - dt * (cs ? 0.9 : target ? 0.8 : 1.6) * (Math.abs(st.slip) > 0.3 ? 0.75 : 1));
@@ -1726,7 +1736,7 @@ function physics(dt) {
   else {
     const k = 2.2 + 15.8 * Math.pow(1 - st.drift, 3); st.th += angD(st.h, st.th) * Math.min(1, k * dt);
     let sl = angD(st.h, st.th); if (Math.abs(sl) > 1.1) { st.th = st.h - Math.sign(sl) * 1.1; sl = Math.sign(sl) * 1.1; } st.slip = sl;
-    st.v = Math.max(0, st.v - Math.abs(Math.sin(sl)) * 4.2 * dt * Math.min(1, st.v / 5));
+    st.v = Math.max(0, st.v - Math.abs(Math.sin(sl)) * (dm && !dn ? (up ? 0.6 : 1.8) : 4.2) * dt * Math.min(1, st.v / 5));   // v9z24: im Driftmodus kaum Tempoverlust
   }
   const steps = Math.ceil(Math.abs(st.v) * dt / 0.4) || 1;
   let hitC = -1, hnx = 0, hnz = 0;   // v9w5: staerkster Aufprall dieses Bilds (c = Anteil der Fahrt gegen die Wand) und Wandnormale
@@ -3507,6 +3517,7 @@ function onKey(e) {
   if (e.code === 'Escape') { e.preventDefault(); if (mapOpen) openMap(false); else openMenu(true); return; }
   audio();
   // v9w5 (Nutzer 21:16): seltene Einstellungen (Stimme, Klang, Lautstaerken, Schatten, Stadtteile, Neustart ...) nur noch im Menue (Esc)
+  if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) { toggleDrift(); return; }   // v9z24: Driftmodus
   if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; try { localStorage.setItem('sm_cam', camMode); } catch (e) { } }
   if (e.code === 'KeyT') setHint(HINT_STEPS[(HINT_STEPS.indexOf(hintMode) + 1) % HINT_STEPS.length]);
   if (e.code === 'KeyH') setSiren(!siren);
@@ -3985,7 +3996,10 @@ function touchUI() {
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
     el.addEventListener('contextmenu', e => e.preventDefault());
   };
-  hold($('tl'), 'KeyA'); hold($('tr'), 'KeyD'); hold($('tg'), 'KeyW'); hold($('tb'), 'KeyS'); hold($('thb'), 'Space');
+  hold($('tl'), 'KeyA'); hold($('tr'), 'KeyD'); hold($('tg'), 'KeyW'); hold($('tb'), 'KeyS');
+  // v9z24 (Nutzer 22.12. 09:21): Handbremse am Handy schaltet den Driftmodus um (einmal antippen, dann Gas geben, ohne langsamer zu werden)
+  $('thb').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); toggleDrift(); });
+  $('thb').addEventListener('contextmenu', e => e.preventDefault());
   // v9z12 (Nutzer 20.12.): Knoepfe auch druecken, waehrend ein anderer Finger Gas gibt oder lenkt. Mit einem zweiten Finger
   // loesen Android und iOS kein 'click' aus, deshalb schon beim Aufsetzen (pointerdown) ausloesen.
   for (const b of document.querySelectorAll('#tc [data-a]')) {
