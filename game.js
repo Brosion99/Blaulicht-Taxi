@@ -1358,10 +1358,12 @@ function makeCar() {
   const S = [[0.00, 0.46, 1.78, 0.90, 0.78], [0.035, 0.36, 1.865, 0.95, 0.835], [0.13, 0.30, 1.90, 0.965, 0.852],
     [1.6, 0.30, 1.915, 0.965, 0.856], [3.0, 0.30, 1.912, 0.965, 0.856], [3.27, 0.30, 1.90, 0.965, 0.858], [3.40, 0.30, 1.866, 0.965, 0.862],
     [3.56, 0.30, 1.735, 0.965, 0.872], [3.74, 0.30, 1.59, 0.965, 0.884], [3.92, 0.30, 1.445, 0.965, 0.898], [4.12, 0.30, 1.29, 0.965, 0.915],
-    [4.36, 0.30, 1.245, 0.965, 0.926], [4.60, 0.30, 1.18, 0.965, 0.928], [4.80, 0.30, 1.105, 0.96, 0.92], [4.92, 0.30, 1.045, 0.948, 0.9],
-    [4.955, 0.305, 1.005, 0.94, 0.888], [5.02, 0.325, 0.87, 0.905, 0.85], [5.078, 0.35, 0.75, 0.86, 0.81], [5.14, 0.43, 0.62, 0.74, 0.70]];
-  // v9z26 (Nutzer 22.12. 11:42 Berlin: Haube weniger stark gerundet, Kuehlergrill nicht in der Rundung, sondern einheitlich schraeg):
-  // enge Rundung nur an der Haubenvorderkante (4,92-4,955), darunter eine gerade schraege Front (ca. 26 Grad zur Senkrechten) bis zum Stossfaenger.
+    [4.36, 0.30, 1.245, 0.965, 0.926], [4.60, 0.30, 1.18, 0.965, 0.928], [4.80, 0.30, 1.105, 0.96, 0.92], [4.84, 0.30, 1.09, 0.956, 0.913],
+    [4.887, 0.30, 1.069, 0.952, 0.906], [4.925, 0.30, 1.0455, 0.947, 0.899], [4.953, 0.305, 1.019, 0.94, 0.888], [4.972, 0.308, 0.99, 0.934, 0.879],
+    [5.03, 0.325, 0.862, 0.906, 0.85], [5.09, 0.355, 0.73, 0.851, 0.80], [5.14, 0.43, 0.62, 0.74, 0.70]];
+  // v9z26 (Nutzer 22.12. 11:42 Berlin: Kuehlergrill nicht in der Rundung, sondern einheitlich schraeg); v9z26c (13:09: die runde Haube
+  // von vorher gefiel besser, Rundung aber weiter hoch): weiche Rundung wie vorher (quadratischer Bogen zwischen Haubenlinie und Front,
+  // 4,84/1,09 bis 4,972/0,99 = Oberkante des Grills), darunter gerade schraege Front (ca. 24 Grad zur Senkrechten) bis zum Stossfaenger.
   // v9z18 (Nutzer 21.12. 23:53: Haubenform noch nicht wie das Original): Haube gewoelbt (Mitte 5 cm hoeher als die Kanten zum Kotfluegel),
   // Front im Grundriss staerker gerundet, Kuehlergrill als Trapez (oben breiter), Scheinwerfer bis an den Grill und um die Ecke gezogen.
   // v9z19 (Nutzer 22.12. 00:08: Haube von links nach rechts runder, kein Kasten): Woelbung 8 cm, Querschnitt als Parabel, runde Schultern
@@ -1634,7 +1636,7 @@ function makeCar() {
   bx(0.24, 0.075, 0.28, L('#dfe3e8'), 0, 0.10, 0);
   for (const s of [-1, 1]) { const e = bx(0.06, 0.06, 0.25, lensMat(), s * 0.76, 0.095, 0); e.material = s < 0 ? lA.material : lB.material; }
   // v9z15: blaue Frontblitzer im Kuehlergrill (wie auf Nutzers Foto), blinken mit dem Lichtbalken
-  for (const s of [-1, 1]) box(0.10, 0.028, 0.04, s < 0 ? lA.material : lB.material, s * 0.36, 0.905, Z0 - 5.012);   // v9z26: auf der neuen geraden Front   // v9z19: oben aussen im Grill wie auf dem Foto
+  for (const s of [-1, 1]) box(0.10, 0.028, 0.04, s < 0 ? lA.material : lB.material, s * 0.36, 0.905, Z0 - 5.019);   // v9z26c: auf der geraden Front   // v9z19: oben aussen im Grill wie auf dem Foto
   { const ant = box(0.012, 0.22, 0.012, dark, 0.25, 2.02, Z0 - 1.9); ant.rotation.x = 0.25; box(0.05, 0.03, 0.08, dark, 0.25, 1.925, Z0 - 1.92); }
   const rA = box(0.16, 0.08, 0.12, lensMat(), -0.74, 1.96, Z0 - 0.16), rB = box(0.16, 0.08, 0.12, lensMat(), 0.74, 1.96, Z0 - 0.16);
   // Raeder 225/55 R17 mit Alufelgen, Spur 1,67 m
