@@ -161,6 +161,90 @@ MATS.push(baroqueMat);   // mat 7
 // v9t: mat 8 = Maske der Einschnitte (Strasse unter Gelaendeniveau): unsichtbar, markiert im Stencil, wo die Bodenebene fehlt
 MATS.push(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
   stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilFail: THREE.ReplaceStencilOp }));
+// v9z20 (Nutzers Auftrag 21.12.: Fassaden aller Gebaeude): Fassade nach amtlicher Gebaeudefunktion (ALKIS) und OSM-Baustil.
+// Wie mat 7: Alpha 255 = Wand (mal Wandfarbe), Alpha 128 = eigene Farbe (Glas, Gewaende, Tore). Zeile 0 = Unterkante (flipY = false).
+function maskTex(w, h, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const id = g.createImageData(w, h), D = id.data; D.fill(255);
+  let sd = w * 7 + h; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const px = (x, y, r, gg, b, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const k = (y * w + x) * 4; D[k] = r; D[k + 1] = gg; D[k + 2] = b; D[k + 3] = a; };
+  const W = (x0, y0, x1, y1, l) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px(x, y, l, l, l, 255); };
+  const O = (x0, y0, x1, y1, r, gg, b) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px(x, y, r, gg, b, 128); };
+  const F = (test, r, gg, b, a) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (test(x + 0.5, y + 0.5)) px(x, y, r, gg, b, a); };
+  paint({ W, O, F, px, rnd, w, h });
+  g.putImageData(id, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.flipY = false; t.premultiplyAlpha = false; return t;
+}
+const maskMat = tex => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, side: THREE.DoubleSide, flatShading: true }); m.onBeforeCompile = baroqueMat.onBeforeCompile; return m; };
+// Quaderwerk (Sandstein): Lagen und versetzte Stossfugen, je Stein leicht anders hell
+function ashlar(P, course, len) {
+  for (let y = 0; y < P.h; y += course) {
+    const off = (y / course) % 2 ? len / 2 : 0;
+    for (let x = -off; x < P.w; x += len) { const l = 226 + P.rnd() * 26 | 0; P.W(Math.max(0, x | 0), y, Math.min(P.w, (x + len) | 0), y + course, l); }
+    P.W(0, y, P.w, y + 1, 196);
+    for (let x = -off; x < P.w; x += len) if (x >= 0) P.W(x | 0, y, (x | 0) + 1, y + course, 200);
+  }
+}
+// mat 9: Kirche, Gotik/Romanik (Baumberger Sandstein): Strebepfeiler-Kanten, Spitzbogenfenster mit Masswerk. Kachel = 1 Joch x Traufhoehe
+const churchTex = maskTex(128, 256, P => {
+  ashlar(P, 8, 24);
+  P.W(0, 0, 128, 14, 205); P.W(0, 14, 128, 16, 180);                       // Sockel
+  P.W(0, 0, 10, 256, 246); P.W(118, 128 - 128, 128, 256, 246); P.W(10, 0, 11, 256, 170); P.W(117, 0, 118, 256, 170);   // Strebepfeiler
+  const c = 64, hw = 25, ys = 184, sill = 46;
+  const arch = (x, y, cc, hh, ext) => y <= ys ? Math.abs(x - cc) <= hh + ext : Math.hypot(x - (cc + hh), y - ys) <= 2 * hh + ext && Math.hypot(x - (cc - hh), y - ys) <= 2 * hh + ext;
+  P.F((x, y) => y >= sill - 2 && arch(x, y, c, hw, 5), 212, 200, 168, 128);                  // Gewaende
+  P.F((x, y) => y >= sill && arch(x, y, c, hw, 0), 54, 62, 76, 128);                          // Glas
+  P.F((x, y) => y >= sill && arch(x, y, c, hw, 0) && ((((x + y) / 7 | 0) % 2 === 0) !== (((x - y + 256) / 7 | 0) % 2 === 0)), 62, 71, 86, 128);   // Bleiverglasung (Rauten)
+  P.F((x, y) => y >= sill && y > 100 && y < 182 && arch(x, y, c, hw, 0) && (x - c + hw) / (2 * hw) < 0.5 && y > 150, 70, 80, 98, 128);
+  P.O(c - 2, sill, c + 2, ys + 8, 212, 200, 168);                                            // Mittelpfosten
+  for (const yy of [96, 140]) P.O(c - hw, yy, c + hw, yy + 2, 212, 200, 168);                 // Quersprossen
+  for (const s of [-1, 1]) {                                                                  // zwei Teilbogen
+    const cc = c + s * hw / 2, hh = hw / 2;
+    P.F((x, y) => y > ys && y < ys + 26 && Math.abs(x - cc) < hh + 1 && arch(x, y, cc, hh, 0) !== arch(x, y, cc, hh, 2.2), 212, 200, 168, 128);
+  }
+  P.F((x, y) => Math.abs(Math.hypot(x - c, y - (ys + 30)) - 8) < 1.6, 212, 200, 168, 128);    // Okulus (Pass)
+  P.O(c - hw - 7, sill - 6, c + hw + 7, sill - 1, 202, 190, 158);                             // Sohlbank
+});
+// mat 10: Kirche, Nachkriegszeit/unbekannt: glatte Wand, ein hohes schmales Fenster je 4 m
+const churchModernTex = maskTex(128, 256, P => {
+  for (let y = 0; y < 256; y += 3) for (let x = -((y / 3) % 2) * 5; x < 128; x += 10) { const l = 232 + P.rnd() * 23 | 0; P.W(Math.max(0, x), y, x + 9, y + 2, l); P.W(Math.max(0, x), y + 2, x + 10, y + 3, 224); }
+  P.W(0, 0, 128, 10, 214);
+  P.O(52, 34, 76, 226, 92, 96, 102);
+  P.O(55, 37, 73, 223, 50, 60, 74);
+  for (let y = 37; y < 223; y += 16) P.O(55, y, 73, y + 1, 80, 86, 94);
+  P.O(55, 150, 73, 223, 60, 72, 90);
+});
+// mat 11: Halle (Gewerbe, Lager, Landwirtschaft, Sport): Trapezblech, Lichtband, Rolltor, Tuer. Kachel = 24 m x Traufhoehe
+const hallTex = maskTex(256, 128, P => {
+  for (let x = 0; x < 256; x++) P.W(x, 0, x + 1, 128, x % 5 < 3 ? 250 : 222);
+  P.O(0, 0, 256, 7, 150, 150, 146);                                                           // Betonsockel
+  P.O(0, 92, 256, 108, 120, 126, 130); P.O(0, 94, 256, 106, 196, 206, 214);                   // Lichtband
+  for (let x = 0; x < 256; x += 16) P.O(x, 92, x + 2, 108, 120, 126, 130);
+  P.O(28, 7, 86, 68, 90, 94, 98); P.O(31, 7, 83, 65, 178, 182, 186);                          // Rolltor
+  for (let y = 9; y < 65; y += 4) P.O(31, y, 83, y + 1, 150, 154, 158);
+  P.O(118, 7, 132, 32, 90, 94, 98); P.O(120, 7, 130, 30, 128, 134, 140);                      // Tuer
+});
+// mat 12: Buero, Schule, Verwaltung, Hochschule, Krankenhaus: Fensterbaender. Kachel = 6 m x Geschoss
+const officeTex = maskTex(128, 128, P => {
+  P.W(0, 0, 128, 40, 246); P.W(0, 112, 128, 128, 238);
+  P.O(0, 39, 128, 42, 170, 170, 166);
+  P.O(0, 42, 128, 112, 64, 78, 94); P.O(0, 86, 128, 112, 86, 102, 120);
+  for (let x = 0; x < 128; x += 32) P.O(x, 42, x + 3, 112, 84, 88, 94);
+  P.O(0, 109, 128, 112, 84, 88, 94);
+});
+// mat 13: Parkhaus/Parkdeck: Bruestung, offene Ebene, Stuetzen. Kachel = 5 m x Geschoss
+const parkTex = maskTex(128, 128, P => {
+  P.W(0, 0, 128, 50, 238); P.W(0, 118, 128, 128, 214);
+  P.O(0, 50, 128, 118, 44, 46, 50); P.O(0, 50, 128, 56, 30, 31, 34);
+  P.W(0, 50, 10, 118, 226);
+});
+// mat 14: Gewaechshaus: Glas mit Sprossen. Kachel = 3 m x 3 m
+const glassTex = maskTex(64, 64, P => {
+  P.O(0, 0, 64, 64, 188, 204, 206); P.F((x, y) => (x + y) % 64 < 14, 206, 220, 222, 128);
+  P.O(0, 0, 64, 2, 226, 230, 230); P.O(0, 31, 64, 33, 226, 230, 230); P.O(0, 0, 2, 64, 226, 230, 230); P.O(31, 0, 33, 64, 226, 230, 230);
+});
+for (const t of [churchTex, churchModernTex, hallTex, officeTex, parkTex, glassTex]) MATS.push(maskMat(t));   // mat 9 .. 14
 // Vertexfarben kommen als sRGB-Bytes; three.js rechnet linear -> umrechnen
 const S2L = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
