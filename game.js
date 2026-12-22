@@ -245,6 +245,26 @@ const glassTex = maskTex(64, 64, P => {
   P.O(0, 0, 64, 2, 226, 230, 230); P.O(0, 31, 64, 33, 226, 230, 230); P.O(0, 0, 2, 64, 226, 230, 230); P.O(31, 0, 33, 64, 226, 230, 230);
 });
 for (const t of [churchTex, churchModernTex, hallTex, officeTex, parkTex, glassTex]) MATS.push(maskMat(t));   // mat 9 .. 14
+// mat 15 (v9z27, Nutzer 22.12. 14:00 Berlin: Wasserturm und andere markante Gebaeude naeher an die Realitaet): historische Tuerme
+// (Wasserturm Auf der Geist 1903 neuromanisch, Buddenturm, Stadthausturm; OSM man_made=tower/water_tower, Naturstein): Quaderwerk,
+// Lisenen, Rundbogenfries unter dem Gesims, ein schmales Rundbogenfenster je Feld statt Wohnungsfenstern. Kachel = 5 m x 12 m
+const towerTex = maskTex(128, 256, P => {
+  ashlar(P, 8, 24);
+  P.W(0, 0, 128, 12, 206); P.W(0, 12, 128, 14, 184);                                         // Sockel
+  P.W(0, 0, 9, 256, 244); P.W(119, 0, 128, 256, 244); P.W(9, 0, 10, 256, 176); P.W(118, 0, 119, 256, 176);   // Lisenen
+  for (let k = 0; k < 6; k++) {                                                               // Rundbogenfries
+    const cx = 10 + 18 * k + 9;
+    const ov = (x, y, r) => (y < 230 ? Math.abs(x - cx) <= r : Math.hypot(x - cx, y - 230) <= r);
+    P.F((x, y) => y >= 222 && y < 240 && ov(x, y, 9) && !ov(x, y, 7), 200, 186, 160, 128);
+  }
+  P.W(0, 240, 128, 246, 212); P.W(0, 246, 128, 248, 186);                                     // Gesimsband
+  const c = 64, hw = 9, ys = 150, sill = 98;
+  const ar = (x, y, e) => y <= ys ? Math.abs(x - c) <= hw + e : Math.hypot(x - c, y - ys) <= hw + e;
+  P.F((x, y) => y >= sill - 3 && ar(x, y, 4), 204, 190, 162, 128);                            // Gewaende
+  P.F((x, y) => y >= sill && ar(x, y, 0), 52, 58, 66, 128);                                   // Fenster (dunkel)
+  P.O(c - hw - 6, sill - 6, c + hw + 6, sill - 2, 196, 182, 152);                             // Sohlbank
+});
+MATS.push(maskMat(towerTex));   // mat 15
 // Vertexfarben kommen als sRGB-Bytes; three.js rechnet linear -> umrechnen
 const S2L = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
