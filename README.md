@@ -15,5 +15,6 @@
 - [three.js](https://threejs.org) (MIT-Lizenz), siehe Kopf von `lib/three.module.js`
 - Schriften Barlow und Barlow Condensed (SIL Open Font License 1.1), siehe `fonts/OFL.txt`; sie werden von hier ausgeliefert, nicht von Google
 - Martinshorn: eigene Aufnahme (Standard) und im Browser erzeugte Varianten; Motor wird im Browser erzeugt
+- Streifenwagen: Front und Motorhaube nach einem eigenen, überarbeiteten 3D-Modell des Projektinhabers
 
 Das Spiel ist ein privates Lernprojekt. Türen ohne Angabe in den Daten sind geschätzt.
