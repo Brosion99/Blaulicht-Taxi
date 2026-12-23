@@ -4052,7 +4052,7 @@ function loop(t) {
     if (hw) lbl = hw; else if (showStreet && s) { const n = W.streets[s[0]].n, a = nearestAddr(n, st.x, st.z); lbl = a ? `${n} ${a[1]}` : n;
       if (pl && !n.includes(pl) && !pl.includes(n)) lbl += (TOUCH_UI ? '\n' : ' · ') + pl; }
     else if (pl) lbl = pl;
-    $('street').textContent = TOUCH_UI ? lbl.replace(' · km ', '\nkm ') : lbl; $('street').classList.toggle('hwy', !!hw);   // v9z22 (Nutzer 07:09): Handy km in 2. Zeile checkMission();
+    $('street').textContent = TOUCH_UI ? lbl.replace(' · km ', '\nkm ') : lbl; $('street').classList.toggle('hwy', !!hw); checkMission();   // v9z22 (Nutzer 07:09): Handy km in 2. Zeile; v9z31d (Nutzer 23.12. 19:51 Berlin): checkMission stand versehentlich im Kommentar -> Einsaetze schlossen nicht ab
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(t);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
