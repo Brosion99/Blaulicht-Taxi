@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = 'd4eea3e8f87e';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '05f51a498a76';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -242,6 +242,38 @@ body.touch #start .card>.scode,body.touch #start .card>#sst{order:4;margin:-4px 
 body.touch .card h1{font-size:34px}
 body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 @media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button,body.touch #tr2 button,body.touch #tF{height:36px}#tCam{right:calc(188px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:52px;height:52px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
+/* Startbildschirm (Nutzer 24.12.): Bedienfeld links, dahinter die Kamerafahrt am Prinzipalmarkt */
+#start{display:block;overflow:hidden;padding:0;background:linear-gradient(90deg,rgba(5,9,18,.86) 0,rgba(5,9,18,.62) 30%,rgba(5,9,18,0) 58%)}
+#start.laedt{background:#0b1220}
+body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:not(.playing) #topr{visibility:hidden;opacity:0!important}
+#spanel{position:absolute;left:0;top:0;bottom:0;width:min(440px,100vw);box-sizing:border-box;overflow-y:auto;padding:calc(26px + env(safe-area-inset-top)) 28px calc(18px + env(safe-area-inset-bottom)) calc(36px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px;touch-action:pan-y}
+#spanel h1{font:700 60px/.95 "Barlow Condensed",sans-serif;margin:0;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+#spanel p{margin:0;color:#dbe4f2}
+#spanel .slead{font-size:18px}
+.sseite{display:flex;flex-direction:column;gap:12px}.sseite[hidden]{display:none}
+#spanel .slab{font:600 16px "Barlow Condensed",sans-serif;color:#a9bad8;margin:0 0 -4px}
+.sfeld{display:flex;flex-direction:column;gap:5px;font:600 16px "Barlow Condensed",sans-serif;color:#a9bad8}
+#spanel input:not([type=file]),#spanel select{min-height:46px;width:100%;box-sizing:border-box;background:rgba(12,21,38,.9);color:#fff;border:1px solid #3a5583;border-radius:6px;padding:0 12px;font:500 18px "Barlow",sans-serif}
+#spanel input:focus-visible,#spanel select:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+#spanel button{background:rgba(23,36,61,.92)}#spanel button[aria-pressed=true]{background:var(--blue)}
+#spanel .sgross,#spanel #go{min-height:58px;font-size:25px;font-weight:700;background:var(--acc);color:#111;border:0;text-align:left;padding:0 18px;display:flex;align-items:center;justify-content:space-between}
+#spanel .sgross.zwei{background:var(--blue);color:#fff}.sgross small{font-size:15px;font-weight:600;opacity:.85}
+#spanel button:disabled{opacity:.5;cursor:wait}
+#spanel .szur{align-self:flex-start;background:none;border:0;color:#c6d2e6;padding:0 4px;text-decoration:underline;text-underline-offset:4px;min-height:40px}
+#spanel .row{margin:0}#dsel,#wrow{margin:0}#spanel .row button{flex:1 1 80px}
+.stipp{color:var(--acc)!important;font-weight:600}
+.scode{display:flex;gap:8px}#spanel #mpcodein{flex:1;min-width:0;font:700 28px "Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase}.scode button{padding:0 20px}
+.slobk{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.slobk button{padding:0 18px}
+#mpbildrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mpbildrow button{padding:0 14px}#mpbildrow small{flex-basis:100%;color:#a9bad8;font-size:13px}
+#mpchef{display:flex;flex-direction:column;gap:10px}
+#mpmeld:empty{display:none}#mpmeld.warn{color:#ff9d8f!important;font-weight:600}
+#sladen.fertig{display:none}#spanel #prog{margin-bottom:6px}#spanel #plog{margin:0}
+#sfuss{margin-top:auto;padding-top:10px}#sfuss .note{margin:0 0 6px;font-size:12px;color:#b4c1d8}
+@media (max-height:480px){#spanel{padding-top:12px;gap:8px;width:min(400px,60vw);padding-left:calc(20px + env(safe-area-inset-left));padding-right:16px}#spanel h1{font-size:38px}.sseite{gap:8px}#spanel .sgross,#spanel #go{min-height:46px;font-size:21px}#spanel .slead{font-size:15px}#spanel input:not([type=file]),#spanel select{min-height:40px}}
+@media (orientation:portrait) and (max-width:700px){#start{background:linear-gradient(0deg,rgba(5,9,18,.94) 0,rgba(5,9,18,.8) 48%,rgba(5,9,18,0) 72%)}#spanel{top:auto;width:100vw;max-height:68dvh;padding-left:20px;padding-right:20px}#spanel h1{font-size:44px}}
+#spanel #mpstart{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px rgba(9,15,27,.75)}
+#spanel #cont{margin:0;min-height:48px}
+#spanel #impb{margin:0;min-height:40px;font-size:16px;background:rgba(12,21,38,.55)}#spanel #improw{margin:0}#spanel #sin{flex:1;min-width:0}
 </style>
 <link rel="stylesheet" href="fonts/fonts.css">
 </head>
@@ -251,7 +283,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
 <div id="dash" class="hud"><div id="dnow"></div><div id="dmode">DRIFT</div><div id="spdrow"><div id="lim" title="Tempolimit laut Karte"></div><div id="spd">0 <small>km/h</small></div></div></div>
 <div id="street" class="hud"></div>
-<div id="keys" class="hud"><kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus · <kbd>H</kbd> Martinshorn · <kbd>T</kbd> Hilfe · <kbd>F</kbd> Funk wiederholen · <kbd>M</kbd> Karte · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf Straße · <kbd>B</kbd> Rückblick · <kbd>X</kbd> neuer Einsatz · <kbd>Esc</kbd> Menü</div>
+<div id="keys" class="hud"><kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus · <kbd>H</kbd> Martinshorn · <span class="solo"><kbd>T</kbd> Hilfe · </span><kbd>F</kbd> Funk wiederholen · <kbd>M</kbd> Karte · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf Straße · <kbd>B</kbd> Rückblick · <kbd>X</kbd> <span class="solo">neuer Einsatz</span><span class="nurmp">aufgeben</span> · <kbd>Esc</kbd> Menü</div>
 <div id="hint" class="hud" aria-label="Richtung zum Einsatzort"><div id="harr"><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1 25 15h-7v14H8V15H1z" fill="#ffd23f" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg></div><span id="hdist"></span></div>
 <div id="tc" aria-label="Touch-Steuerung">
 <button id="tl" aria-label="Links lenken">◀</button><button id="tr" aria-label="Rechts lenken">▶</button>
@@ -267,7 +299,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <button id="upd" type="button" style="display:none">Neue Version – neu laden</button>
 <div id="sub" class="hud"></div>
 <div id="fade" class="hud"></div>
-<div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <b>Doppelklick = Teleport</b> · M schließt</span><span class="touchonly">zwei Finger = zoomen · <b>doppelt tippen = Teleport</b></span><br><small>Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
+<div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo">Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
 <div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
 <div class="mhead"><h2 id="gmh">Menü</h2><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
@@ -280,7 +312,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div class="opt"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart">Spielstand zurücksetzen</button></div></div>
 <div class="opt" id="eggrow" style="display:none"><span>Test <small>(nur Testfassung)</small></span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
 </section>
-<section><h3>Spielstand</h3>
+<section class="solo"><h3>Spielstand</h3>
 <div class="opt"><span>Code für ein anderes Gerät <small>(Punkte, Einsätze, Ort)</small></span><div class="seg"><input id="gscode" type="text" readonly spellcheck="false" aria-label="Dein Spielstand-Code"><button id="gscopy">Kopieren</button></div></div>
 <div class="opt"><label for="gsin">Code von einem anderen Gerät</label><div class="seg"><input id="gsin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen"><button id="gsload">Laden</button></div></div>
 <p id="gsst" class="sst"></p>
@@ -313,21 +345,48 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <p id="dwarn">Bitte mindestens einen Stadtteil wählen.</p>
 <div class="row"><button id="dall">Alle</button><button id="dnone">Keine</button><button id="dok">Fertig</button></div>
 </div></div>
-<div id="start"><div class="card">
+<div id="start"><div id="spanel">
 <h1>Blaulicht-Taxi</h1>
-<p>Du fährst Streife in ganz Münster, Dienstbeginn an der Wache. Die Leitstelle nennt dir per Funk Adressen: vier Kollegen abholen, dann zwei Einsätze, bei denen jeweils zwei aussteigen. Ohne Navi, nur mit Ortskenntnis. Mit <kbd>T</kbd> schaltest du eine Hilfe zu (Lichtsäule, Pfeil oder Wegmarkierung). Verkehrsregeln darfst du als Einsatzwagen brechen, es gibt nur Hinweise. Mit <kbd>Esc</kbd> öffnest du jederzeit das Menü.</p>
-<p style="margin-bottom:4px">Einsatzentfernung</p>
+<div class="sseite" data-s="start">
+<p class="slead">Streife in ganz Münster. Ohne Navi, nur mit Ortskenntnis.</p>
+<label class="sfeld" for="spname">Dein Name<input id="spname" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="So sehen dich die anderen"></label>
+<button type="button" class="sgross" data-zu="einzel">Einzelspieler</button>
+<button type="button" class="sgross zwei" data-zu="mehr">Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
+</div>
+<div class="sseite" data-s="einzel" hidden>
+<p>Die Leitstelle nennt dir per Funk Adressen: vier Kollegen abholen, dann zwei Einsätze, bei denen jeweils zwei aussteigen. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
+<p class="slab">Einsatzentfernung</p>
 <div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button></div>
 <button id="dsel">Stadtteile: alle</button>
 <div id="wrow" style="display:none"><label for="swache">Start-Wache</label><select id="swache"></select></div>
-<p class="touchonly tblock" style="margin:0 0 12px;color:#ffd23f;font-weight:600">Auf dem Handy: quer halten. Links lenken, rechts Gas und Bremse. Oben links Menü, Karte und neuer Einsatz, rechts unter dem Tempo Straße, Hilfe und Blaulicht.</p>
-<div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div>
+<p class="touchonly tblock stipp">Handy quer halten. Links lenken, rechts Gas und Bremse.</p>
 <button id="go" disabled>Dienst beginnen</button>
 <button id="cont" style="display:none" disabled>Weiterspielen</button>
 <button id="impb" type="button">Spielstand-Code eingeben</button>
 <div id="improw" class="scode" style="display:none"><input id="sin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen (BT1. …)" aria-label="Spielstand-Code"><button id="sload" type="button">Übernehmen</button></div>
 <p id="sst" class="sst" style="display:none"></p>
-<p class="note" style="margin:10px 0 8px">Neu: Du holst vier Kollegen ab, dann folgen zwei Einsätze. Der Funk klappt sich ein (Klick hält ihn offen), der Straßenname steht oben in der Mitte, die Rückansicht kommt nach 2 s Rückwärtsfahrt. Läuft auch auf dem Handy.</p>
+<button type="button" class="szur" data-zu="start">Zurück</button>
+</div>
+<div class="sseite" data-s="mehr" hidden>
+<p>Alle bekommen denselben Einsatz. Wer zuerst da ist, gewinnt.</p>
+<button type="button" class="sgross" id="mpneu" disabled>Raum öffnen</button>
+<label class="sfeld" for="mpcodein">Oder einem Raum beitreten</label>
+<div class="scode"><input id="mpcodein" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Raumcode"><button type="button" id="mpbei" disabled>Beitreten</button></div>
+<button type="button" class="szur" data-zu="start">Zurück</button>
+</div>
+<div class="sseite" data-s="lobby" id="mplobby" hidden>
+<div class="slobk"><div><span class="slab">Raumcode</span><div id="mpcode"></div></div><button type="button" id="mpteil">Einladen</button></div>
+<div id="mpliste"></div>
+<p class="slab">Deine Farbe</p><div id="mpfarben"></div>
+<div id="mpbildrow"><button type="button" id="mpbildk">Profilbild wählen</button><button type="button" id="mpbildweg" style="display:none">Entfernen</button><input type="file" id="mpbild" accept="image/*" hidden><small>Sehen nur die Mitspieler in diesem Raum, es wird nicht gespeichert.</small></div>
+<label class="sfeld" for="mpmodus">Spielmodus<select id="mpmodus"></select></label>
+<div id="mpchef"><p class="slab">Einsatzentfernung</p><div class="row" id="mpdiff"><button type="button" data-d="0">Nah</button><button type="button" data-d="1">Mittel</button><button type="button" data-d="2">Weit</button></div><button type="button" id="mpdist">Stadtteile wählen</button></div>
+<button type="button" class="sgross" id="mpstart">Starten</button><p id="mpwart">Der Gastgeber startet das Spiel. Du kannst auch später noch einsteigen.</p>
+<button type="button" class="szur" id="mpraus">Raum verlassen</button>
+</div>
+<p id="mpmeld" role="status"></p>
+<div id="sladen"><div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div></div>
+<div id="sfuss">
 <p class="note" id="applink" style="display:none"><a id="applinka" href="app.html" style="color:var(--acc)">Als Android-App installieren</a> <span id="applinkt">(Vollbild, Funkstimme, Updates automatisch)</span></p>
 <script>(function () { var u = navigator.userAgent, a = document.getElementById('applinka'), t = document.getElementById('applinkt');
 if (window.SM_APP || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return;
@@ -335,6 +394,7 @@ if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoi
 else if (!/Android/i.test(u)) { a.href = 'app.html#pc'; a.textContent = 'Als App installieren'; t.textContent = '(eigenes Fenster, Startmenü)'; }
 document.getElementById('applink').style.display = ''; })();</script>
 <p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Türen ohne Angabe sind geschätzt.</p>
+</div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <script type="module" src="game.js"></script>
