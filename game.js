@@ -2821,21 +2821,20 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
 // v9z34 (Nutzer 24.12. 06:18 Berlin, Spielstaende): nach jedem Einsatz und an der Wache automatisch speichern (localStorage sm_save, nur auf
 // diesem Geraet; App-Updates ueberschreiben es nicht). Im Startbildschirm "Weiterspielen" (eigener Knopf #cont, Funktion continueGame).
 const SAVE_KEY = 'sm_save';
-function saveGame() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign,
-    x: +st.x.toFixed(1), z: +st.z.toFixed(1), h: +st.h.toFixed(3), wsel: WSEL })); } catch (e) { }
-}
+function curSave() { return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign, x: +st.x.toFixed(1), z: +st.z.toFixed(1), h: +st.h.toFixed(3), wsel: WSEL }; }
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(curSave())); } catch (e) { } }
 function loadSave() { try { const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return g && g.v === 1 && Number.isFinite(g.x) ? g : null; } catch (e) { return null; } }
 function startPlay() {   // gemeinsamer Start fuer "Dienst beginnen" und "Weiterspielen"
   if (TOUCH_UI && fsOK()) { let w = '1'; try { w = localStorage.getItem('sm_fs') ?? '1'; } catch (e) { } if (w !== '0') setFullscreen(true, false); }
   $('start').style.display = 'none'; document.body.classList.add('playing'); if (TOUCH_UI) try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } audio(); loadHorn(); startEngine(); updateCrew();
 }
-function continueGame() {
-  const g = loadSave(); if (!g) { $('go').click(); return; }
+function continueGame() { const g = loadSave(); if (!g) { $('go').click(); return; } applySave(g, false); }
+function applySave(g, live) {   // live: Code im Menue waehrend der Fahrt geladen, laufenden Einsatz beenden
+  if (live) { clearTimeout(nextT); sceneClear(); prepClear(); clearPickup(); mission = null; }
   score = g.score | 0; done = g.done | 0; crew = Math.max(0, Math.min(CREW_FULL, g.crew | 0)); sinceWache = g.sinceWache | 0; wacheAt = g.wacheAt || wacheAt;
   if (g.callsign) callsign = g.callsign;
-  $('score').textContent = score; $('done').textContent = `${done} Einsätze`;
-  startPlay();
+  $('score').textContent = score; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`;
+  if (!live) startPlay();
   st.x = g.x; st.z = g.z; st.h = g.h || 0; st.v = 0; st.steer = 0; updateTiles(st.x, st.z);
   st.y = LEVG.size ? surfAt(st.x, st.z, -1e3) : 0; st.vy = 0; updateCam(0, true); updateCrew(); updateHint(true);
   toast(`Weiter: ${score} Punkte, ${done} Einsätze`); schedule(1800);
@@ -2845,6 +2844,40 @@ function initContinue() {
   if (!g) { b.style.display = 'none'; return; }
   b.textContent = `Weiterspielen (${g.score} Punkte, ${g.done} ${g.done === 1 ? 'Einsatz' : 'Einsätze'})`; b.style.display = ''; b.disabled = false; b.onclick = continueGame;
 }
+// v9z36 (Plan Spielstaende, 24.12.): Spielstand als Code auf ein anderes Geraet mitnehmen. Menue > Spielstand: Code kopieren oder einfuegen,
+// im Startbildschirm "Spielstand-Code eingeben". Code = BT1. + base64url(JSON-Liste) + . + Pruefsumme, damit Tippfehler auffallen.
+function saveHash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36).slice(-4).padStart(4, '0'); }
+function b64u(s) { let t = ''; for (const c of new TextEncoder().encode(s)) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64u(s) { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0))); }
+function saveCode(g = curSave()) {
+  const b = b64u(JSON.stringify([g.score | 0, g.done | 0, g.crew | 0, g.sinceWache | 0, g.wacheAt | 0, g.x, g.z, Math.round((g.h || 0) * 1000), g.wsel || '', g.callsign || '']));
+  return `BT1.${b}.${saveHash(b)}`;
+}
+function parseCode(s) {
+  const m = String(s || '').replace(/\s+/g, '').match(/^(?:BT1\.)?([A-Za-z0-9_-]+)\.([0-9a-z]{4})$/i); if (!m || saveHash(m[1]) !== m[2].toLowerCase()) return null;
+  try {
+    const a = JSON.parse(unb64u(m[1])); if (!Array.isArray(a) || a.length < 10) return null;
+    const [score, done, crew, sinceWache, wacheAt, x, z, h, wsel, cs] = a;
+    if (![score, done, crew, sinceWache, wacheAt, x, z, h].every(Number.isFinite) || done < 0 || Math.abs(x) > 3e4 || Math.abs(z) > 3e4) return null;
+    return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '' };
+  } catch (e) { return null; }
+}
+function storeSave(g) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } if (g.wsel) setWacheSel(g.wsel); }
+const BAD_CODE = 'Der Code ist unvollständig oder hat einen Tippfehler.';
+function initImport() {   // Startbildschirm: Code eines anderen Geraets uebernehmen
+  const b = $('impb'); if (!b) return;
+  b.onclick = () => { const r = $('improw'), on = r.style.display === 'none'; r.style.display = on ? '' : 'none'; if (on) $('sin').focus(); };
+  const go = () => {
+    const g = parseCode($('sin').value), s = $('sst'); s.style.display = '';
+    if (!g) { s.textContent = BAD_CODE; return; }
+    storeSave(g); $('sin').value = ''; $('improw').style.display = 'none';
+    s.textContent = `Spielstand übernommen: ${g.score} Punkte, ${g.done} ${g.done === 1 ? 'Einsatz' : 'Einsätze'}.` + ($('go').disabled ? ' „Weiterspielen“ erscheint, sobald die Stadt geladen ist.' : '');
+    if (!$('go').disabled) initContinue();
+  };
+  $('sload').onclick = go;
+  $('sin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
+}
+initImport();
 // v9z9 (Nutzer 20.12. 17:22): immer 4 Kollegen abholen, dann 2 Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus
 const CREW_FULL = 4, CREW_PER_CALL = 2;
 function updateCrew() { $('crew').textContent = crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; }
@@ -2908,7 +2941,7 @@ function checkMission() {
     }
     schedule(4200);
   } else {
-    done++; sinceWache++; $('done').textContent = `${done} Einsätze`; crew = Math.max(0, crew - CREW_PER_CALL);
+    done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = Math.max(0, crew - CREW_PER_CALL);
     toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, zwei Kollegen übernehmen${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
@@ -3753,10 +3786,11 @@ function openMenu(on) {
   if (on) {
     menuT0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0;
     if (mapOpen) openMap(false);
-    initVoices(); menuUI(); syncMenu(); $('gclose').focus();
+    initVoices(); menuUI(); syncMenu(); $('gscode').value = saveCode(); $('gsst').textContent = ''; $('gclose').focus();
   } else {
     if (mission && !mission.ok && mission.t0) mission.t0 += performance.now() - menuT0;   // Menue haelt die Einsatzzeit an
     $('grestart').classList.remove('ask'); $('grestart').textContent = 'Spielstand zurücksetzen'; restartAsk = 0;
+    $('gsload').classList.remove('ask'); $('gsload').textContent = 'Laden';
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
 }
@@ -3893,6 +3927,18 @@ function menuUI() {
     if (!b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = 'Wirklich? Nochmal klicken'; restartAsk = performance.now(); return; }
     openMenu(false); restartShift(true);
   };
+  $('gscopy').onclick = async () => {   // v9z36: Code in die Zwischenablage, sonst markiert zum Selbstkopieren
+    const i = $('gscode'); i.value = saveCode(); i.focus(); i.select(); let ok = false;
+    try { await navigator.clipboard.writeText(i.value); ok = true; } catch (e) { try { ok = document.execCommand('copy'); } catch (e2) { } }
+    $('gsst').textContent = ok ? 'Code kopiert. Auf dem anderen Gerät im Startbildschirm unter „Spielstand-Code eingeben“ einfügen.' : 'Code ist markiert: bitte selbst kopieren (lange drücken oder Strg+C).';
+  };
+  $('gsload').onclick = e => {   // zweimal klicken, weil der aktuelle Stand ersetzt wird
+    const b = e.currentTarget, g = parseCode($('gsin').value);
+    if (!g) { $('gsst').textContent = BAD_CODE; return; }
+    if (!b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = `Durch ${g.score} Punkte, ${g.done} Einsätze ersetzen? Nochmal klicken`; return; }
+    $('gsin').value = ''; storeSave(g); openMenu(false); applySave(g, true);
+  };
+  $('gsin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('gsload').click(); } };
 }
 // v9k: Verkehrsregeln (Nutzer: man soll sehen, ob man in echt so fahren darf). Ohne Martinshorn kosten Verstoesse Punkte:
 // Einbahnstrasse falsch herum, Fussgaengerzone, Durchfahrt verboten, eigenstaendige Fuss-/Radwege. Mit Horn gelten Sonderrechte (§ 35 StVO).

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '6ae5d0432baf';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '4bab15dc782c';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -79,6 +79,11 @@ button:focus-visible{outline:3px solid var(--acc)}
 #go{width:100%;background:var(--acc);color:#111;border:0;font-size:22px}
 #go:disabled{opacity:.5;cursor:wait}
 #cont{width:100%;margin-top:8px;font-size:18px}
+#impb{width:100%;margin-top:8px;min-height:36px;font-size:15px;background:none;border:1px dashed #2f4570;color:#c6d2e6}
+.scode{display:flex;gap:6px;margin-top:8px}
+.scode input,#gmenu .seg input[type=text]{flex:1 1 200px;min-width:0;min-height:36px;box-sizing:border-box;background:#17243d;color:#fff;border:1px solid #2f4570;border-radius:6px;font:500 14px ui-monospace,Menlo,Consolas,monospace;padding:0 8px}
+.sst{font-size:14px;color:#c6d2e6;margin:6px 0 0}
+body:not(.playing) #topc,body:not(.playing) #topc>*{visibility:hidden!important}
 #prog{height:6px;background:#1c2a44;border-radius:3px;overflow:hidden;margin-bottom:12px}
 #prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #plog{font-size:13px;color:#8fa3c4;margin-bottom:12px}
@@ -129,7 +134,7 @@ button:focus-visible{outline:3px solid var(--acc)}
 #gmenu output{width:52px;text-align:right;font:600 15px "Barlow Condensed",sans-serif;color:#fff}
 #gmenu input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);justify-self:start}
 #gmenu #gdist{min-height:36px;font-size:15px;text-align:left;padding:0 12px}
-#gmenu #grestart.ask{background:#7a1f1f;border-color:#c04545}
+#gmenu #grestart.ask,#gmenu #gsload.ask{background:#7a1f1f;border-color:#c04545}
 #gmenu .keyl{margin:0;font-size:14px;color:#c6d2e6;line-height:1.9}
 #gmenu kbd,#start kbd{font:600 12px "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 5px;color:#fff}
 @media (max-width:560px){#gmenu .opt{grid-template-columns:1fr}}
@@ -232,6 +237,8 @@ body.touch #start .card>#prog{order:2}
 body.touch #start .card>#plog{order:3}
 body.touch #start .card>#go{order:4;margin-bottom:14px}
 body.touch #start .card>#cont{order:4;margin:-6px 0 14px}
+body.touch #start .card>#impb{order:4;margin:-6px 0 12px}
+body.touch #start .card>.scode,body.touch #start .card>#sst{order:4;margin:-4px 0 12px}
 body.touch .card h1{font-size:34px}
 body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 @media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button,body.touch #tr2 button,body.touch #tF{height:36px}#tCam{right:calc(188px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:52px;height:52px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
@@ -273,6 +280,11 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div class="opt"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart">Spielstand zurücksetzen</button></div></div>
 <div class="opt" id="eggrow" style="display:none"><span>Test <small>(nur Testfassung)</small></span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
 </section>
+<section><h3>Spielstand</h3>
+<div class="opt"><span>Code für ein anderes Gerät <small>(Punkte, Einsätze, Ort)</small></span><div class="seg"><input id="gscode" type="text" readonly spellcheck="false" aria-label="Dein Spielstand-Code"><button id="gscopy">Kopieren</button></div></div>
+<div class="opt"><label for="gsin">Code von einem anderen Gerät</label><div class="seg"><input id="gsin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen"><button id="gsload">Laden</button></div></div>
+<p id="gsst" class="sst"></p>
+</section>
 <section><h3>Funk und Ton</h3>
 <div class="opt"><label for="gvoice">Stimme der Leitstelle</label><div class="seg"><select id="gvoice"></select><button id="gprobe">Funkprobe</button></div></div>
 <div class="opt"><label for="gsiren">Martinshorn-Klang</label><div class="seg"><select id="gsiren"></select></div></div>
@@ -312,6 +324,9 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div>
 <button id="go" disabled>Dienst beginnen</button>
 <button id="cont" style="display:none" disabled>Weiterspielen</button>
+<button id="impb" type="button">Spielstand-Code eingeben</button>
+<div id="improw" class="scode" style="display:none"><input id="sin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen (BT1. …)" aria-label="Spielstand-Code"><button id="sload" type="button">Übernehmen</button></div>
+<p id="sst" class="sst" style="display:none"></p>
 <p class="note" style="margin:10px 0 8px">Neu: Du holst vier Kollegen ab, dann folgen zwei Einsätze. Der Funk klappt sich ein (Klick hält ihn offen), der Straßenname steht oben in der Mitte, die Rückansicht kommt nach 2 s Rückwärtsfahrt. Läuft auch auf dem Handy.</p>
 <p class="note" id="applink" style="display:none"><a id="applinka" href="app.html" style="color:var(--acc)">Als Android-App installieren</a> <span id="applinkt">(Vollbild, Funkstimme, Updates automatisch)</span></p>
 <script>(function () { var u = navigator.userAgent, a = document.getElementById('applinka'), t = document.getElementById('applinkt');
