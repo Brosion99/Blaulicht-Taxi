@@ -268,6 +268,38 @@ MATS.push(maskMat(towerTex));   // mat 15
 // v9z28 (Nutzer 22.12. 19:30 Berlin, Unterfuehrung Wolbecker Str.: Brueckenunterseite fast schwarz): Untersichten von Bruecken und Tunneldecken
 // bekommen nur das Bodenlicht -> eigenes Material mit etwas Eigenhelligkeit (mat 16)
 MATS.push(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: '#858279' }));   // mat 16
+// v9z34 (Nutzer 24.12. 04:41-04:46 Berlin, Fotos der Polizeiwachen): eigene Fassaden der Wachen, Zuordnung in build.py wache_style
+const FR_ = [236, 237, 234];   // weisse Fensterrahmen
+// mat 17: Rasterfassade (Praesidium Friesenring, Hochhaus und Fluegel): weisse Pfosten/Riegel, Bruestung in Wandfarbe (dunkelblau), Glas. Kachel 3 m x Geschoss
+const rasterTex = maskTex(128, 128, P => {
+  P.W(0, 0, 128, 128, 250);
+  P.O(6, 50, 122, 122, 58, 70, 86); P.O(6, 96, 122, 122, 82, 96, 114);
+  P.O(0, 0, 128, 5, ...FR_); P.O(0, 46, 128, 50, ...FR_); P.O(0, 122, 128, 128, ...FR_);
+  P.O(0, 0, 6, 128, ...FR_); P.O(122, 0, 128, 128, ...FR_); P.O(62, 50, 66, 122, ...FR_);
+});
+// mat 18: Pfeiler in Wandfarbe (Klinker/Sandstein) im Wechsel mit weissen Feldern, Fenster mit Jalousie (Wache Hammer Strasse). Kachel 4,5 m x Geschoss
+const pierTex = maskTex(128, 128, P => {
+  for (let y = 0; y < 128; y += 4) { P.W(0, y, 30, y + 3, 238 + P.rnd() * 17 | 0); P.W(0, y + 3, 30, y + 4, 196); }
+  P.O(30, 0, 128, 128, 238, 238, 234);
+  P.O(36, 46, 122, 120, 64, 74, 88);
+  for (let y = 86; y < 120; y += 3) P.O(36, y, 122, y + 2, 200, 202, 200);
+  P.O(78, 46, 80, 120, 212, 212, 208); P.O(30, 42, 128, 46, 212, 212, 208); P.O(30, 0, 128, 3, 212, 212, 208);
+});
+// mat 19: Klinker mit weiss gerahmten Fensterpaaren (Wache Moltkestrasse). Kachel 4 m x Geschoss
+const brickPairTex = maskTex(128, 128, P => {
+  for (let y = 0; y < 128; y += 4) { const o = (y / 4) % 2 ? 8 : 0; for (let x = -o; x < 128; x += 16) { P.W(Math.max(0, x), y, Math.min(128, x + 15), y + 3, 236 + P.rnd() * 19 | 0); P.W(Math.max(0, x + 15), y, Math.min(128, x + 16), y + 3, 200); } P.W(0, y + 3, 128, y + 4, 200); }
+  const win = (x0, x1) => { P.O(x0, 40, x1, 112, ...FR_); P.O(x0 + 3, 43, x1 - 3, 109, 62, 72, 84); P.O(x0 + 3, 92, x1 - 3, 95, ...FR_); P.O((x0 + x1 >> 1) - 1, 43, (x0 + x1 >> 1) + 1, 92, ...FR_); };
+  win(12, 62); win(66, 116);
+  P.O(10, 37, 118, 40, 196, 194, 188);
+});
+// mat 20: Klinker mit weissen Lochfenstern, dazu karminrote Erker-/Fensterbaender (Praesidium Friesenring, Altbauteil). Kachel 9 m x Geschoss
+const brickBayTex = maskTex(256, 128, P => {
+  for (let y = 0; y < 128; y += 4) { const o = (y / 4) % 2 ? 8 : 0; for (let x = -o; x < 170; x += 16) { P.W(Math.max(0, x), y, Math.min(170, x + 15), y + 3, 236 + P.rnd() * 19 | 0); P.W(Math.max(0, x + 15), y, Math.min(170, x + 16), y + 3, 200); } P.W(0, y + 3, 170, y + 4, 200); }
+  P.O(56, 42, 116, 112, ...FR_); P.O(59, 45, 113, 109, 62, 72, 84); P.O(85, 45, 87, 109, ...FR_); P.O(54, 39, 118, 42, 196, 194, 188);
+  P.O(170, 0, 256, 128, 158, 26, 40);
+  P.O(176, 40, 250, 122, 58, 66, 80); P.O(212, 40, 214, 122, 158, 26, 40); P.O(176, 96, 250, 98, 158, 26, 40);
+});
+for (const t of [rasterTex, pierTex, brickPairTex, brickBayTex]) MATS.push(maskMat(t));   // mat 17 .. 20
 // Vertexfarben kommen als sRGB-Bytes; three.js rechnet linear -> umrechnen
 const S2L = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
@@ -992,7 +1024,7 @@ function updateTraffic(dt, px, pz) {
   overMax(T.cars, T.max, px, pz, 140);
   let guard = 0; while (T.cars.length < T.max && guard++ < (T.warm ? 4 : 40)) { const c = spawnCar(px, pz, T.warm ? 300 : 25, T.warm ? 480 : 450); if (c) T.cars.push(c); }
   if (T.cars.length >= T.max * 0.6) T.warm = true;
-  const counts = [0, 0, 0, 0];
+  const counts = CARMODELS.map(() => 0);   // v9z34: vorher [0, 0, 0, 0] -> Modelle 4 und 5 (Limousine, Kleinwagen) blieben unsichtbar
   // v9s: Autos am Einsatzort stehen schon bei der Anfahrt; NPCs fahren langsam links daran vorbei statt hindurch
   const OB = []; for (const B of [ACT.scene, ACT.prep]) for (const o of B.props) if (o.userData.obst) OB.push(o.position);
   for (const c of T.cars) {
@@ -1242,7 +1274,7 @@ function updatePeds(dt, px, pz, t) {
   if (P.list.length >= P.max * 0.7) P.warm = true;
   const M = P.mesh; let k = 0; const m = _m4, q = _q, v = _v3, sc = new THREE.Vector3(), e = new THREE.Euler();
   for (const p of P.list) {
-    const y = mustYield(p.x, p.z, 70);   // v9k: frueher (vorher 45 m) if (y) p.yt = 1.5 + Math.random() * 2; else if (p.yt > 0) p.yt -= dt;
+    const y = mustYield(p.x, p.z, 70); if (y) p.yt = 1.5 + Math.random() * 2; else if (p.yt > 0) p.yt -= dt;   // v9k: frueher (vorher 45 m); v9z34: Befehle standen hinter dem Kommentar
     const yl = y || p.yt > 0, kn = knockStep(p, dt);
     if (yl || kn) { } else if (p.wait > 0) p.wait -= dt; else { p.s += p.v * dt * p.dir; p.ph += dt * p.v * 5.2; }
     if (p.s > p.l.len || p.s < 0) { p.dir *= -1; p.s = Math.max(0, Math.min(p.l.len, p.s)); if (Math.random() < 0.3) p.wait = 1 + Math.random() * 4; }
@@ -1336,7 +1368,7 @@ function updateBikes(dt, px, pz) {
   if (B.list.length >= B.max * 0.7) B.warm = true;
   const M = B.mesh, m = _m4, q = _q, v = _v3, e = new THREE.Euler(); let k = 0;
   for (const b of B.list) {
-    const y = mustYield(b.x, b.z, 100);   // v9k: frueher (vorher 55 m) if (y) b.yt = 1 + Math.random() * 1.5; else if (b.yt > 0) b.yt -= dt;
+    const y = mustYield(b.x, b.z, 100); if (y) b.yt = 1 + Math.random() * 1.5; else if (b.yt > 0) b.yt -= dt;   // v9k: frueher (vorher 55 m); v9z34: Befehle standen hinter dem Kommentar
     const yl = y || b.yt > 0, kn = knockStep(b, dt); if (b.cv === undefined) b.cv = b.v;
     b.cv += Math.max(-3.5 * dt, Math.min(1.2 * dt, (yl ? 0 : b.v) - b.cv)); if (kn) b.cv = 0;
     b.ph += dt * b.cv * 1.6;
@@ -1379,7 +1411,8 @@ function updateBikes(dt, px, pz) {
 const SHOPSIGN = { pool: [], cache: new Map() };
 const SIGNSTYLE = { shop: ['#262b33', '#ffffff'], restaurant: ['#4a1f1c', '#f6e7c8'], cafe: ['#3d2b1f', '#f3e3c6'], bar: ['#1d1a2e', '#f2d27a'], pub: ['#1f3324', '#f2d27a'],
   fast_food: ['#b3261e', '#ffffff'], ice_cream: ['#f3efe6', '#a3324f'], bank: ['#173f78', '#ffffff'], pharmacy: ['#ffffff', '#c8102e'], hotel: ['#14213d', '#e6c36a'],
-  cinema: ['#111', '#ffd23f'], theatre: ['#2a1630', '#f0e0c0'], nightclub: ['#0c0c12', '#ff4fb0'], biergarten: ['#1f3324', '#f2d27a'] };
+  cinema: ['#111', '#ffd23f'], theatre: ['#2a1630', '#f0e0c0'], nightclub: ['#0c0c12', '#ff4fb0'], biergarten: ['#1f3324', '#f2d27a'],
+  police: ['#1f4e9c', '#ffffff'], police_stone: ['#d6ccb4', '#7d7768'] };   // v9z34 Wachen: blaues POLIZEI-Schild, Schriftzug am Vordach (Innenstadt)
 function shopTexFor(name, cat, w) {
   const key = name + '|' + cat; if (SHOPSIGN.cache.has(key)) return SHOPSIGN.cache.get(key);
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.max(48, Math.round(512 * 0.55 / w)); const g = c.getContext('2d');
@@ -2780,10 +2813,37 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
   const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     sceneClear(); prepClear(); clearPickup(); mission = null; chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); rewarm();
-    crew = 4; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true);
+    crew = 4; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true); saveGame();
     $('msg').textContent = restart ? `${callsign}: Neustart. Dienstbeginn an der ${WACHE.label}.` : `${callsign}: Zurück an der ${WACHE.label}. Neue Kollegen an Bord.`;
     setTimeout(() => { f.style.opacity = 0; toast(restart ? `Neustart an der ${WACHE.label}` : WACHE.label); schedule(2500); }, 900);
   }, 900);
+}
+// v9z34 (Nutzer 24.12. 06:18 Berlin, Spielstaende): nach jedem Einsatz und an der Wache automatisch speichern (localStorage sm_save, nur auf
+// diesem Geraet; App-Updates ueberschreiben es nicht). Im Startbildschirm "Weiterspielen" (eigener Knopf #cont, Funktion continueGame).
+const SAVE_KEY = 'sm_save';
+function saveGame() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign,
+    x: +st.x.toFixed(1), z: +st.z.toFixed(1), h: +st.h.toFixed(3), wsel: WSEL })); } catch (e) { }
+}
+function loadSave() { try { const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return g && g.v === 1 && Number.isFinite(g.x) ? g : null; } catch (e) { return null; } }
+function startPlay() {   // gemeinsamer Start fuer "Dienst beginnen" und "Weiterspielen"
+  if (TOUCH_UI && fsOK()) { let w = '1'; try { w = localStorage.getItem('sm_fs') ?? '1'; } catch (e) { } if (w !== '0') setFullscreen(true, false); }
+  $('start').style.display = 'none'; document.body.classList.add('playing'); if (TOUCH_UI) try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } audio(); loadHorn(); startEngine(); updateCrew();
+}
+function continueGame() {
+  const g = loadSave(); if (!g) { $('go').click(); return; }
+  score = g.score | 0; done = g.done | 0; crew = Math.max(0, Math.min(CREW_FULL, g.crew | 0)); sinceWache = g.sinceWache | 0; wacheAt = g.wacheAt || wacheAt;
+  if (g.callsign) callsign = g.callsign;
+  $('score').textContent = score; $('done').textContent = `${done} Einsätze`;
+  startPlay();
+  st.x = g.x; st.z = g.z; st.h = g.h || 0; st.v = 0; st.steer = 0; updateTiles(st.x, st.z);
+  st.y = LEVG.size ? surfAt(st.x, st.z, -1e3) : 0; st.vy = 0; updateCam(0, true); updateCrew(); updateHint(true);
+  toast(`Weiter: ${score} Punkte, ${done} Einsätze`); schedule(1800);
+}
+function initContinue() {
+  const b = $('cont'), g = loadSave(); if (!b) return;
+  if (!g) { b.style.display = 'none'; return; }
+  b.textContent = `Weiterspielen (${g.score} Punkte, ${g.done} ${g.done === 1 ? 'Einsatz' : 'Einsätze'})`; b.style.display = ''; b.disabled = false; b.onclick = continueGame;
 }
 // v9z9 (Nutzer 20.12. 17:22): immer 4 Kollegen abholen, dann 2 Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus
 const CREW_FULL = 4, CREW_PER_CALL = 2;
@@ -2854,7 +2914,7 @@ function checkMission() {
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
     if (WACHE && sinceWache >= wacheAt) { clearTimeout(nextT); nextT = setTimeout(toWache, 9000); } else schedule(10000);
   }
-  updateCrew(); updateHint(true);
+  updateCrew(); updateHint(true); saveGame();
 }
 
 // ------------------------------------------------------------ Kollegen und Beteiligte (einfache Gliederpuppen)
@@ -4275,8 +4335,9 @@ function loop(t) {
   $('dsel').onclick = () => openDistMenu(true);
   $('swache').onchange = e => setWacheSel(e.target.value);
   $('dok').onclick = () => openDistMenu(false);
-  $('go').onclick = () => { if (TOUCH_UI && fsOK()) { let w = '1'; try { w = localStorage.getItem('sm_fs') ?? '1'; } catch (e) { } if (w !== '0') setFullscreen(true, false); }
-    $('start').style.display = 'none'; document.body.classList.add('playing'); if (TOUCH_UI) try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } audio(); loadHorn(); startEngine(); updateCrew(); if (WACHE) { const w0 = WACHE; chooseWache(); if (WACHE !== w0) { placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); } toast(`Dienstbeginn an der ${WACHE.label}`); } schedule(1800); };
+  $('go').onclick = () => { startPlay();
+    if (WACHE) { const w0 = WACHE; chooseWache(); if (WACHE !== w0) { placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); } toast(`Dienstbeginn an der ${WACHE.label}`); } schedule(1800); };
+  initContinue();
   requestAnimationFrame(loop);
 })();
 }
