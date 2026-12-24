@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '3409825f4eb0';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '4307a32ffdd6';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -78,6 +78,7 @@ button[aria-pressed=true]{background:var(--blue);border-color:#6d95da}
 button:focus-visible{outline:3px solid var(--acc)}
 #go{width:100%;background:var(--acc);color:#111;border:0;font-size:22px}
 #go:disabled{opacity:.5;cursor:wait}
+#cont{width:100%;margin-top:8px;font-size:18px}
 #prog{height:6px;background:#1c2a44;border-radius:3px;overflow:hidden;margin-bottom:12px}
 #prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #plog{font-size:13px;color:#8fa3c4;margin-bottom:12px}
@@ -230,6 +231,7 @@ body.touch #start .card>.tblock{order:1}
 body.touch #start .card>#prog{order:2}
 body.touch #start .card>#plog{order:3}
 body.touch #start .card>#go{order:4;margin-bottom:14px}
+body.touch #start .card>#cont{order:4;margin:-6px 0 14px}
 body.touch .card h1{font-size:34px}
 body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 @media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button,body.touch #tr2 button,body.touch #tF{height:36px}#tCam{right:calc(188px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:52px;height:52px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
@@ -309,6 +311,7 @@ body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
 <p class="touchonly tblock" style="margin:0 0 12px;color:#ffd23f;font-weight:600">Auf dem Handy: quer halten. Links lenken, rechts Gas und Bremse. Oben links Menü, Karte und neuer Einsatz, rechts unter dem Tempo Straße, Hilfe und Blaulicht.</p>
 <div id="prog"><i></i></div><div id="plog">Lade Stadtdaten …</div>
 <button id="go" disabled>Dienst beginnen</button>
+<button id="cont" style="display:none" disabled>Weiterspielen</button>
 <p class="note" style="margin:10px 0 8px">Neu: Du holst vier Kollegen ab, dann folgen zwei Einsätze. Der Funk klappt sich ein (Klick hält ihn offen), der Straßenname steht oben in der Mitte, die Rückansicht kommt nach 2 s Rückwärtsfahrt. Läuft auch auf dem Handy.</p>
 <p class="note" id="applink" style="display:none"><a id="applinka" href="app.html" style="color:var(--acc)">Als Android-App installieren</a> <span id="applinkt">(Vollbild, Funkstimme, Updates automatisch)</span></p>
 <script>(function () { var u = navigator.userAgent, a = document.getElementById('applinka'), t = document.getElementById('applinkt');
