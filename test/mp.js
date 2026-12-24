@@ -270,7 +270,7 @@ const VK = {
   linienOrt(o) { const L = o.l.len, m = ((o.D % (2 * L)) + 2 * L) % (2 * L); o.dir = m < L ? 1 : -1; o.s = m < L ? m : 2 * L - m; },
   liste(art, px, pz, max) {
     const nu = performance.now(), A = this.akt[art], weit = art === 'auto' ? 540 : art === 'rad' ? 310 : 265, jetzt = uhr();
-    if (nu - this.letzte > 2500 && this.letzte) this.leeren(); this.letzte = nu;   // Fenster war im Hintergrund: neu einsetzen statt hinterherrasen
+    if (nu - this.letzte > 2500 && this.letzte) this.leeren(); if (art === 'auto') { this.fehlt = this.bildT ? Math.min(1, Math.max(0, (nu - this.bildT) / 1000 - 0.05)) : 0; this.bildT = nu; } this.letzte = nu;   // Fenster war im Hintergrund: neu einsetzen statt hinterherrasen
     if (nu - this.t[art] > 400) { const warm = this.warm[art]; this.t[art] = nu; if (art !== 'fuss') this.auswahl(art, px, pz); if (art !== 'auto') this.linien(art, px, pz, warm); }
     const L = [];
     for (const [k, c] of A) {
@@ -278,17 +278,21 @@ const VK = {
       if (d > weit || c.ende || (c.f && (u > DAUER + NACH || (u > DAUER && d > 140))) || (c.l && !G.linien(art).has(k.slice(2).split('_').slice(0, 3).join('_')))) { A.delete(k); continue; }
       c.dist = d; L.push(c);
     }
-    if (L.length > max) { L.sort((a, b) => a.dist - b.dist); L.length = max; } return L;
+    if (L.length > max) { L.sort((a, b) => a.dist - b.dist); if (nu === this.t[art]) for (const c of L.slice(max)) if (c.f) { const [D, v] = this.soll(c.f, jetzt); c.D = D; if (art === 'auto') c.v = v; this.setzen(c); const q = G.punkt(c.e, c.s, c.dir); c.x = q.x; c.z = q.z; }   // gerade nicht gezeichnet: auf der gemeinsamen Bahn mitführen
+      L.length = max; } return L;
   },
   schritt(c, dt, vt, brems) {   // Auto auf seiner Fahrt weiterschieben: vt = was die Lage bei diesem Spieler erlaubt
-    const [Ds, vs] = this.soll(c.f, uhr()), gap = Ds - c.D, frei = vt >= G.netz().E[c.e].v * c.vf * 0.97;
+    const [Ds, vs] = this.soll(c.f, uhr()); let gap = Ds - c.D;
+    if (c.dist > 200 && Math.abs(gap) > 4) { c.D = Ds; c.v = vs; return this.setzen(c); }   // weit weg: ohne Umweg zurück auf die gemeinsame Bahn
+    if (this.fehlt > 0 && gap > 0 && c.v > 0.5 && c.dist > 30) { const n = Math.min(gap, c.v * this.fehlt); c.D += n; gap -= n; }   // nach einem Ruckler die verlorene Zeit nachholen
+    const frei = vt >= G.netz().E[c.e].v * c.vf * 0.97;
     const ziel = Math.min(Math.max(0, vs + Math.max(-4, Math.min(4, gap * 0.5))), frei ? vt * 1.3 : vt);
     c.v += Math.max(-brems * dt, Math.min(3.2 * dt, ziel - c.v)); c.D += c.v * dt; if (frei && Math.abs(gap) < 1.5) c.D += gap * Math.min(1, dt * 1.5);
     this.setzen(c);
   },
   setzen(c) { const [i, s] = this.ort(c.f, c.D, c.i); c.i = i; c.s = s; c.e = c.f.pe[i]; c.dir = c.f.pr[i]; if (i === c.f.pe.length - 1 && c.D > c.f.pd[i] + G.netz().E[c.e].L) c.ende = true; },
   gehen(p, dt, halt) {   // Fußgänger und Radfahrer
-    const D = p.f ? this.soll(p.f, uhr())[0] : p.ph0 + p.v * uhr() / 1000, gap = D - p.D, v = halt ? 0 : p.v * Math.max(0.5, Math.min(1.5, 1 + gap * 0.15));
+    const D = p.f ? this.soll(p.f, uhr())[0] : p.ph0 + p.v * uhr() / 1000, gap = D - p.D, v = halt ? 0 : p.v * Math.max(0.5, Math.min(2, 1 + gap * 0.3));
     p.D += v * dt; if (!halt && Math.abs(gap) < 0.6) p.D += gap * Math.min(1, dt); if (p.f) this.setzen(p); else this.linienOrt(p); return v;
   }
 };
@@ -441,7 +445,10 @@ export const MP = {
     if (!s.karte) { s.karte = true; sende({ t: 'karte' }); G.toast('Karte angefragt, offen erst wenn alle sie möchten'); } else G.toast('Karte ist noch gesperrt'); return false;
   },
   karteMalen(g, P) { for (const a of ANDERE.values()) { const p = spieler(a.id); if (!p || !a.sicht) continue; const [x, y] = P(a.x, a.z); g.save(); g.translate(x, y); g.rotate(-a.h); g.fillStyle = FARBEN[p.farbe][1]; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = '700 14px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillStyle = FARBEN[p.farbe][1]; g.fillText(p.name, x, y - 14); } },
-  unfall() { if (raum && raum.phase === 'fahrt' && AN.m) sende({ t: 'unfall' }); },
+  unfall(v) {   // v: eigenes Tempo beim Stoß. Wer im Stand angefahren wird, zahlt nichts, auch nicht für das Weiterrutschen
+    const nu = performance.now(); if (v <= 1.5 || nu - (AN.opfer || -1e9) < 1500) { AN.opfer = nu; return; }
+    if (raum && raum.phase === 'fahrt' && AN.m) sende({ t: 'unfall' });
+  },
   aufgeben() { const s = selbst(); if (!raum || raum.phase !== 'fahrt' || !s || !s.dabei || s.fertig) return; const n = performance.now(); if (n - (AN.aufT || -1e9) > 3000) { AN.aufT = n; G.toast('Einsatz aufgeben? Nochmal drücken'); return; } AN.aufT = -1e9; sende({ t: 'aufgeben' }); AN.m = null; G.aufgegeben(); setTimeout(() => { if (MP.on && raum && raum.phase === 'fahrt' && AN.frei === null && waehlbar().length) zuschauen(naechster(1)); }, 600); },
   taste(e) { if (AN.frei === null) { const s = selbst(); if (e.code === 'KeyV' && s && s.fertig && waehlbar().length) { zuschauen(naechster(1)); return true; } return false; } if (['ArrowLeft', 'KeyA'].includes(e.code)) { zuschauen(naechster(-1)); return true; } if (['ArrowRight', 'KeyD'].includes(e.code)) { zuschauen(naechster(1)); return true; } return false; },
   verkehr: VK, _test: { G: () => G, trennen: () => ws && ws.close(), ANDERE, AN, UHR, raum: () => raum, zuschauen, sende, ich: () => ich }
