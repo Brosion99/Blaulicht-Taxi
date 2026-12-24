@@ -13,6 +13,7 @@ const NACH_ERSTEM = 180000;    // Rest der Zeit, sobald der Erste da ist
 const RUNDE_MAX = 20 * 60000;  // falls niemand ankommt
 const PAUSE = 12000;           // Ergebnis zeigen, dann nächster Einsatz
 const WIEDERKOMMEN = 25000;    // so lange bleibt ein Platz nach einem Verbindungsabbruch frei
+const STILLE = 20000;          // Funkloch: Das Spiel meldet sich alle 4 s; wer so lange schweigt, gilt als getrennt (Cloudflare merkt es sonst erst spät)
 const LEERLAUF = 30 * 60000;   // Raum ohne jede Bewegung wird geschlossen
 const MODI = ['rennen'];   // Spielmodi, die der Gastgeber in der Lobby wählt; bisher nur das klassische Rennen
 const CODE = /^[A-Z]{4}$/;
@@ -36,10 +37,10 @@ export class Raum extends DurableObject {
     const c = { ws: server, id: 0, n: 0, t: Date.now() };
     const frist = setTimeout(() => { if (!c.id) this.zu(server, 4000, 'Keine Anmeldung'); }, 10000);
     server.addEventListener('message', e => {
-      try { this.nachricht(c, e.data); } catch (err) { console.error('Nachricht', err && err.stack || err); }
+      try { { const p = this.spieler.get(c.id); if (p && p.ws === server) p.gehoert = Date.now(); } this.nachricht(c, e.data); } catch (err) { console.error('Nachricht', err && err.stack || err); }
       if (c.id) clearTimeout(frist);
     });
-    const weg = () => { clearTimeout(frist); this.getrennt(c); };
+    const weg = () => { clearTimeout(frist); this.getrennt(c); this.zu(server, 1000, ''); };
     server.addEventListener('close', weg); server.addEventListener('error', weg);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -106,7 +107,7 @@ export class Raum extends DurableObject {
       this.spieler.set(id, p);
     }
     p.name = this.name(sauber(m.name) || `Streife ${p.id}`, p.id); p.ver = String(m.ver || '').slice(0, 20);
-    c.id = p.id; this.aktiv = Date.now(); if (!this.host || !this.spieler.get(this.host)?.ws) this.host = p.id;
+    c.id = p.id; p.gehoert = this.aktiv = Date.now(); if (!this.host || !this.spieler.get(this.host)?.ws) this.host = p.id;
     this.wache();
     this.an(c.ws, { t: 'willkommen', id: p.id, seed: this.seed, s: Date.now() });
     for (const q of this.spieler.values()) if (q.bild) this.an(c.ws, { t: 'bild', id: q.id, b: q.bild });
@@ -130,7 +131,10 @@ export class Raum extends DurableObject {
     this.pruefen(); this.stand();
   }
   leeren() { clearTimeout(this.timer); clearInterval(this.wacheT); this.wacheT = null; for (const p of this.spieler.values()) { clearTimeout(p.wegT); if (p.ws) this.zu(p.ws, 4002, 'Raum geschlossen'); } this.spieler.clear(); this.phase = 'leer'; this.modus = MODI[0]; this.runde = null; this.nr = 0; this.host = 0; this.von = null; }
-  wache() { if (!this.wacheT) this.wacheT = setInterval(() => { if (Date.now() - this.aktiv > LEERLAUF) this.leeren(); }, 60000); }
+  wache() { if (!this.wacheT) this.wacheT = setInterval(() => {
+    const jetzt = Date.now(); if (jetzt - this.aktiv > LEERLAUF) return this.leeren();
+    for (const p of this.da()) if (jetzt - p.gehoert > STILLE) { const ws = p.ws; this.getrennt({ id: p.id, ws }); this.zu(ws, 4011, 'Keine Antwort'); }
+  }, 5000); }
 
   // ---- Einsatz: Der Leiter (oder wer noch da ist) sucht die Adresse aus, weil nur das Spiel die Stadt kennt; für alle gilt dieselbe
   waehlen(nochmal) {
