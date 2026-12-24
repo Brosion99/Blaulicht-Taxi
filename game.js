@@ -2819,6 +2819,7 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
   if (REVP.open && !restart) { REVP.pend = () => toWache(); return; }
   const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
+    if (START.an) return;   // inzwischen im Hauptmenue
     sceneClear(); prepClear(); clearPickup(); mission = null; chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); rewarm();
     crew = 4; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true); saveGame();
     $('msg').textContent = restart ? `${callsign}: Neustart. Dienstbeginn an der ${WACHE.label}.` : `${callsign}: Zurück an der ${WACHE.label}. Neue Kollegen an Bord.`;
@@ -2835,6 +2836,15 @@ function startPlay() {   // gemeinsamer Start fuer "Dienst beginnen", "Weiterspi
   START.enden(); if (ac && ac.state === 'suspended') ac.resume();
   if (TOUCH_UI && fsOK()) { let w = '1'; try { w = localStorage.getItem('sm_fs') ?? '1'; } catch (e) { } if (w !== '0') setFullscreen(true, false); }
   $('start').style.display = 'none'; document.body.classList.add('playing'); if (TOUCH_UI) try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } audio(); loadHorn(); startEngine(); updateCrew();
+}
+// Nutzer 25.12.: aus dem Spielmenue zurueck zum Startbildschirm. Einzelspieler: Punkte und Ort speichern ("Weiterspielen"), der laufende
+// Einsatz endet ohne Wertung. "Dienst beginnen" startet danach wie nach dem Laden der Seite bei null.
+function zumHauptmenue() {
+  RADIO.id++; try { speechSynthesis.cancel(); } catch (e) { }
+  if (MP.on) { MP.verlassen(); return; }
+  if (REVP.open) { REVP.pend = null; closeReview(); }
+  saveGame(); toggleDrift(false); score = 0; done = 0; crew = CREW_FULL; sinceWache = 0; callsign = CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)];
+  G.mpEnde(); $('fade').style.opacity = 0; updateCrew();
 }
 function continueGame() { const g = loadSave(); if (!g) { $('go').click(); return; } applySave(g, false); }
 function applySave(g, live) {
@@ -2890,7 +2900,8 @@ initImport();
 // v9z9 (Nutzer 20.12. 17:22): immer 4 Kollegen abholen, dann 2 Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus
 const CREW_FULL = 4, CREW_PER_CALL = 2;
 function updateCrew() { $('crew').textContent = crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; }
-function schedule(ms) { clearTimeout(nextT); nextT = setTimeout(newMission, ms); }
+function schedule(ms) { clearTimeout(nextT); if (START.an) return;   // im Hauptmenue keine Einsaetze
+  nextT = setTimeout(newMission, ms); }
 function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspielermodus
   if (MP.on && !(mp && mp.tg)) return;
   if (REVP.open) { REVP.pend = newMission; return; }   // erst nach "Weiter"
@@ -3812,7 +3823,7 @@ function openMenu(on) {
   } else {
     if (!MP.on && mission && !mission.ok && mission.t0) mission.t0 += performance.now() - menuT0;   // Menue haelt die Einsatzzeit an
     $('grestart').classList.remove('ask'); $('grestart').textContent = MP.on ? 'Raum verlassen' : 'Spielstand zurücksetzen'; restartAsk = 0;
-    $('gsload').classList.remove('ask'); $('gsload').textContent = 'Laden';
+    $('gsload').classList.remove('ask'); $('gsload').textContent = 'Laden'; $('ghaupt').classList.remove('ask'); $('ghaupt').textContent = 'Zum Hauptmenü';
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
 }
@@ -3925,6 +3936,10 @@ function syncMenu() {
 function menuUI() {
   if (menuUI.done) return; menuUI.done = true;
   $('gclose').onclick = () => openMenu(false);
+  $('ghaupt').onclick = e => {   // im Raum zweimal klicken, das Rennen laeuft ohne einen weiter
+    const b = e.currentTarget; if (MP.on && !b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = 'Raum verlassen? Nochmal klicken'; return; }
+    openMenu(false); zumHauptmenue();
+  };
   $('gmenu').addEventListener('pointerdown', e => { if (e.target === $('gmenu')) openMenu(false); });
   $('gdist').onclick = () => openDistMenu(true);
   $('gdiff').onclick = e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); };
