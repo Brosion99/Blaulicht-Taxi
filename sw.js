@@ -3,7 +3,7 @@
 // "Für offline speichern" im Menü legt die ganze Stadt in denselben Speicher (Abrufe mit Kopfzeile x-sm-off gehen hier vorbei).
 // Netzabrufe mit cache: 'no-cache': GitHub Pages erlaubt sonst 10 Minuten alte Kopien im Browser-Zwischenspeicher.
 const C = 'sm-v1';
-const CORE = ['./', 'index.html', 'game.js', 'app-bridge.js', 'lib/three.module.js', 'fonts/fonts.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CORE = ['./', 'index.html', 'game.js', 'mp.js', 'startbild.js', 'app-bridge.js', 'lib/three.module.js', 'fonts/fonts.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -451,5 +451,6 @@ export const MP = {
   },
   aufgeben() { const s = selbst(); if (!raum || raum.phase !== 'fahrt' || !s || !s.dabei || s.fertig) return; const n = performance.now(); if (n - (AN.aufT || -1e9) > 3000) { AN.aufT = n; G.toast('Einsatz aufgeben? Nochmal drücken'); return; } AN.aufT = -1e9; sende({ t: 'aufgeben' }); AN.m = null; G.aufgegeben(); setTimeout(() => { if (MP.on && raum && raum.phase === 'fahrt' && AN.frei === null && waehlbar().length) zuschauen(naechster(1)); }, 600); },
   taste(e) { if (AN.frei === null) { const s = selbst(); if (e.code === 'KeyV' && s && s.fertig && waehlbar().length) { zuschauen(naechster(1)); return true; } return false; } if (['ArrowLeft', 'KeyA'].includes(e.code)) { zuschauen(naechster(-1)); return true; } if (['ArrowRight', 'KeyD'].includes(e.code)) { zuschauen(naechster(1)); return true; } return false; },
+  get imRaum() { return !!raum; },
   verkehr: VK, _test: { G: () => G, trennen: () => ws && ws.close(), ANDERE, AN, UHR, raum: () => raum, zuschauen, sende, ich: () => ich }
 };
