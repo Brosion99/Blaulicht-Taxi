@@ -1045,6 +1045,148 @@ function updateTraffic(dt, px, pz) {
   }
   T.mesh.forEach(([b, d], i) => { b.count = d.count = counts[i]; b.instanceMatrix.needsUpdate = d.instanceMatrix.needsUpdate = true; if (b.instanceColor) b.instanceColor.needsUpdate = true; });
 }
+// ------------------------------------------------------------ v9z32 (Nutzer 24.12. 01:28 Berlin): geparkte Autos nach Luftbild
+// ms/pk.txt (scripts/parked.py): Fahrzeuge aus den DOP10-Luftbildern 2026 (Geobasis NRW, erkannt mit YOLO11-OBB), nur auf Parkflaechen
+// und am Fahrbahnrand ausserhalb der Fahrstreifen; Bauform nach Laenge, Farbe = Dachfarbe im Luftbild. Modell 6 = stehender Streifenwagen.
+// Angezeigt werden nur die naechsten (GFX.lite: 150 m / 260 Stueck, sonst 220 m / 480); Zusammenstoss wie bei NPC-Autos, sie rutschen weg.
+const PARK = { n: 0, GC: 64, grid: new Map(), mesh: [], pol: null, polOf: new Map(), act: [], slot: new Map(), knock: new Map(), lx: 1e9, lz: 1e9, t: 0, R: 220, cap: 480, tpl: null };
+const _pc = new THREE.Color(), _sc3 = new THREE.Vector3();
+const PARK_DIM = [[4.26, 1.79, 1.45], [4.77, 1.83, 1.47], [4.51, 1.86, 1.66], [4.90, 1.90, 1.97], [4.75, 1.82, 1.43], [3.98, 1.72, 1.47]];   // wie CARMODELS (L, B, H)
+async function initParked() {
+  let txt; try { const r = await fetch(DATA + 'pk.txt'); if (!r.ok) return; txt = await r.text(); } catch (e) { return; }
+  const bin = Uint8Array.from(atob(txt.trim()), ch => ch.charCodeAt(0));
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x00314b50) return;   // 'PK1\0'
+  const n = dv.getUint32(4, true), P = PARK;
+  const xi = new Int32Array(buf.slice(8, 8 + 4 * n)), zi = new Int32Array(buf.slice(8 + 4 * n, 8 + 8 * n)), hi = new Uint16Array(buf.slice(8 + 8 * n, 8 + 10 * n));
+  const mi = new Uint8Array(buf.slice(8 + 10 * n, 8 + 11 * n)), ci = new Uint8Array(buf.slice(8 + 11 * n, 8 + 14 * n));
+  P.x = new Float32Array(n); P.z = new Float32Array(n); P.h = new Float32Array(n); P.m = mi; P.c = new Uint32Array(n); P.y = new Float32Array(n).fill(NaN); P.d = new Float32Array(n);
+  const wsp = WACHEN.map(w => [w.R[0] + w.u[0] * w.hw * 0.45, w.R[1] + w.u[1] * w.hw * 0.45]);
+  for (let i = 0; i < n; i++) {
+    const x = xi[i] / 100, z = zi[i] / 100; P.x[i] = x; P.z[i] = z; P.h[i] = hi[i] / 65536 * Math.PI * 2 - Math.PI; P.c[i] = (ci[3 * i] << 16) | (ci[3 * i + 1] << 8) | ci[3 * i + 2];
+    if (wsp.some(([a, b]) => Math.abs(a - x) < 6.5 && Math.abs(b - z) < 6.5)) continue;   // nicht auf dem Startplatz an der Wache
+    const k = Math.floor(x / P.GC) * 100000 + Math.floor(z / P.GC); let l = P.grid.get(k); if (!l) P.grid.set(k, l = []); l.push(i);
+  }
+  P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110;
+  {   // Fernstufe: zwei Kaesten (Rumpf in Wagenfarbe, dunkle Kabine) = 24 statt ~790 Dreiecke je Auto
+    const lo = new THREE.BoxGeometry(1, 0.5, 1); lo.translate(0, 0.37, 0); const hi = new THREE.BoxGeometry(0.86, 0.38, 0.55); hi.translate(0, 0.81, 0.04);
+    const col = (g, c) => { const a = new Float32Array(g.attributes.position.count * 3).fill(c); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.toNonIndexed ? g.toNonIndexed() : g; };
+    const a = col(lo, 1), b = col(hi, 0.16), n = a.attributes.position.count + b.attributes.position.count, geo = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) { const arr = new Float32Array(n * 3); arr.set(a.attributes[k].array, 0); arr.set(b.attributes[k].array, a.attributes[k].array.length); geo.setAttribute(k, new THREE.BufferAttribute(arr, 3)); }
+    P.lod = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), P.cap); P.lod.count = 0; P.lod.frustumCulled = false; scene.add(P.lod);
+  }
+  for (const md of CARMODELS) {
+    const b = new THREE.InstancedMesh(md.body, new THREE.MeshPhongMaterial({ color: '#fff', shininess: 60, specular: '#666', vertexColors: true }), P.cap);
+    const d = new THREE.InstancedMesh(md.det, new THREE.MeshLambertMaterial({ vertexColors: true }), P.cap);
+    b.count = d.count = 0; b.frustumCulled = d.frustumCulled = false; b.castShadow = true; scene.add(b, d); P.mesh.push([b, d]);
+  }
+  P.n = n;
+}
+function parkedPos(i) {   // Lage mit Stoss-Versatz; Hoehe einmal aus der Fahrflaeche
+  const P = PARK, k = P.knock.get(i);
+  if (Number.isNaN(P.y[i])) P.y[i] = LEVG.size ? surfAt(P.x[i], P.z[i], -1e3) : 0;
+  return k ? [P.x[i] + k.kx, P.y[i], P.z[i] + k.kz, P.h[i] + k.kh] : [P.x[i], P.y[i], P.z[i], P.h[i]];
+}
+function parkedMatrix(i, m, s) {
+  const [x, y, z, h] = parkedPos(i), [b, d] = PARK.mesh[m];
+  _q.setFromAxisAngle(_ay, h); _m4.compose(_v3.set(x, y + 0.08, z), _q, _one);
+  b.setMatrixAt(s, _m4); d.setMatrixAt(s, _m4); b.setColorAt(s, _pc.setHex(PARK.c[i]));
+}
+function parkedPoliceInit() {   // eigener makeCar() einmal zu wenigen Sammelgeometrien (je Material) zusammengefasst -> ~20 statt ~60 Zeichenaufrufe je Wagen
+  const tpl = makeCar(); tpl.updateMatrixWorld(true); const groups = new Map();
+  const add = (m, geo) => { if (m.transparent && m.opacity === 0) return; let g = groups.get(m); if (!g) groups.set(m, g = []); g.push(geo); };
+  tpl.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
+    if (!Array.isArray(o.material)) { add(o.material, geo); return; }
+    for (const gr of geo.groups) {   // Mehrfach-Material (Lackseiten mit Beklebung): je Gruppe ein Teilstueck
+      const sub = new THREE.BufferGeometry(), end = Math.min(gr.start + gr.count, geo.attributes.position.count);
+      for (const k in geo.attributes) { const at = geo.attributes[k], sz = at.itemSize, arr = new Float32Array((end - gr.start) * sz);
+        for (let v = gr.start; v < end; v++) for (let c = 0; c < sz; c++) arr[(v - gr.start) * sz + c] = at.getComponent(v, c);
+        sub.setAttribute(k, new THREE.BufferAttribute(arr, sz)); }
+      if (o.material[gr.materialIndex]) add(o.material[gr.materialIndex], sub);
+    }
+  });
+  PARK.pol = [];
+  for (const [m, list] of groups) {
+    let n = 0; for (const g of list) n += g.attributes.position.count;
+    const names = ['position', 'normal', 'uv', 'color'].filter(a => list.some(g => g.attributes[a])), out = {};
+    for (const a of names) { const sz = a === 'uv' ? 2 : 3, arr = new Float32Array(n * sz); let o = 0;
+      for (const g of list) { const at = g.attributes[a], c = g.attributes.position.count;
+        for (let k = 0; k < c; k++) { if (!at) { if (a === 'color') arr.fill(1, (o + k) * 3, (o + k) * 3 + 3); continue; } arr[(o + k) * sz] = at.getX(k); arr[(o + k) * sz + 1] = at.getY(k); if (sz === 3) arr[(o + k) * sz + 2] = at.getZ(k); }
+        o += c; }
+      out[a] = new THREE.BufferAttribute(arr, sz); }
+    const geo = new THREE.BufferGeometry(); for (const a of names) geo.setAttribute(a, out[a]); if (!out.normal) geo.computeVertexNormals();
+    const im = new THREE.InstancedMesh(geo, m, 14); im.count = 0; im.frustumCulled = false; im.castShadow = !m.transparent; im.renderOrder = m.transparent ? 3 : 0; scene.add(im); PARK.pol.push(im);
+  }
+}
+function parkedPolMatrix(i, s) {
+  const [x, y, z, h] = parkedPos(i); _q.setFromAxisAngle(_ay, h); _m4.compose(_v3.set(x, y + 0.08, z), _q, _one);
+  for (const im of PARK.pol) im.setMatrixAt(s, _m4);
+}
+function parkedSelect() {
+  const P = PARK, R = P.R, R2 = R * R, GC = P.GC, idx = [];
+  for (let a = Math.floor((st.x - R) / GC); a <= Math.floor((st.x + R) / GC); a++) for (let b = Math.floor((st.z - R) / GC); b <= Math.floor((st.z + R) / GC); b++) {
+    const l = P.grid.get(a * 100000 + b); if (!l) continue;
+    for (const i of l) { const dx = P.x[i] - st.x, dz = P.z[i] - st.z, d2 = dx * dx + dz * dz; if (d2 < R2) { P.d[i] = d2; idx.push(i); } }
+  }
+  idx.sort((p, q) => P.d[p] - P.d[q]); if (idx.length > P.cap) idx.length = P.cap;
+  const counts = [0, 0, 0, 0, 0, 0]; P.act = idx; P.slot.clear(); P.polOf.clear(); let np = 0, nl = 0;
+  for (const i of idx) {
+    const m = P.m[i];
+    if (m === 6) {   // Streifenwagen: zusammengefasste Vorlage (je Material ein InstancedMesh), hoechstens 14 gleichzeitig
+      if (np >= 14) continue;
+      if (!P.pol) parkedPoliceInit();
+      P.polOf.set(i, np); parkedPolMatrix(i, np); np++; continue;
+    }
+    if (m > 5) continue;
+    if (P.d[i] > P.lodR * P.lodR) {   // Fernstufe mit Abmessungen der Bauform
+      const [x, y, z, h] = parkedPos(i), dm = PARK_DIM[m]; _q.setFromAxisAngle(_ay, h); _m4.compose(_v3.set(x, y + 0.08, z), _q, _sc3.set(dm[1], dm[2], CARMODELS[m].L));
+      P.lod.setMatrixAt(nl, _m4); P.lod.setColorAt(nl, _pc.setHex(P.c[i])); nl++; continue;
+    }
+    const s = counts[m]++; P.slot.set(i, s); parkedMatrix(i, m, s);
+  }
+  P.lod.count = nl; P.lod.instanceMatrix.needsUpdate = true; if (P.lod.instanceColor) P.lod.instanceColor.needsUpdate = true;
+  if (P.pol) for (const im of P.pol) { im.count = np; im.instanceMatrix.needsUpdate = true; }
+  P.mesh.forEach(([b, d], j) => { b.count = d.count = counts[j]; b.instanceMatrix.needsUpdate = d.instanceMatrix.needsUpdate = true; if (b.instanceColor) b.instanceColor.needsUpdate = true; });
+}
+function updateParked(dt) {
+  const P = PARK; if (!P.n) return;
+  P.t -= dt;
+  if (P.t <= 0 || Math.abs(st.x - P.lx) + Math.abs(st.z - P.lz) > 14) { P.t = 0.7; P.lx = st.x; P.lz = st.z; parkedSelect(); }
+  if (!P.knock.size) return;
+  const f = Math.exp(-3.5 * dt), dirty = new Set();
+  for (const [i, k] of P.knock) {
+    if (Math.abs(P.x[i] - st.x) + Math.abs(P.z[i] - st.z) > 900) { P.knock.delete(i); continue; }   // weit weg: wieder an alter Stelle
+    if (Math.abs(k.kvx) + Math.abs(k.kvz) + Math.abs(k.kw) < 0.01) continue;
+    k.kx += k.kvx * dt; k.kz += k.kvz * dt; k.kh += k.kw * dt; k.kvx *= f; k.kvz *= f; k.kw *= f;
+    const m = P.m[i];
+    if (m === 6) { if (P.polOf.has(i)) { parkedPolMatrix(i, P.polOf.get(i)); for (const im of P.pol) im.instanceMatrix.needsUpdate = true; } }
+    else if (P.slot.has(i)) { parkedMatrix(i, m, P.slot.get(i)); dirty.add(m); }
+  }
+  for (const m of dirty) { const [b, d] = P.mesh[m]; b.instanceMatrix.needsUpdate = d.instanceMatrix.needsUpdate = true; }
+}
+function parkedContacts() {   // wie npcContacts: Streifenwagen schiebt, geparktes Auto rutscht mit Handbremse (schwerer, staerker gebremst)
+  const P = PARK; let worst = 0; if (!P.n) return 0;
+  for (const i of P.act) {
+    if (Math.abs(P.x[i] - st.x) > 9 || Math.abs(P.z[i] - st.z) > 9) continue;
+    const m = P.m[i]; if (m > 6 || (m === 6 && !P.polOf.has(i))) continue;
+    const [cx, cy, cz, ch] = parkedPos(i); if (Math.abs(cy - st.y) > 2.5) continue;   // Bruecke darueber oder darunter
+    const bl = m === 6 ? CAR_HL : CARMODELS[m].L / 2, bw = m === 6 ? CAR_HW : 0.92;
+    const hit = obbHit(st.x, st.z, st.h, CAR_HL, CAR_HW, cx, cz, ch, bl, bw); if (!hit) continue;
+    let k = P.knock.get(i); if (!k) { k = { kx: 0, kz: 0, kh: 0, kvx: 0, kvz: 0, kw: 0 }; P.knock.set(i, k); }
+    const [nx, nz, ov] = hit, mB = m === 3 || m === 6 ? 2.4 : 1.8, sA = mB / (M_POL + mB), sB = M_POL / (M_POL + mB);
+    st.x += nx * ov * sA; st.z += nz * ov * sA; k.kx -= nx * ov * sB; k.kz -= nz * ov * sB;
+    const [vx, vz] = polVel(), vn = (vx - k.kvx) * nx + (vz - k.kvz) * nz;
+    if (vn < 0) {
+      const j = -1.2 * vn / (1 / M_POL + 1 / mB), L = bl * 2;
+      setPolVel(vx + j / M_POL * nx, vz + j / M_POL * nz); k.kvx -= j / mB * nx; k.kvz -= j / mB * nz;
+      const rx = st.x - cx, rz = st.z - cz, tq = (rx * -nz - rz * -nx) * j;
+      k.kw = Math.max(-2, Math.min(2, k.kw + tq / (mB * (L * L + 3.4) / 12) * 0.6)); worst = Math.max(worst, -vn);
+    }
+  }
+  return worst;
+}
 
 // ------------------------------------------------------------ Fussgaenger auf Gehwegen (Dichte nach Belebtheit), ohne Kollision
 const PEDS = { list: [], max: 34, base: 34, cap: 43, lines: new Map(), mesh: null };   // v9k: 60 % von v9j; v9w5: max je nach Dichte
@@ -1865,6 +2007,7 @@ function npcContacts(dt) {
       const j = m * kv; setPolVel(vx - j / M_POL * nx, vz - j / M_POL * nz); if (worst < vn) { worst = vn; if (wk !== 'car') wk = 'soft'; }
     } else if (vn > 0) { p.kvx = (p.kvx || 0) + nx * vn; p.kvz = (p.kvz || 0) + nz * vn; }
   }
+  { const pw = parkedContacts(); if (pw > worst) { worst = pw; wk = 'car'; } }   // v9z32: geparkte Autos
   if (worst > (wk === 'soft' ? 2.2 : 3)) bump(worst, wk);
 }
 // Knuff-Zustand eines Fussgaengers/Radfahrers: Rutschen, Liegen (down 0..3,2 s), Aufstehen, dann zurueck auf den Weg
@@ -4034,7 +4177,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = t;
@@ -4056,7 +4199,7 @@ function loop(t) {
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(t);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
-  if (!paused) { updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); }
+  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); }
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -4115,7 +4258,7 @@ function loop(t) {
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
-  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initBikes(); initDensity(); updateDensity(st.x, st.z);
+  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initBikes(); initDensity(); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
   const [b0, b1, b2, b3] = W.bounds;
   // v9t: Bodenebene mit Loch, wo die Einschnitt-Maske (mat 8) den Stencil gesetzt hat
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(b2 - b0 + 4000, b3 - b1 + 4000, 120, 120), new THREE.MeshLambertMaterial({ color: '#9a978e',
