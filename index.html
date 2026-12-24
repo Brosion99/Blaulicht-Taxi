@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '05f51a498a76';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '59c3bc2e8926';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -120,6 +120,7 @@ body:not(.playing) #topc,body:not(.playing) #topc>*{visibility:hidden!important}
 #gmenu .card{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);display:flex;flex-direction:column;padding:18px 22px}
 #gmenu .mhead{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 #gmenu h2{font:700 32px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+#ghaupt{margin-left:auto;padding:0 16px}
 #gclose{background:var(--acc);color:#111;border:0;padding:0 18px}
 #gmenu .mbody{overflow:auto;padding-right:6px}
 #gmenu section{border-top:1px solid #2a3c5e;padding:8px 0 6px}
@@ -134,7 +135,7 @@ body:not(.playing) #topc,body:not(.playing) #topc>*{visibility:hidden!important}
 #gmenu output{width:52px;text-align:right;font:600 15px "Barlow Condensed",sans-serif;color:#fff}
 #gmenu input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);justify-self:start}
 #gmenu #gdist{min-height:36px;font-size:15px;text-align:left;padding:0 12px}
-#gmenu #grestart.ask,#gmenu #gsload.ask{background:#7a1f1f;border-color:#c04545}
+#gmenu #grestart.ask,#gmenu #ghaupt.ask,#gmenu #gsload.ask{background:#7a1f1f;border-color:#c04545}
 #gmenu .keyl{margin:0;font-size:14px;color:#c6d2e6;line-height:1.9}
 #gmenu kbd,#start kbd{font:600 12px "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 5px;color:#fff}
 @media (max-width:560px){#gmenu .opt{grid-template-columns:1fr}}
@@ -302,14 +303,14 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 <div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo">Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
 <div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
-<div class="mhead"><h2 id="gmh">Menü</h2><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
+<div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
 <div class="mbody">
 <section><h3>Einsätze</h3>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr; gilt ab der nächsten Rückkehr zur Wache)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
-<div class="opt"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart">Spielstand zurücksetzen</button></div></div>
+<div class="opt"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
 <div class="opt" id="eggrow" style="display:none"><span>Test <small>(nur Testfassung)</small></span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
 </section>
 <section class="solo"><h3>Spielstand</h3>
