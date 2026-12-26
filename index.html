@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '59c3bc2e8926';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '3568823c6d8d';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -273,6 +273,9 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 @media (max-height:480px){#spanel{padding-top:12px;gap:8px;width:min(400px,60vw);padding-left:calc(20px + env(safe-area-inset-left));padding-right:16px}#spanel h1{font-size:38px}.sseite{gap:8px}#spanel .sgross,#spanel #go{min-height:46px;font-size:21px}#spanel .slead{font-size:15px}#spanel input:not([type=file]),#spanel select{min-height:40px}}
 @media (orientation:portrait) and (max-width:700px){#start{background:linear-gradient(0deg,rgba(5,9,18,.94) 0,rgba(5,9,18,.8) 48%,rgba(5,9,18,0) 72%)}#spanel{top:auto;width:100vw;max-height:68dvh;padding-left:20px;padding-right:20px}#spanel h1{font-size:44px}}
 #spanel #mpstart{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px rgba(9,15,27,.75)}
+#smusik{position:absolute;z-index:2;right:calc(16px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));min-height:44px;padding:0 14px 0 10px;display:flex;align-items:center;gap:7px;font:600 17px "Barlow Condensed",sans-serif;color:#fff;background:rgba(12,21,38,.72);border:1px solid #3a5583;border-radius:6px;cursor:pointer}
+#smusik svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#smusik[aria-pressed=true] .aus,#smusik[aria-pressed=false] .an{display:none}
+.cred{color:#b4c1d8}.cred a{color:inherit}#gmenu .cred{margin:0;font-size:12px}
 #spanel #cont{margin:0;min-height:48px}
 #spanel #impb{margin:0;min-height:40px;font-size:16px;background:rgba(12,21,38,.55)}#spanel #improw{margin:0}#spanel #sin{flex:1;min-width:0}
 </style>
@@ -338,6 +341,7 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
 <section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü</p></section>
+<section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
 <h2 id="dmh">Stadtteile für Einsätze</h2>
@@ -346,13 +350,13 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 <p id="dwarn">Bitte mindestens einen Stadtteil wählen.</p>
 <div class="row"><button id="dall">Alle</button><button id="dnone">Keine</button><button id="dok">Fertig</button></div>
 </div></div>
-<div id="start"><div id="spanel">
+<div id="start"><button type="button" id="smusik" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor"/><path class="an" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="aus" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>Musik</button><div id="spanel">
 <h1>Blaulicht-Taxi</h1>
 <div class="sseite" data-s="start">
 <p class="slead">Streife in ganz Münster. Ohne Navi, nur mit Ortskenntnis.</p>
 <label class="sfeld" for="spname">Dein Name<input id="spname" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="So sehen dich die anderen"></label>
-<button type="button" class="sgross" data-zu="einzel">Einzelspieler</button>
-<button type="button" class="sgross zwei" data-zu="mehr">Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
+<button type="button" class="sgross" data-zu="einzel" disabled>Einzelspieler</button>
+<button type="button" class="sgross zwei" data-zu="mehr" disabled>Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
 </div>
 <div class="sseite" data-s="einzel" hidden>
 <p>Die Leitstelle nennt dir per Funk Adressen: vier Kollegen abholen, dann zwei Einsätze, bei denen jeweils zwei aussteigen. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
@@ -394,7 +398,7 @@ if (window.SM_APP || (window.matchMedia && matchMedia('(display-mode: standalone
 if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) { a.href = 'app.html#iphone'; a.textContent = 'Auf den Home-Bildschirm legen'; t.textContent = '(eigenes Symbol, ohne Browserleiste)'; }
 else if (!/Android/i.test(u)) { a.href = 'app.html#pc'; a.textContent = 'Als App installieren'; t.textContent = '(eigenes Fenster, Startmenü)'; }
 document.getElementById('applink').style.display = ''; })();</script>
-<p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Türen ohne Angabe sind geschätzt.</p>
+<p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener" style="color:inherit">youtube.com/@m4beats</a>).</p>
 </div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>

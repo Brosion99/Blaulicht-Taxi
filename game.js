@@ -1372,6 +1372,7 @@ function updateBikes(dt, px, pz) {
   overMax(B.list, B.max, px, pz, 110); }
   let g = 0; while (!MP.on && B.list.length < B.max && g++ < (B.warm ? 2 : 30)) { const b = spawnBike(px, pz, B.warm ? 170 : 10, 280); if (b) B.list.push(b); else break; }
   if (B.list.length >= B.max * 0.7) B.warm = true;
+  if (START.an && START.dazu.length) B.list.length = 0;   // Radfahrer führen sonst durch die Streifenwagen-Formation
   const M = B.mesh, m = _m4, q = _q, v = _v3, e = new THREE.Euler(); let k = 0;
   for (const b of B.list) {
     const y = mustYield(b.x, b.z, 100); if (y) b.yt = 1 + Math.random() * 1.5; else if (b.yt > 0) b.yt -= dt;   // v9k: frueher (vorher 55 m); v9z34: Befehle standen hinter dem Kommentar
@@ -1635,26 +1636,68 @@ function makeCar() {
     buckets[g].push(t);
   }
   const np = [], nn = [], uv = []; const groups = [];
+  // Radausschnitte (Nutzer 26.12. 13:55: schwarze Flaeche schneidet beim Einschlagen durch das Vorderrad): Der Radlauf war nur auf die
+  // geschlossene Flanke gemalt. Jetzt wird die Karosserie dort bis RK.z nach innen ausgeschnitten, dahinter sitzt ein Radkasten.
+  const RK = { ax: [1.00, 4.20], y: 0.345, r: 0.425, z: 0.55, n: 12 };   // Achsen (ab Heck), Achshoehe, Radius, Tiefe innen, Segmente des Bogens
+  const rkIn = (ax, s) => [v => s * v[2] - RK.z, ...Array.from({ length: RK.n + 1 }, (_, k) => { const w = k * Math.PI / RK.n, cw = Math.cos(w), sw = Math.sin(w); return v => RK.r - (v[0] - ax) * cw - (v[1] - RK.y) * sw; })];
+  const rkCuts = RK.ax.flatMap(ax => [rkIn(ax, 1), rkIn(ax, -1)]);
+  const rkPts = [], rkPolys = [];   // neue Schnittpunkte und Teilflaechen; Nachbarflaechen bekommen die Punkte auch, damit keine Haarrisse bleiben
+  const put = v => { np.push(v[0], v[1], v[2]); nn.push(v[3], v[4], v[5]); uv.push(v[6], v[7]); };
+  const putTri = tri => {   // Ecke = [x, y, z, nx, ny, nz, u, v]; schneidet die konvexen Radausschnitte aus dem Dreieck
+    let polys = [tri];
+    for (const planes of rkCuts) polys = polys.flatMap(poly => {
+      const out = []; let rest = poly;
+      for (const f of planes) {
+        const d = rest.map(f), a = [], b = [];   // a = im Ausschnitt, b = ausserhalb dieser Ebene (bleibt stehen)
+        rest.forEach((p, i) => {
+          const j = (i + 1) % rest.length, q = rest[j];
+          if (d[i] >= 0) a.push(p); if (d[i] <= 0) b.push(p);
+          if (d[i] * d[j] < 0) { const t = d[i] / (d[i] - d[j]), m = p.map((c, k) => k < 3 ? Math.round((c + t * (q[k] - c)) * 1e5) / 1e5 : c + t * (q[k] - c)); a.push(m); b.push(m); }
+        });
+        if (a.length < 3 || !d.some(e => e > 1e-6)) return [poly];   // beruehrt den Ausschnitt nicht: Dreieck unveraendert
+        if (b.length >= 3 && d.some(e => e < -1e-6)) out.push(b);
+        rest = a;
+      }
+      return out;
+    });
+    if (polys.length !== 1 || polys[0] !== tri) for (const p of polys) for (const v of p) if (!tri.includes(v)) rkPts.push(v);
+    rkPolys.push(...polys);
+  };
+  const putPolys = () => {
+    for (const poly of rkPolys) {
+      const o = [];
+      poly.forEach((p, i) => {
+        const q = poly[(i + 1) % poly.length], e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l2 = e[0] * e[0] + e[1] * e[1] + e[2] * e[2], on = [];
+        o.push(p); if (l2 < 1e-9) return;
+        for (const m of rkPts) {
+          const w = [m[0] - p[0], m[1] - p[1], m[2] - p[2]], t = (w[0] * e[0] + w[1] * e[1] + w[2] * e[2]) / l2;
+          if (t * t * l2 > 1e-9 && (1 - t) * (1 - t) * l2 > 1e-9 && t > 0 && t < 1 && Math.hypot(w[0] - t * e[0], w[1] - t * e[1], w[2] - t * e[2]) < 3e-5 && !on.some(x => Math.abs(x[0] - t) * Math.sqrt(l2) < 3e-5)) on.push([t, m]);
+        }
+        on.sort((x, y) => x[0] - y[0]).forEach(([t, m]) => o.push(p.map((c, k) => k < 3 ? m[k] : c + t * (q[k] - c))));
+      });
+      if (o.length === 3) { o.forEach(put); continue; }
+      const c = o[0].map((_, k) => o.reduce((a, v) => a + v[k], 0) / o.length);   // Faecher um die Mitte
+      o.forEach((v, i) => { put(c); put(v); put(o[(i + 1) % o.length]); });
+    }
+    rkPolys.length = 0;
+  };
   // v9z29: ab x = 4,12 (Wasserkasten) ersetzt VITO_FRONT die Dreiecke der Querschnitte; S bestimmt dort nur noch die Seitentextur
   const XF = 4.12 - 1e-4, vf = {}, i16 = s => new Int16Array(Uint8Array.from(atob(s), ch => ch.charCodeAt(0)).buffer);
   for (const k of ['pos', 'nor', 'uv', 'idx']) vf[k] = i16(VITO_FRONT[k]);
   let fo = 0; for (const [g, n] of VITO_FRONT.n) { vf[g] = [fo, n]; fo += n; }
-  buckets.forEach((list, g) => {
-    const start = np.length / 3;
-    for (const t of list) if (Math.min(P.getX(3 * t), P.getX(3 * t + 1), P.getX(3 * t + 2)) < XF) for (let v = 0; v < 3; v++) {
+  const parts = buckets.map((list, g) => {
+    for (const t of list) if (Math.min(P.getX(3 * t), P.getX(3 * t + 1), P.getX(3 * t + 2)) < XF) putTri([0, 1, 2].map(v => {
       const i = 3 * t + v, x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-      np.push(x, y, z); nn.push(N.getX(i), N.getY(i), N.getZ(i));
-      if (g === 0) uv.push(x / LEN, y / HT); else if (g === 5) uv.push(1 - x / LEN, y / HT);
-      else if (g === 1) uv.push(0.5 - z / 2, y / HT); else if (g === 2) uv.push(0.5 + z / 2, y / HT);
-      else uv.push(0.5 - z / 2, 1 - x / LEN);
-    }
-    if (vf[g]) for (let q = vf[g][0]; q < vf[g][0] + vf[g][1]; q++) {   // Modellachsen -> Karosserieachsen (x ab Heck, z = Breite)
-      const i = vf.idx[q], p = vf.pos, n = vf.nor;
-      np.push(Z0 - p[3 * i + 2] / 1e4, p[3 * i + 1] / 1e4, p[3 * i] / 1e4); nn.push(-n[3 * i + 2] / 32767, n[3 * i + 1] / 32767, n[3 * i] / 32767);
-      uv.push(vf.uv[2 * i] / 32767, vf.uv[2 * i + 1] / 32767);
-    }
-    groups.push([start, np.length / 3 - start, g]);
+      const w = g === 0 ? [x / LEN, y / HT] : g === 5 ? [1 - x / LEN, y / HT] : g === 1 ? [0.5 - z / 2, y / HT] : g === 2 ? [0.5 + z / 2, y / HT] : [0.5 - z / 2, 1 - x / LEN];
+      return [x, y, z, N.getX(i), N.getY(i), N.getZ(i), ...w];
+    }));
+    if (vf[g]) for (let q = vf[g][0]; q < vf[g][0] + vf[g][1]; q += 3) putTri([0, 1, 2].map(v => {   // Modellachsen -> Karosserieachsen (x ab Heck, z = Breite)
+      const i = vf.idx[q + v], p = vf.pos, n = vf.nor;
+      return [Z0 - p[3 * i + 2] / 1e4, p[3 * i + 1] / 1e4, p[3 * i] / 1e4, -n[3 * i + 2] / 32767, n[3 * i + 1] / 32767, n[3 * i] / 32767, vf.uv[2 * i] / 32767, vf.uv[2 * i + 1] / 32767];
+    }));
+    return rkPolys.splice(0);
   });
+  parts.forEach((list, g) => { const start = np.length / 3; rkPolys.push(...list); putPolys(); groups.push([start, np.length / 3 - start, g]); });
   const body = new THREE.BufferGeometry();
   body.setAttribute('position', new THREE.Float32BufferAttribute(np, 3));
   body.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
@@ -1841,6 +1884,21 @@ function makeCar() {
   const tyre = new THREE.CylinderGeometry(0.345, 0.345, 0.23, 24); tyre.rotateZ(Math.PI / 2);
   const rimG = new THREE.CircleGeometry(0.235, 24); const rimM = new THREE.MeshLambertMaterial({ map: rimTex });
   const tyreM = L('#141517');
+  {   // Radkaesten: Bogen vom Flankenrand nach innen und Rueckwand, vier Stueck in einer Geometrie
+    const p = [], n = [], h = Math.PI / RK.n / 2, R = RK.r / Math.cos(h), zo = y => y < 0.305 ? 0.897 : y < 0.33 ? 0.947 : 0.967;   // zo = Flankenbreite, unten mit der Schwellerrundung
+    const quad = (a, b, c, d, m) => { p.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) n.push(...m); };
+    for (const ax of RK.ax) for (const s of [1, -1]) {
+      const b = [0.296, 0.3203, 0.37].map(y => [ax + RK.r, y]); for (let k = 0; k < RK.n; k++) b.push([ax + R * Math.cos((2 * k + 1) * h), RK.y + R * Math.sin((2 * k + 1) * h)]); b.push(...[0.37, 0.3203, 0.296].map(y => [ax - RK.r, y]));
+      const at = ([x, y], z) => [s * z, y, Z0 - x];   // Karosserieachsen -> Fahrzeugachsen
+      for (let k = 0; k + 1 < b.length; k++) {
+        const u = b[k], v = b[k + 1], l = Math.hypot(v[0] - u[0], v[1] - u[1]), m = [0, -(u[0] - v[0]) / l, (v[1] - u[1]) / l];   // Normale zur Radmitte
+        if (s < 0) quad(at(u, RK.z), at(v, RK.z), at(v, zo(v[1])), at(u, zo(u[1])), m); else quad(at(u, zo(u[1])), at(v, zo(v[1])), at(v, RK.z), at(u, RK.z), m);
+      }
+      for (let k = 1; k + 1 < b.length; k++) { const t = [b[0], b[k], b[k + 1]].map(q => at(q, RK.z)); if (s < 0) t.reverse(); p.push(...t.flat()); for (let i = 0; i < 3; i++) n.push(s, 0, 0); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    car.add(new THREE.Mesh(g, tyreM));
+  }
   const wheels = [];
   for (const [x, l] of [[-0.86, 4.20], [0.86, 4.20], [-0.86, 1.00], [0.86, 1.00]]) {
     const w = new THREE.Group(); w.position.set(x, 0.345, Z0 - l); w.rotation.order = 'YXZ';

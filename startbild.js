@@ -1,6 +1,7 @@
 // Startbildschirm (Nutzer 24.12.2026): Streifenwagen am Prinzipalmarkt vor St. Lamberti, langsame Kamerafahrten von unten um den Wagen.
 // Nutzt die echte Spielstadt; Licht, Himmel und Requisiten gelten nur hier und werden beim Losfahren zurückgenommen.
 import * as THREE from 'three';
+import { MUSIK } from './musik.js';
 const AUTO = { x: 1.6, z: 58, h: 3.72 }, TURM = { x: 24, z: -45 };
 const RICHT = Math.atan2(TURM.x - AUTO.x, AUTO.z - TURM.z);   // vom Wagen zur Kirche (0 = Norden, positiv = Osten)
 // Weitere Streifenwagen, wenn Spieler dem Raum beitreten: V-Formation hinter dem ersten. zur = Meter Richtung Kirche, quer = Meter nach rechts (vom Betrachter), h = Fahrtrichtung
@@ -8,7 +9,7 @@ const ACHSE = [0.36, -0.933], FORM = [
   { zur: 5.6, quer: 3.3 }, { zur: 5.9, quer: -3.2 }, { zur: 11.6, quer: 4.2 }, { zur: 12.2, quer: -3.2 },
   { zur: 14.0, quer: 0.5 }, { zur: 19.4, quer: 2.9 }, { zur: 19.6, quer: -2.2 }
 ].map(f => ({ x: AUTO.x + ACHSE[0] * f.zur - ACHSE[1] * f.quer, z: AUTO.z + ACHSE[1] * f.zur + ACHSE[0] * f.quer, h: 3.27 }));
-export const WAGEN_MAX = 8;   // so viele Streifenwagen stehen höchstens im Bild
+export const WAGEN_MAX = 1;   // so viele Streifenwagen stehen höchstens im Bild (bis zu 8 möglich; 1 = nur der erste, bis der Nutzer die Höchstzahl gewählt hat)
 const blitz = ph => [ph < 110 || (ph > 190 && ph < 300), ph > 550 && (ph < 660 || (ph > 740 && ph < 850))];   // Doppelblitz links/rechts im Wechsel
 const Z0 = 5.14 / 2, LEUCHTEN = [[0.43, 2.05, Z0 - 2.74, 1.3, true], [0.43, 2.05, Z0 - 2.36, 1.3, true], [0.36, 0.905, Z0 - 5.12, 0.5, true], [0.74, 1.96, Z0 - 0.1, 0.6, false]];   // Lage wie in makeCar: x, y, z, Größe des Scheins, Seite wie der Balken
 const DREH = 0.45;   // im Raum steht der erste Wagen um so viel gerader
@@ -21,14 +22,14 @@ const FAHRTEN = [
   { d: 15, a: { w: -30, r: 9.5, y: 2.6, zy: 9, k: 0.4, f: 56 }, b: { w: 10, r: 6.6, y: 0.5, zy: 10, k: 0.45, f: 64 } }
 ];
 export const START = {
-  an: false, seite: 'start', t: 0, grp: null, alt: null, G: null, dazu: [], kol: null, weit: 0,
-  init(G) { this.G = G; for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => this.zeige(b.dataset.zu)); },
+  an: false, seite: 'start', t: 0, grp: null, alt: null, G: null, dazu: [], kol: null, weit: 0, frist: 0,
+  init(G) { this.G = G; MUSIK.init(); MUSIK.start(); for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => this.zeige(b.dataset.zu)); },
   zeige(s) {
     this.seite = s; for (const d of document.querySelectorAll('#start .sseite')) d.hidden = d.dataset.s !== s;
     const m = document.getElementById('mpmeld'); if (m && s !== 'lobby') m.textContent = ''; const p = document.getElementById('spanel'); if (p) p.scrollTop = 0;
   },
   beginnen() {
-    const { G } = this, { st, car, scene, sun, camera } = G; if (this.an) return; this.an = true; this.t = 0; this.f0 = -1; this.bereit = false;
+    const { G } = this, { st, car, scene, sun, camera } = G; if (this.an) return; this.an = true; MUSIK.start(); this.t = 0; this.f0 = -1; this.bereit = false;
     Object.assign(st, { x: AUTO.x, z: AUTO.z, h: AUTO.h, th: AUTO.h, v: 0, steer: 0, slip: 0, pitch: 0, y: 0 }); car.position.set(AUTO.x, 0.08, AUTO.z); car.rotation.set(0, AUTO.h, 0); car.visible = true;
     for (const w of car.userData.wheels.slice(0, 2)) w.rotation.y = 0.32;
     const hemi = scene.children.find(o => o.isHemisphereLight), U = G.sky.material.uniforms;
@@ -38,10 +39,15 @@ export const START = {
     hemi.color.set('#cfdcf5'); hemi.groundColor.set('#8a7460'); hemi.intensity = 2.1; U.top.value.setStyle('#4f86cf', THREE.LinearSRGBColorSpace); U.hor.value.setStyle('#ffe3c2', THREE.LinearSRGBColorSpace); U.sd.value.copy(sd); scene.fog.color.set('#f3dcc2'); scene.fog.near = 220;
     if (!G.GFX.lite) sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 100, far: 700 }); sun.shadow.camera.updateProjectionMatrix();
     if (!this.grp) this.requisiten(); scene.add(this.grp); this.material();
-    G.renderer.domElement.style.opacity = 0; document.getElementById('sladen').classList.add('fertig'); document.getElementById('start').classList.remove('laedt'); G.kacheln();
+    G.renderer.domElement.style.opacity = 0; document.getElementById('start').classList.remove('laedt'); G.kacheln();
+    this.sperre(true); clearTimeout(this.frist); this.frist = setTimeout(() => this.sperre(false), 15000);   // lädt das Bild nicht, geht es trotzdem weiter
+  },
+  sperre(zu) {   // Einzelspieler/Mehrspieler erst freigeben, wenn das Startbild steht (Nutzer 26.12.)
+    if (!zu) clearTimeout(this.frist);
+    for (const b of document.querySelectorAll('#start [data-s=start] [data-zu]')) b.disabled = zu; document.getElementById('sladen').classList.toggle('fertig', !zu);
   },
   enden() {
-    if (!this.an) return; this.an = false; const { G, alt: a } = this, { scene, sun, camera } = G, U = G.sky.material.uniforms;
+    MUSIK.stop(); if (!this.an) return; this.an = false; const { G, alt: a } = this, { scene, sun, camera } = G, U = G.sky.material.uniforms;
     scene.remove(this.grp); this.dazu.length = 0; this.weit = 0; if (G.polInst) for (const im of G.polInst) im.count = 0; camera.clearViewOffset(); camera.fov = a.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     sun.color.copy(a.sunC); sun.intensity = a.sunI; sun.castShadow = a.schatten; Object.assign(sun.shadow.camera, { left: a.sc.left, right: a.sc.right, top: a.sc.top, bottom: a.sc.bottom, near: a.sc.near, far: a.sc.far }); sun.shadow.camera.updateProjectionMatrix();
     a.hemi.color.copy(a.hC); a.hemi.groundColor.copy(a.hG); a.hemi.intensity = a.hI; U.top.value.copy(a.top); U.hor.value.copy(a.hor); U.sd.value.copy(a.sd); scene.fog.color.copy(a.fog); scene.fog.near = a.nah;
@@ -131,7 +137,7 @@ export const START = {
     for (const [m, on] of [[ud.lA, a], [ud.lB, b], [ud.rA, b], [ud.rB, a]]) m.material.emissive.set(on ? '#8fb0ff' : '#000'); if (this.blau) this.blau.intensity = a || b ? 42 : 0;
   },
   bild(dt, t) {
-    const { G } = this; if (!this.bereit) { if (G.kachelBereit(AUTO.x, AUTO.z) && G.kachelBereit(TURM.x, TURM.z)) { this.bereit = true; this.t = 0; this.material(); } else return; }
+    const { G } = this; if (!this.bereit) { if (G.kachelBereit(AUTO.x, AUTO.z) && G.kachelBereit(TURM.x, TURM.z)) { this.bereit = true; this.t = 0; this.material(); this.sperre(false); } else { const l = document.getElementById('plog'), x = 'Lade Prinzipalmarkt …'; if (l && l.textContent !== x) l.textContent = x; return; } }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) dt = 0; this.t += dt;
     for (const v of this.voegel) { const w = this.t * 0.42 + v.p, r = v.r0 + Math.sin(this.t * 0.3 + v.p * 9) * 3; v.v.position.set(TURM.x - 12 + Math.sin(w) * r, v.y + Math.sin(w * 2.3) * 2.5, TURM.z + 34 + Math.cos(w) * r); v.v.rotation.set(0, w - Math.PI / 2 + Math.PI, 0.25); const f = Math.sin(this.t * 13 + v.p * 40) * 0.75; v.l.rotation.z = -f; v.r.rotation.z = f; }
     this.kolonne(dt);
@@ -141,7 +147,7 @@ export const START = {
   kamera() {
     const { G } = this, c = G.camera, cv = G.renderer.domElement; let ges = 0; for (const f of FAHRTEN) ges += f.d; let t = this.t % ges, i = 0; while (t > FAHRTEN[i].d) t -= FAHRTEN[i++].d;
     const F = FAHRTEN[i], u = mix(t / F.d, weich(t / F.d), 0.5), { a, b } = F, hoch = innerWidth < innerHeight, ww = mix(a.w, b.w, u) * (hoch ? 0.4 : 1) * Math.PI / 180 + RICHT; let w = ww, r = mix(a.r, b.r, u) * (hoch ? 1.5 : 1), y = mix(a.y, b.y, u), k = mix(a.k, b.k, u);
-    if (this.weit) { const q = this.weit; w = RICHT + (w - RICHT) * (1 - 0.5 * q); r += 4.6 * q + (1 - weich(Math.min(1, r / 9))) * 3 * q; y += 2.7 * q; }   // mehrere Wagen: Kamera weiter weg und höher, sonst verdeckt der erste die anderen
+    if (this.weit) { const q = this.weit; w = RICHT + (w - RICHT) * (1 - 0.55 * q) + 0.2 * q; r += 4.6 * q + (1 - weich(Math.min(1, r / 9))) * 3 * q; y += 2.7 * q; }   // mehrere Wagen: Kamera weiter weg und höher, sonst verdeckt der erste die anderen
     const px = AUTO.x - Math.sin(w) * r, pz = AUTO.z + Math.cos(w) * r; c.position.set(px, y, pz);
     // Blickrichtung zwischen Wagen und Turm, damit beide im Bild bleiben
     const wa = Math.atan2(AUTO.x - px, pz - AUTO.z), wt = Math.atan2(TURM.x - px, pz - TURM.z), az = wa + Math.atan2(Math.sin(wt - wa), Math.cos(wt - wa)) * k;
