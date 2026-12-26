@@ -3874,6 +3874,8 @@ let menuOpen = false, menuT0 = 0;
 function openMenu(on) {
   if (on === menuOpen) return;
   menuOpen = on; $('gmenu').style.display = on ? 'flex' : 'none';
+  const hm = $('start').style.display !== 'none';   // Nutzer 26.12.: dieselben Einstellungen auch im Hauptmenue
+  if (on) { document.body.classList.toggle('hm', hm); $('gmh').textContent = hm ? 'Einstellungen' : 'Menü'; $('gclose').textContent = hm ? 'Fertig' : 'Weiterfahren'; $('gclose').title = hm ? 'Schließen (Esc)' : 'Menü schließen (Esc)'; }
   if (on) {
     menuT0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0;
     if (mapOpen) openMap(false);
@@ -3882,7 +3884,7 @@ function openMenu(on) {
     if (!MP.on && mission && !mission.ok && mission.t0) mission.t0 += performance.now() - menuT0;   // Menue haelt die Einsatzzeit an
     $('grestart').classList.remove('ask'); $('grestart').textContent = MP.on ? 'Raum verlassen' : 'Spielstand zurücksetzen'; restartAsk = 0;
     $('gsload').classList.remove('ask'); $('gsload').textContent = 'Laden'; $('ghaupt').classList.remove('ask'); $('ghaupt').textContent = 'Zum Hauptmenü';
-    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    document.activeElement && document.activeElement.blur && document.activeElement.blur(); if (hm) $('seinst').focus();
   }
 }
 function setDiff(d) { diff = d; for (const x of $('diff').children) x.setAttribute('aria-pressed', +x.dataset.d === d); try { localStorage.setItem('sm_diff', d); } catch (e) { } syncMenu(); }
@@ -3971,6 +3973,11 @@ if (window.SM_PUBLIC && window.SM_VER) {
   window.__smCheckUpdate = check;
   $('upd').onclick = () => location.reload();
 }
+function spielwerte(fn) {   // Schatten/Grafik im Hauptmenue: auf die gemerkten Spielwerte anwenden, danach wieder das Licht des Startbilds
+  const a = START.alt; if (!START.an || !a) { fn(); return; }
+  const nah = scene.fog.near; sun.castShadow = a.schatten; scene.fog.near = a.nah; fn(); a.schatten = sun.castShadow; a.nah = scene.fog.near;
+  scene.fog.near = nah; sun.castShadow = a.schatten || !GFX.lite; renderer.shadowMap.needsUpdate = true; START.material();
+}
 function syncMenu() {
   if (!menuOpen) return;
   offUI();
@@ -3986,7 +3993,7 @@ function syncMenu() {
   ss.value = sirenVar;
   $('ghorn').value = Math.round(Math.log(hornVol) / Math.log(1.189)); $('ghornv').textContent = Math.round(hornVol * 100) + ' %';
   $('geng').value = Math.round(ENG.vol * 200); $('gengv').textContent = Math.round(ENG.vol * 200) + ' %';
-  $('gstreet').checked = showStreet; $('gshadow').checked = sun.castShadow; $('gtouch').checked = TOUCH_UI; $('gfs').checked = fsOn(); $('gfsrow').style.display = fsOK() ? '' : 'none';
+  $('gstreet').checked = showStreet; $('gshadow').checked = START.an && START.alt ? START.alt.schatten : sun.castShadow; $('gtouch').checked = TOUCH_UI; $('gfs').checked = fsOn(); $('gfsrow').style.display = fsOK() ? '' : 'none';
   for (const x of $('ggfx').children) x.setAttribute('aria-pressed', (x.dataset.g === 'lite') === GFX.lite);
   for (const x of $('gres').children) x.setAttribute('aria-pressed', x.dataset.r === RES.mode);
   $('gskip').disabled = !mission;
@@ -4009,12 +4016,12 @@ function menuUI() {
   $('ghorn').oninput = e => { setHornVol(Math.pow(1.189, +e.target.value)); $('ghornv').textContent = Math.round(hornVol * 100) + ' %'; };
   $('geng').oninput = e => { setEngVol(+e.target.value / 200); $('gengv').textContent = Math.round(ENG.vol * 200) + ' %'; };
   $('gstreet').onchange = e => { showStreet = e.target.checked; try { localStorage.setItem('sm_street', showStreet ? 1 : 0); } catch (e) { } };
-  $('gshadow').onchange = e => setShadows(e.target.checked);
+  $('gshadow').onchange = e => spielwerte(() => setShadows(e.target.checked));
   $('gtouch').onchange = e => setTouchUI(e.target.checked, true);
   $('gfs').onchange = e => setFullscreen(e.target.checked, true);
   $('gres').onclick = e => { const b = e.target.closest('button'); if (b) setRes(b.dataset.r); };
   $('gwache').onchange = e => setWacheSel(e.target.value);
-  $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; applyGfx(b.dataset.g === 'lite', true); syncMenu(); };
+  $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; spielwerte(() => applyGfx(b.dataset.g === 'lite', true)); syncMenu(); };
   $('gskip').onclick = () => { openMenu(false); newMission(); };
   if (!window.SM_PUBLIC) { $('eggrow').style.display = ''; $('geggtest').onclick = eggTest; }   // v9z14: Testlauf nur in der Testfassung
   $('grestart').onclick = e => {   // zur Sicherheit zweimal klicken
@@ -4510,7 +4517,7 @@ START.init(G);
   else { const pm = W.streets.findIndex(s => s.n === 'Prinzipalmarkt'); if (pm >= 0) { const l = W.streets[pm].l[0]; st.x = l[1]; st.z = l[2]; st.h = Math.atan2(-(l[3] - l[1]), -(l[4] - l[2])); } else resetToRoad(); }
   updateTiles(st.x, st.z); updateCam(0, true);
   $('plog').textContent = `${W.streets.filter(s => !s.x).length} Straßen geladen. Bereit.`;
-  $('go').disabled = false;
+  $('go').disabled = false; $('seinst').disabled = false; $('seinst').onclick = () => openMenu(true);
   $('revok').addEventListener('click', e => { e.preventDefault(); closeReview(); });
   $('menubtn').addEventListener('click', e => { e.currentTarget.blur(); if (W && $('start').style.display === 'none') openMenu(!menuOpen); });
   $('dsel').onclick = () => openDistMenu(true);
