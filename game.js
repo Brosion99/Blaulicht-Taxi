@@ -2991,10 +2991,6 @@ function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspie
   $('radio').classList.remove('live'); void $('radio').offsetWidth; $('radio').classList.add('live');
   updateCrew(); updateHint(true);
 }
-function atAddr(m, dS) {   // Nutzer 26.12. 19:31 Berlin ("Einsaetze koennen wieder manchmal nicht abgeschlossen werden"): die Anzeige zeigte die Nummer bis 30 m vor dem Treffpunkt
-  if (m.wache || !m.adr || dS > 45 || distToStreet(m.si, st.x, st.z) > 4) return false;
-  const a = nearestAddr(W.streets[m.si].n, st.x, st.z); return !!a && String(a[1]) === String(m.adr[0]) && Math.abs(a[2] - m.adr[1]) < 0.01 && Math.abs(a[3] - m.adr[2]) < 0.01;
-}
 function checkMission() {
   if (!mission || mission.ok) return;
   const m = mission; if (hintMode > 0) m.help = true;
@@ -3004,7 +3000,7 @@ function checkMission() {
   $('timer').textContent = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, '0')} / Soll ${Math.floor(m.par / 60)}:${String(Math.floor(m.par % 60)).padStart(2, '0')}`;
   const dS = Math.hypot(m.S[0] - st.x, m.S[1] - st.z);
   if (!m.onStreet && dS > 40 && distToStreet(m.si, st.x, st.z) < 4) { m.onStreet = true; toast(m.wache ? `${WACHE.street} – die Wache ist Hausnummer ${WACHE.nr}` : 'Richtige Straße – jetzt Hausnummer ' + m.adr[0] + ' suchen'); }
-  if (dS > m.hw + 7 && !atAddr(m, dS)) return;   // Nutzer 26.12.: auch angekommen, sobald die Strassenanzeige oben die Zielhausnummer zeigt
+  if (dS > m.hw + 7) return;
   if (Math.abs(st.v) > 2.8) { if (!m.slow) { m.slow = true; toast(m.kind === 'pickup' ? 'Anhalten zum Einsteigen' : 'Anhalten zum Aussteigen'); } return; }
   m.ok = true;
   const full = m.wache ? WACHE.label : `${W.streets[m.si].n} ${m.adr[0]}`;
