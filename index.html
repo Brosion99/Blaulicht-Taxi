@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '7c52853478a1';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = 'e8db46946576';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -161,6 +161,18 @@ body.touch .kbdonly{display:none}
 /* v9z10 (Nutzer 20.12. 17:54): Symbole statt Woerter; Kamera unten links neben Bremse/zurueck, Strasse/Hilfe/Blaulicht rechts unter dem Tempo, Funk neben dem Funkspruch */
 #tCam{right:calc(202px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:58px;height:58px;display:grid;place-items:center}
 #tCam .ic{width:36px;height:29px}
+#tempof{display:flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;margin-top:6px;padding:1px 6px;border:1px solid #3a5583;border-radius:4px;color:#c6d2e6;font:600 14px/1.1 "Barlow Condensed",sans-serif;pointer-events:auto;cursor:text}
+#tempof input{width:34px;min-height:0;margin:0;padding:0;border:0;outline:0;background:none;color:inherit;font:700 17px/1.15 "Barlow Condensed",sans-serif;text-align:center;-webkit-user-select:text;user-select:text}
+#tempof input::placeholder{color:inherit;opacity:1}
+#tempof small{display:none}
+#tempof.on,#tempof.tippt{border-color:var(--acc);color:var(--acc)}
+body.touch #tempof{position:fixed;z-index:2;right:calc(202px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));width:58px;height:36px;margin:0;padding:0;flex-direction:column;gap:0;border:2px solid rgba(255,255,255,.38);border-radius:12px;background:rgba(10,18,32,.5);color:#fff;font-size:11px;line-height:1;-webkit-tap-highlight-color:transparent}
+body.touch #tempof.on{background:rgba(31,79,160,.88);border-color:var(--acc)}
+body.touch #tempof input{width:100%;height:20px}
+/* beim Tippen oben in die Mitte, damit die Handy-Tastatur das Feld nicht verdeckt */
+body.touch #tempof.tippt{z-index:4;left:50%;right:auto;top:calc(6px + env(safe-area-inset-top));bottom:auto;transform:translateX(-50%);width:auto;height:46px;padding:0 14px;flex-direction:row;gap:10px;background:#0a1220;border-color:var(--acc);color:#fff;font-size:18px;white-space:nowrap}
+body.touch #tempof.tippt input{width:64px;height:36px;font-size:28px;color:var(--acc);border-bottom:2px solid var(--acc)}
+body.touch #tempof.tippt small{display:inline;font-size:14px;color:#9fb6dc}
 #tr2{display:none}
 body.touch.playing #tr2{display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none}
 body.touch #topr.rrow #tr2{flex-direction:row}
@@ -242,7 +254,7 @@ body.touch #start .card>#impb{order:4;margin:-6px 0 12px}
 body.touch #start .card>.scode,body.touch #start .card>#sst{order:4;margin:-4px 0 12px}
 body.touch .card h1{font-size:34px}
 body.touch #gmenu .mbody,body.touch #dlist,body.touch #start{touch-action:pan-y}
-@media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button,body.touch #tr2 button,body.touch #tF{height:36px}#tCam{right:calc(188px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:52px;height:52px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
+@media (max-height:300px){#tl,#tr{width:76px;height:76px;font-size:30px}#tr{left:calc(98px + env(safe-area-inset-left))}#tg{height:110px;width:80px}#tb{height:72px;width:80px;right:calc(102px + env(safe-area-inset-right))}#thb{width:80px;right:calc(102px + env(safe-area-inset-right))}body.touch #ta button,body.touch #tr2 button,body.touch #tF{height:36px}#tCam{right:calc(188px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:52px;height:52px}#tl,#tr,#tb,#tg{bottom:calc(8px + env(safe-area-inset-bottom))}#thb{bottom:calc(88px + env(safe-area-inset-bottom))}body.touch #tempof:not(.tippt){right:calc(188px + env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:52px}body.touch #radio .msg{font-size:12px}body.touch #note,body.touch #sub{max-width:calc(100vw - 400px)}}
 /* Startbildschirm (Nutzer 24.12.): Bedienfeld links, dahinter die Kamerafahrt am Prinzipalmarkt */
 #start{display:block;overflow:hidden;padding:0;background:linear-gradient(90deg,rgba(5,9,18,.86) 0,rgba(5,9,18,.62) 30%,rgba(5,9,18,0) 58%)}
 #start.laedt{background:#0b1220}
@@ -289,7 +301,7 @@ body.hm #gmenu .nurspiel{display:none}
 <canvas id="c"></canvas>
 <div id="radio" class="hud"><div class="lbl"><span>Funk · Leitstelle Münster</span><span id="rsum"></span><span id="timer"></span></div><div class="msg" id="msg">Warte auf Einsatz …</div></div>
 <div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
-<div id="dash" class="hud"><div id="dnow"></div><div id="dmode">DRIFT</div><div id="spdrow"><div id="lim" title="Tempolimit laut Karte"></div><div id="spd">0 <small>km/h</small></div></div></div>
+<div id="dash" class="hud"><div id="dnow"></div><div id="dmode">DRIFT</div><div id="spdrow"><div id="lim" title="Tempolimit laut Karte"></div><div id="spd">0 <small>km/h</small></div></div><label id="tempof" title="Höchsttempo in km/h eintippen (bis 200), leer = aus">Tempomat<input id="tempo" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="aus" aria-label="Höchsttempo in km/h, bis 200, leer = aus"><small>km/h, leer = aus</small></label></div>
 <div id="street" class="hud"></div>
 <div id="keys" class="hud"><kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus · <kbd>H</kbd> Martinshorn · <span class="solo"><kbd>T</kbd> Hilfe · </span><kbd>F</kbd> Funk wiederholen · <kbd>M</kbd> Karte · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf Straße · <kbd>B</kbd> Rückblick · <kbd>X</kbd> <span class="solo">neuer Einsatz</span><span class="nurmp">aufgeben</span> · <kbd>Esc</kbd> Menü</div>
 <div id="hint" class="hud" aria-label="Richtung zum Einsatzort"><div id="harr"><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1 25 15h-7v14H8V15H1z" fill="#ffd23f" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg></div><span id="hdist"></span></div>
@@ -345,7 +357,7 @@ body.hm #gmenu .nurspiel{display:none}
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (bis 200, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
