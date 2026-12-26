@@ -412,7 +412,7 @@ export const MP = {
     const Z = el('div'); Z.id = 'mpzu'; const a = el('button', '', '◀'), n = el('span'), b = el('button', '', '▶'), c = el('button', '', 'Eigener Wagen'); a.setAttribute('aria-label', 'Vorheriger Spieler'); b.setAttribute('aria-label', 'Nächster Spieler'); n.id = 'mpzun'; Z.append(a, n, b, c); document.body.append(Z);
     for (const [k, f] of [[a, () => zuschauen(naechster(-1))], [b, () => zuschauen(naechster(1))], [c, () => zuschauen(null)]]) { k.type = 'button'; k.addEventListener('click', () => { f(); k.blur(); }); }
     // Startbildschirm: Name, Raum öffnen, beitreten, Lobby (Markup in index.html)
-    const nm = $('spname'); nm.value = lies('sm_name', ''); nm.oninput = () => merke('sm_name', nm.value.trim().slice(0, 16));
+    const nm = $('spname'); if (!nm.value) nm.value = lies('sm_name', ''); nm.oninput = () => merke('sm_name', nm.value.trim().slice(0, 16));
     const ci = $('mpcodein'); ci.oninput = () => { ci.value = ci.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }; for (const x of [nm, ci]) x.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && x === ci) $('mpbei').click(); });
     const name = () => { if (nm.value.trim()) return true; melde('Bitte zuerst deinen Namen eintragen.', true); nm.focus(); return false; };
     $('mpneu').onclick = () => { if (name()) verbinde(neuerCode(), true); };
