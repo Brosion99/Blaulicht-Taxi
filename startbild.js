@@ -1,6 +1,7 @@
 // Startbildschirm (Nutzer 24.12.2026): Streifenwagen am Prinzipalmarkt vor St. Lamberti, langsame Kamerafahrten von unten um den Wagen.
 // Nutzt die echte Spielstadt; Licht, Himmel und Requisiten gelten nur hier und werden beim Losfahren zurückgenommen.
 import * as THREE from 'three';
+import { MUSIK } from './musik.js';
 const AUTO = { x: 1.6, z: 58, h: 3.72 }, TURM = { x: 24, z: -45 };
 const RICHT = Math.atan2(TURM.x - AUTO.x, AUTO.z - TURM.z);   // vom Wagen zur Kirche (0 = Norden, positiv = Osten)
 const weich = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
@@ -12,13 +13,13 @@ const FAHRTEN = [
 ];
 export const START = {
   an: false, seite: 'start', t: 0, grp: null, alt: null, G: null,
-  init(G) { this.G = G; for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => this.zeige(b.dataset.zu)); },
+  init(G) { this.G = G; MUSIK.init(); MUSIK.start(); for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => this.zeige(b.dataset.zu)); },
   zeige(s) {
     this.seite = s; for (const d of document.querySelectorAll('#start .sseite')) d.hidden = d.dataset.s !== s;
     const m = document.getElementById('mpmeld'); if (m && s !== 'lobby') m.textContent = ''; const p = document.getElementById('spanel'); if (p) p.scrollTop = 0;
   },
   beginnen() {
-    const { G } = this, { st, car, scene, sun, camera } = G; if (this.an) return; this.an = true; this.t = 0; this.f0 = -1; this.bereit = false;
+    const { G } = this, { st, car, scene, sun, camera } = G; if (this.an) return; this.an = true; MUSIK.start(); this.t = 0; this.f0 = -1; this.bereit = false;
     Object.assign(st, { x: AUTO.x, z: AUTO.z, h: AUTO.h, th: AUTO.h, v: 0, steer: 0, slip: 0, pitch: 0, y: 0 }); car.position.set(AUTO.x, 0.08, AUTO.z); car.rotation.set(0, AUTO.h, 0); car.visible = true;
     for (const w of car.userData.wheels.slice(0, 2)) w.rotation.y = 0.32;
     const hemi = scene.children.find(o => o.isHemisphereLight), U = G.sky.material.uniforms;
@@ -31,7 +32,7 @@ export const START = {
     G.renderer.domElement.style.opacity = 0; document.getElementById('sladen').classList.add('fertig'); document.getElementById('start').classList.remove('laedt'); G.kacheln();
   },
   enden() {
-    if (!this.an) return; this.an = false; const { G, alt: a } = this, { scene, sun, camera } = G, U = G.sky.material.uniforms;
+    MUSIK.stop(); if (!this.an) return; this.an = false; const { G, alt: a } = this, { scene, sun, camera } = G, U = G.sky.material.uniforms;
     scene.remove(this.grp); camera.clearViewOffset(); camera.fov = a.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     sun.color.copy(a.sunC); sun.intensity = a.sunI; sun.castShadow = a.schatten; Object.assign(sun.shadow.camera, { left: a.sc.left, right: a.sc.right, top: a.sc.top, bottom: a.sc.bottom, near: a.sc.near, far: a.sc.far }); sun.shadow.camera.updateProjectionMatrix();
     a.hemi.color.copy(a.hC); a.hemi.groundColor.copy(a.hG); a.hemi.intensity = a.hI; U.top.value.copy(a.top); U.hor.value.copy(a.hor); U.sd.value.copy(a.sd); scene.fog.color.copy(a.fog); scene.fog.near = a.nah;
