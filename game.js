@@ -2921,7 +2921,7 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
 // v9z34 (Nutzer 24.12. 06:18 Berlin, Spielstaende): nach jedem Einsatz und an der Wache automatisch speichern (localStorage sm_save, nur auf
 // diesem Geraet; App-Updates ueberschreiben es nicht). Im Startbildschirm "Weiterspielen" (eigener Knopf #cont, Funktion continueGame).
 const SAVE_KEY = 'sm_save';
-function curSave() { return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign, x: +st.x.toFixed(1), z: +st.z.toFixed(1), h: +st.h.toFixed(3), wsel: WSEL }; }
+function curSave() { return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign, x: +st.x.toFixed(1), z: +st.z.toFixed(1), y: +st.y.toFixed(2), h: +st.h.toFixed(3), wsel: WSEL }; }
 function saveGame() { if (MP.on) return; /* der Spielstand gehört zum Einzelspieler */ try { localStorage.setItem(SAVE_KEY, JSON.stringify(curSave())); } catch (e) { } }
 function loadSave() { try { const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return g && g.v === 1 && Number.isFinite(g.x) ? g : null; } catch (e) { return null; } }
 function startPlay() {   // gemeinsamer Start fuer "Dienst beginnen", "Weiterspielen" und Mehrspieler
@@ -2947,7 +2947,10 @@ function applySave(g, live) {
   $('score').textContent = score; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`;
   if (!live) startPlay();
   st.x = g.x; st.z = g.z; st.h = g.h || 0; st.v = 0; st.steer = 0; updateTiles(st.x, st.z);
-  st.y = LEVG.size ? surfAt(st.x, st.z, -1e3) : 0; st.vy = 0; updateDensity(st.x, st.z); updateCam(0, true); rewarm(); updateCrew(); updateHint(true);
+  const hatY = Number.isFinite(g.y);   // v9z37: Hoehe mitspeichern; ohne sie (alter Stand, Code) lag der Wagen unter einer Bruecke statt darauf
+  st.y = LEVG.size ? surfAt(st.x, st.z, hatY ? g.y + 0.5 : -1e3) : 0; st.vy = 0;
+  if (LEVG.size && !hatY && surfAt(st.x, st.z, 1e3) - surfAt(st.x, st.z, -1e3) >= 0.5) resetToRoad();
+  updateDensity(st.x, st.z); updateCam(0, true); rewarm(); updateCrew(); updateHint(true);
   toast(`Weiter: ${score} Punkte, ${done} Einsätze`); schedule(1800);
 }
 function initContinue() {
@@ -4253,10 +4256,43 @@ function showReview(r) {
   if (full) $('revok').focus({ preventScroll: true });
 }
 function rewarm() { TRAFFIC.warm = false; PEDS.warm = false; BIKES.warm = false; if (DENS.refA) updateDensity(st.x, st.z); }
+// v9z37: R setzte den Wagen auf die Mitte des naechsten Strassenstuecks und dort auf die OBERSTE Flaeche. Lag die Mitte unter einer Bruecke,
+// stand man quer auf der Bruecke zwischen den Gelaendern (Kreuz Muenster-Sued, Am Rueschhaus, A 1) oder in einer Schranke fest, und R fuehrte
+// immer wieder dorthin. Jetzt wie beim Teleport: naechster Strassenpunkt ohne Bruecke darueber/darunter, an dem der Wagen frei steht.
+function carFits(x, z, h) {
+  const y = LEVG.size ? surfAt(x, z, 1e3) : 0;
+  for (const off of [1.45, 0, -1.45]) {
+    const px = x - Math.sin(h) * off, pz = z - Math.cos(h) * off;
+    if (LEVG.size && Math.abs(surfAt(px, pz, y + 0.9) - y) > 0.6) return false;
+    if (collide({ x: px, z: pz }, 1.0) || (LEVG.size && collide3({ x: px, z: pz }, 1.0, y + 0.5))) return false;
+  }
+  return true;
+}
+function freeRoadSpot(x, z, h0, frei) {
+  const cand = []; const n = Math.ceil(400 / SC), a = Math.floor(x / SC), b = Math.floor(z / SC);
+  for (let i = a - n; i <= a + n; i++) for (let j = b - n; j <= b + n; j++) {
+    const g = segGrid.get(i * 100000 + j); if (!g) continue;
+    for (const s of g) { const d = segDist(x, z, s); if (d < 400) cand.push([d, s]); }
+  }
+  cand.sort((p, q) => p[0] - q[0]);
+  for (const [, s] of cand.slice(0, 80)) {
+    const dx = s[3] - s[1], dz = s[4] - s[2], L2 = dx * dx + dz * dz || 1, t0 = Math.max(0, Math.min(1, ((x - s[1]) * dx + (z - s[2]) * dz) / L2));
+    let h = Math.atan2(-dx, -dz); if (Math.cos(h - h0) < 0) h += Math.PI;   // Fahrtrichtung beibehalten
+    for (const t of [t0, 0.5, 0.25, 0.75, 0.1, 0.9]) {
+      const px = s[1] + t * dx, pz = s[2] + t * dz;
+      if (LEVG.size && surfAt(px, pz, 1e3) - surfAt(px, pz, -1e3) >= 0.5) continue;
+      if (frei && !carFits(px, pz, h)) continue;
+      return [s, px, pz, h];
+    }
+  }
+  return null;
+}
 function resetToRoad() {
-  const s = nearestStreet(st.x, st.z, 400); if (!s) return;
-  st.x = (s[1] + s[3]) / 2; st.z = (s[2] + s[4]) / 2; st.h = Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])); st.v = 0;
-  st.y = LEVG.size ? surfAt(st.x, st.z, 1e3) : 0; st.vy = 0;
+  const f = freeRoadSpot(st.x, st.z, st.h, true) || freeRoadSpot(st.x, st.z, st.h, false);
+  if (f) { st.x = f[1]; st.z = f[2]; st.h = f[3]; }
+  else { const s = nearestStreet(st.x, st.z, 400); if (!s) return; st.x = (s[1] + s[3]) / 2; st.z = (s[2] + s[4]) / 2; st.h = Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])); }
+  st.y = LEVG.size ? surfAt(st.x, st.z, 1e3) : 0;
+  Object.assign(st, { v: 0, vy: 0, steer: 0, th: st.h, slip: 0, drift: 0, pitch: 0 });
   rewarm();
 }
 
