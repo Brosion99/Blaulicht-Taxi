@@ -2,6 +2,7 @@
 // Diese Datei enthält Verbindung, Lobby, Anzeige, die anderen Streifenwagen und den gemeinsamen Verkehr. game.js ruft nur wenige Stellen
 // auf (Objekt MP) und reicht über MP.init(G) herein, was hier gebraucht wird. Raum-Server: server/worker.js.
 import * as THREE from 'three';
+import { START } from './startbild.js';
 
 const SERVER = window.SM_MP_URL || 'wss://mehrspieler-test.blaulicht-taxi.workers.dev';
 export const FARBEN = [['Rot', '#ff5252'], ['Blau', '#4d9dff'], ['Gelb', '#ffd23f'], ['Grün', '#45d67b'], ['Orange', '#ff9433'], ['Violett', '#b98aff'], ['Türkis', '#2fd9d9'], ['Pink', '#ff7ac8']];
@@ -79,7 +80,7 @@ function raumStand(m) {
   for (const id of bilder.keys()) if (!spieler(id)) bilder.delete(id);
   for (const id of ANDERE.keys()) { const p = spieler(id); if (!p || !p.da) weg(id); }
   if (ersterStand) { lobbyZeigen(true); melde(''); }
-  if (m.phase === 'lobby') { lobby(); anzeige(true); return; }
+  if (m.phase === 'lobby') { START.wagen(m.spieler.filter(p => p.da).length); lobby(); anzeige(true); return; }
   if (!MP.on) betreten();
   const r = m.runde, s = selbst();
   if (m.phase === 'fahrt' && r && s && AN.rnr !== r.nr) {
@@ -97,7 +98,7 @@ function betreten() {   // aus der Lobby in die Stadt
 function verlassen(text) {
   gewollt = false; clearTimeout(wiederT); if (ws) { sende({ t: 'tschuess' }); const w = ws; ws = null; try { w.close(); } catch (e) { } }
   zuschauen(null); ergebnis(false); for (const id of [...ANDERE.keys()]) weg(id); hornStumm();
-  const war = MP.on; MP.on = false; raum = null; ich = 0; AN.m = null; AN.rnr = 0; UHR.da = false; UHR.best = 1e9; bilder.clear();
+  const war = MP.on; MP.on = false; raum = null; ich = 0; START.wagen(1); AN.m = null; AN.rnr = 0; UHR.da = false; UHR.best = 1e9; bilder.clear();
   document.body.classList.remove('mp'); lobbyZeigen(false); anzeige(true); if (war) { VK.zuruecksetzen(); G.mpEnde(AN.zurueck); } melde(text || '', !!text);
 }
 
@@ -146,11 +147,11 @@ function schildMalen(a, p) {
 }
 function lichtBauen(a) {
   if (!LICHT.geo) LICHT.geo = new THREE.BoxGeometry(0.62, 0.09, 0.3);
-  const g = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(LICHT.geo, new THREE.MeshBasicMaterial({ color: '#5b86ff', transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(s * 0.43, 2.07, -0.75); g.add(m); }
+  const g = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(LICHT.geo, new THREE.MeshBasicMaterial({ color: '#5b86ff', transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(s * 0.43, 2.035, 0.02); g.add(m); }
   G.scene.add(g); a.licht = g;
 }
 function andere(dt, t) {
-  if (!INST) INST = G.polizeiInstanzen(KAP);
+  if (!INST) INST = G.polInst = G.polInst || G.polizeiInstanzen(KAP);   // dieselben Wagen wie im Startbild
   const st = G.st, cam = G.camera, jetzt = uhr(), r = raum.runde, zu = raum.phase === 'fahrt' && r && jetzt < r.sicht; let n = 0, horn = 1e9;
   for (const a of ANDERE.values()) {
     const p = spieler(a.id); if (!p) continue; zwischen(a, jetzt - 200);

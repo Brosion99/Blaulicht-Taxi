@@ -4,6 +4,16 @@ import * as THREE from 'three';
 import { MUSIK } from './musik.js';
 const AUTO = { x: 1.6, z: 58, h: 3.72 }, TURM = { x: 24, z: -45 };
 const RICHT = Math.atan2(TURM.x - AUTO.x, AUTO.z - TURM.z);   // vom Wagen zur Kirche (0 = Norden, positiv = Osten)
+// Weitere Streifenwagen, wenn Spieler dem Raum beitreten: V-Formation hinter dem ersten. zur = Meter Richtung Kirche, quer = Meter nach rechts (vom Betrachter), h = Fahrtrichtung
+const ACHSE = [0.36, -0.933], FORM = [
+  { zur: 5.6, quer: 3.3 }, { zur: 5.9, quer: -3.2 }, { zur: 11.6, quer: 4.2 }, { zur: 12.2, quer: -3.2 },
+  { zur: 14.0, quer: 0.5 }, { zur: 19.4, quer: 2.9 }, { zur: 19.6, quer: -2.2 }
+].map(f => ({ x: AUTO.x + ACHSE[0] * f.zur - ACHSE[1] * f.quer, z: AUTO.z + ACHSE[1] * f.zur + ACHSE[0] * f.quer, h: 3.27 }));
+export const WAGEN_MAX = 1;   // so viele Streifenwagen stehen höchstens im Bild (bis zu 8 möglich; 1 = nur der erste, bis der Nutzer die Höchstzahl gewählt hat)
+const blitz = ph => [ph < 110 || (ph > 190 && ph < 300), ph > 550 && (ph < 660 || (ph > 740 && ph < 850))];   // Doppelblitz links/rechts im Wechsel
+const Z0 = 5.14 / 2, LEUCHTEN = [[0.43, 2.05, Z0 - 2.74, 1.3, true], [0.43, 2.05, Z0 - 2.36, 1.3, true], [0.36, 0.905, Z0 - 5.12, 0.5, true], [0.74, 1.96, Z0 - 0.1, 0.6, false]];   // Lage wie in makeCar: x, y, z, Größe des Scheins, Seite wie der Balken
+const DREH = 0.45;   // im Raum steht der erste Wagen um so viel gerader
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _1 = new THREE.Vector3(1, 1, 1);
 const weich = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 // Einstellungen: w = Winkel um den Wagen (0 = Kirche genau dahinter), r = Abstand, y = Kamerahöhe, zy = Höhe des Blickpunkts, k = Blick zwischen Wagen (0) und Kirche (1), f = Brennweite als Öffnungswinkel
 const FAHRTEN = [
@@ -12,7 +22,7 @@ const FAHRTEN = [
   { d: 15, a: { w: -30, r: 9.5, y: 2.6, zy: 9, k: 0.4, f: 56 }, b: { w: 10, r: 6.6, y: 0.5, zy: 10, k: 0.45, f: 64 } }
 ];
 export const START = {
-  an: false, seite: 'start', t: 0, grp: null, alt: null, G: null,
+  an: false, seite: 'start', t: 0, grp: null, alt: null, G: null, dazu: [], kol: null, weit: 0, frist: 0,
   init(G) { this.G = G; MUSIK.init(); MUSIK.start(); for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => this.zeige(b.dataset.zu)); },
   zeige(s) {
     this.seite = s; for (const d of document.querySelectorAll('#start .sseite')) d.hidden = d.dataset.s !== s;
@@ -29,14 +39,55 @@ export const START = {
     hemi.color.set('#cfdcf5'); hemi.groundColor.set('#8a7460'); hemi.intensity = 2.1; U.top.value.setStyle('#4f86cf', THREE.LinearSRGBColorSpace); U.hor.value.setStyle('#ffe3c2', THREE.LinearSRGBColorSpace); U.sd.value.copy(sd); scene.fog.color.set('#f3dcc2'); scene.fog.near = 220;
     if (!G.GFX.lite) sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 100, far: 700 }); sun.shadow.camera.updateProjectionMatrix();
     if (!this.grp) this.requisiten(); scene.add(this.grp); this.material();
-    G.renderer.domElement.style.opacity = 0; document.getElementById('sladen').classList.add('fertig'); document.getElementById('start').classList.remove('laedt'); G.kacheln();
+    G.renderer.domElement.style.opacity = 0; document.getElementById('start').classList.remove('laedt'); G.kacheln();
+    this.sperre(true); clearTimeout(this.frist); this.frist = setTimeout(() => this.sperre(false), 15000);   // lädt das Bild nicht, geht es trotzdem weiter
+  },
+  sperre(zu) {   // Einzelspieler/Mehrspieler erst freigeben, wenn das Startbild steht (Nutzer 26.12.)
+    if (!zu) clearTimeout(this.frist);
+    for (const b of document.querySelectorAll('#start [data-s=start] [data-zu]')) b.disabled = zu; document.getElementById('sladen').classList.toggle('fertig', !zu);
   },
   enden() {
     MUSIK.stop(); if (!this.an) return; this.an = false; const { G, alt: a } = this, { scene, sun, camera } = G, U = G.sky.material.uniforms;
-    scene.remove(this.grp); camera.clearViewOffset(); camera.fov = a.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    scene.remove(this.grp); this.dazu.length = 0; this.weit = 0; if (G.polInst) for (const im of G.polInst) im.count = 0; camera.clearViewOffset(); camera.fov = a.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     sun.color.copy(a.sunC); sun.intensity = a.sunI; sun.castShadow = a.schatten; Object.assign(sun.shadow.camera, { left: a.sc.left, right: a.sc.right, top: a.sc.top, bottom: a.sc.bottom, near: a.sc.near, far: a.sc.far }); sun.shadow.camera.updateProjectionMatrix();
     a.hemi.color.copy(a.hC); a.hemi.groundColor.copy(a.hG); a.hemi.intensity = a.hI; U.top.value.copy(a.top); U.hor.value.copy(a.hor); U.sd.value.copy(a.sd); scene.fog.color.copy(a.fog); scene.fog.near = a.nah;
     for (const w of G.car.userData.wheels.slice(0, 2)) w.rotation.y = 0; this.licht(0, true); G.renderer.domElement.style.opacity = 1; this.material();
+  },
+  leuchten(g, dy = 0, kasten = false) {   // Lichtschein an allen Blaulichtern eines Wagens: Dachbalken, Kühlergrill, Heck; zwei Gruppen im Wechsel
+    if (!this.schein) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), v = x.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, 'rgba(225,235,255,1)'); v.addColorStop(0.22, 'rgba(110,150,255,.85)'); v.addColorStop(0.55, 'rgba(50,95,255,.28)'); v.addColorStop(1, 'rgba(30,70,255,0)'); x.fillStyle = v; x.fillRect(0, 0, 64, 64);
+      this.schein = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false }); this.lampe = new THREE.MeshBasicMaterial({ color: '#7ea2ff', toneMapped: false }); this.balken = new THREE.BoxGeometry(0.62, 0.09, 0.3); }
+    const L = [[], []];
+    for (const s of [-1, 1]) for (const [x, y, z, gr, seite] of LEUCHTEN) { const q = new THREE.Sprite(this.schein); q.position.set(s * x, y + dy, z); q.scale.setScalar(gr); q.renderOrder = 4; g.add(q); L[(s > 0) === seite ? 1 : 0].push(q); }
+    if (kasten) for (const s of [-1, 1]) { const m = new THREE.Mesh(this.balken, this.lampe); m.position.set(s * 0.43, 2.035, Z0 - 2.55); g.add(m); L[s > 0 ? 1 : 0].push(m); }
+    return L;
+  },
+  wagen(n) {   // n Spieler im Raum: der erste Wagen steht immer, die anderen fahren von hinten in die Formation
+    n = Math.max(0, Math.min(WAGEN_MAX, n) - 1); if (!n && !this.dazu.length) return;
+    if (this.dazu.length > n) this.dazu.length = n;
+    while (this.dazu.length < n) this.dazu.push({ ...FORM[this.dazu.length], t: -0.35 * (n - this.dazu.length - 1) });
+  },
+  kolonne(dt) {
+    const { G, dazu } = this, ziel = [0, 0.55, 0.7, 0.85, 0.95][Math.min(4, dazu.length)] + (dazu.length > 4 ? 0.05 : 0); this.weit = dt ? this.weit + (ziel - this.weit) * Math.min(1, dt * 0.9) : ziel; if (this.weit < 0.002) this.weit = 0;
+    const d = -(this.drehung ?? DREH) * weich(Math.min(1, this.weit / 0.55)); this.erster.rotation.y = d; G.st.h = G.st.th = AUTO.h + d; G.car.rotation.y = AUTO.h + d;
+    if (!dazu.length && !this.kol) return;
+    if (!this.kol) {
+      G.polInst = G.polInst || G.polizeiInstanzen(8); this.kol = [];
+      for (let i = 0; i < FORM.length; i++) {
+        const k = new THREE.Group(), s = this.schatten.clone(); s.position.set(0, 0.035, 0); k.add(s);
+        k.blitz = this.leuchten(k, 0, true); this.grp.add(k); this.kol.push(k);
+      }
+      this.material();
+    }
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.kol.forEach((k, i) => {
+      const f = dazu[i]; k.visible = !!f; if (!f) return; f.t = still ? 9 : f.t + dt;
+      const u = Math.max(0, Math.min(1, f.t / 2.6)), w = 1 - (1 - u) * (1 - u), v = 1 - w, fx = -Math.sin(f.h), fz = -Math.cos(f.h);   // Bogen (quadratische Bézierkurve), rollt sanft aus
+      const cx = f.x - fx * 6, cz = f.z - fz * 6, ax = cx + ACHSE[0] * 16, az = cz + ACHSE[1] * 16;
+      const x = v * v * ax + 2 * v * w * cx + w * w * f.x, z = v * v * az + 2 * v * w * cz + w * w * f.z, dx = v * (cx - ax) + w * (f.x - cx), dz = v * (cz - az) + w * (f.z - cz);
+      k.position.set(x, 0.08, z); k.rotation.y = Math.atan2(-dx, -dz); _m.compose(_p.copy(k.position), _q.setFromAxisAngle(_y, k.rotation.y), _1); for (const im of G.polInst) im.setMatrixAt(i, _m);
+      const ph = (this.t * 1000 + 190 * (i + 1)) % 1100; const [a, b] = blitz(ph); for (const q of k.blitz[0]) q.visible = a; for (const q of k.blitz[1]) q.visible = b;
+    });
+    for (const im of G.polInst) { im.count = dazu.length; im.instanceMatrix.needsUpdate = true; }
   },
   material() { this.G.scene.traverse(o => { if (o.material && !o.isSprite) for (const m of [].concat(o.material)) m.needsUpdate = true; }); },   // Schatten an/aus und neue Lichter brauchen neue Shader
   requisiten() {
@@ -44,12 +95,13 @@ export const START = {
     const M = (geo, mat, x, y, z, p = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
     // weicher Schatten unter dem Wagen
     const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.filter = 'blur(12px)'; x.fillStyle = 'rgba(0,0,0,.8)'; x.fillRect(26, 26, 76, 204);
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 6.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); b.rotation.set(-Math.PI / 2, 0, AUTO.h, 'YXZ'); b.rotation.set(-Math.PI / 2, 0, 0); const bg = new THREE.Group(); bg.position.set(AUTO.x, 0.115, AUTO.z); bg.rotation.y = AUTO.h; bg.add(b); g.add(bg);
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 6.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); b.rotation.set(-Math.PI / 2, 0, AUTO.h, 'YXZ'); b.rotation.set(-Math.PI / 2, 0, 0); this.schatten = b; const bg = new THREE.Group(); bg.position.set(AUTO.x, 0.115, AUTO.z); bg.rotation.y = AUTO.h; bg.add(b); g.add(bg);
+    this.erster = new THREE.Group(); this.erster.position.set(AUTO.x, 0, AUTO.z); g.add(this.erster); this.erster.add(bg); bg.position.set(0, 0.115, 0); this.lampen = this.leuchten(bg, -0.035);   // dreht sich mit dem Wagen
     // zwei Kollegen am Wagen
     const fx = -Math.sin(AUTO.h), fz = -Math.cos(AUTO.h), rx = Math.cos(AUTO.h), rz = -Math.sin(AUTO.h);
     this.leute = [];
     for (const [a, q, h, o] of [[3.0, -1.35, 0.25, { hair: '#4a3423', hs: 'short', skin: '#f1c9a5' }], [-1.9, 1.75, -1.2, { hair: '#c9b28a', hs: 'tail', skin: '#f5d6bd' }]]) {
-      const f = G.makeFigure({ top: G.UNI.top, pants: G.UNI.pants, officer: true, cap: false, ...o }); f.position.set(AUTO.x + fx * a + rx * q, 0.09, AUTO.z + fz * a + rz * q); f.rotation.y = AUTO.h + h; g.add(f); this.leute.push(f);
+      const f = G.makeFigure({ top: G.UNI.top, pants: G.UNI.pants, officer: true, cap: false, ...o }); f.position.set(fx * a + rx * q, 0.09, fz * a + rz * q); f.rotation.y = AUTO.h + h; this.erster.add(f); this.leute.push(f);
     }
     // Straßencafé: Tische, Stühle, Schirme vor den Bogengängen
     const holz = L('#6b4a30'), stahl = L('#3a3d42'), tuch = [L('#f1e8d6', { side: THREE.DoubleSide }), L('#8f2f2c', { side: THREE.DoubleSide })];
@@ -80,23 +132,26 @@ export const START = {
     for (const [a, z] of [[-7.4, 57], [13.5, 50]]) { const p = new THREE.PointLight('#ffb566', 26, 13, 1.7); p.position.set(a, 2.6, z); g.add(p); }
   },
   licht(t, aus) {   // ruhiger Doppelblitz
-    const ud = this.G.car.userData, ph = t % 1500, a = !aus && (ph < 90 || (ph > 170 && ph < 260)), b = !aus && ph > 750 && (ph < 840 || (ph > 920 && ph < 1010));
-    for (const [m, on] of [[ud.lA, a], [ud.lB, b], [ud.rA, b], [ud.rB, a]]) m.material.emissive.set(on ? '#3d6bff' : '#000'); if (this.blau) this.blau.intensity = a || b ? 42 : 0;
+    const ud = this.G.car.userData, [a, b] = aus ? [false, false] : blitz(t % 1100);
+    if (this.lampen) { for (const q of this.lampen[0]) q.visible = a; for (const q of this.lampen[1]) q.visible = b; }
+    for (const [m, on] of [[ud.lA, a], [ud.lB, b], [ud.rA, b], [ud.rB, a]]) m.material.emissive.set(on ? '#8fb0ff' : '#000'); if (this.blau) this.blau.intensity = a || b ? 42 : 0;
   },
   bild(dt, t) {
-    const { G } = this; if (!this.bereit) { if (G.kachelBereit(AUTO.x, AUTO.z) && G.kachelBereit(TURM.x, TURM.z)) { this.bereit = true; this.t = 0; this.material(); } else return; }
+    const { G } = this; if (!this.bereit) { if (G.kachelBereit(AUTO.x, AUTO.z) && G.kachelBereit(TURM.x, TURM.z)) { this.bereit = true; this.t = 0; this.material(); this.sperre(false); } else { const l = document.getElementById('plog'), x = 'Lade Prinzipalmarkt …'; if (l && l.textContent !== x) l.textContent = x; return; } }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) dt = 0; this.t += dt;
     for (const v of this.voegel) { const w = this.t * 0.42 + v.p, r = v.r0 + Math.sin(this.t * 0.3 + v.p * 9) * 3; v.v.position.set(TURM.x - 12 + Math.sin(w) * r, v.y + Math.sin(w * 2.3) * 2.5, TURM.z + 34 + Math.cos(w) * r); v.v.rotation.set(0, w - Math.PI / 2 + Math.PI, 0.25); const f = Math.sin(this.t * 13 + v.p * 40) * 0.75; v.l.rotation.z = -f; v.r.rotation.z = f; }
+    this.kolonne(dt);
     this.boden.forEach((b, i) => { const p = Math.sin(this.t * 2.2 + i * 1.7); b.rotation.x = p > 0.6 ? -(p - 0.6) * 1.5 : 0; });
     this.leute.forEach((f, i) => { f.rotation.z = Math.sin(this.t * 0.8 + i * 2) * 0.012; const h = f.userData.head; if (h) h.rotation.y = Math.sin(this.t * 0.45 + i * 1.9) * 0.4; });
   },
   kamera() {
     const { G } = this, c = G.camera, cv = G.renderer.domElement; let ges = 0; for (const f of FAHRTEN) ges += f.d; let t = this.t % ges, i = 0; while (t > FAHRTEN[i].d) t -= FAHRTEN[i++].d;
-    const F = FAHRTEN[i], u = mix(t / F.d, weich(t / F.d), 0.5), { a, b } = F, hoch = innerWidth < innerHeight, w = mix(a.w, b.w, u) * (hoch ? 0.4 : 1) * Math.PI / 180 + RICHT, r = mix(a.r, b.r, u) * (hoch ? 1.5 : 1), y = mix(a.y, b.y, u), k = mix(a.k, b.k, u);
+    const F = FAHRTEN[i], u = mix(t / F.d, weich(t / F.d), 0.5), { a, b } = F, hoch = innerWidth < innerHeight, ww = mix(a.w, b.w, u) * (hoch ? 0.4 : 1) * Math.PI / 180 + RICHT; let w = ww, r = mix(a.r, b.r, u) * (hoch ? 1.5 : 1), y = mix(a.y, b.y, u), k = mix(a.k, b.k, u);
+    if (this.weit) { const q = this.weit; w = RICHT + (w - RICHT) * (1 - 0.55 * q) + 0.2 * q; r += 4.6 * q + (1 - weich(Math.min(1, r / 9))) * 3 * q; y += 2.7 * q; }   // mehrere Wagen: Kamera weiter weg und höher, sonst verdeckt der erste die anderen
     const px = AUTO.x - Math.sin(w) * r, pz = AUTO.z + Math.cos(w) * r; c.position.set(px, y, pz);
     // Blickrichtung zwischen Wagen und Turm, damit beide im Bild bleiben
     const wa = Math.atan2(AUTO.x - px, pz - AUTO.z), wt = Math.atan2(TURM.x - px, pz - TURM.z), az = wa + Math.atan2(Math.sin(wt - wa), Math.cos(wt - wa)) * k;
-    c.lookAt(px + Math.sin(az) * 40, mix(a.zy, b.zy, u), pz - Math.cos(az) * 40);
+    c.lookAt(px + Math.sin(az) * 40, mix(a.zy, b.zy, u) - 3.4 * this.weit, pz - Math.cos(az) * 40);
     c.fov = mix(a.f, b.f, u) + (hoch ? 8 : 0); c.aspect = innerWidth / innerHeight; const W = innerWidth, H = innerHeight;   // Motiv neben das Bedienfeld rücken
     if (hoch) c.setViewOffset(W, H, 0, H * 0.2, W, H); else c.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); c.updateProjectionMatrix();
     for (const m of this.wolken) { const q = m.userData.az + RICHT + this.t * 0.0012; m.position.set(px + Math.sin(q) * 1500, m.userData.hh, pz - Math.cos(q) * 1500); }
