@@ -4350,8 +4350,10 @@ function loop(t) {
   if (sky) sky.position.copy(camera.position);
   if (sun.castShadow && !START.an) { const sx = Math.round(st.x / 4) * 4, sz = Math.round(st.z / 4) * 4; sun.position.set(sx - 300, 600, sz + 200); sun.target.position.set(sx, 0, sz); sun.target.updateMatrixWorld(); }
   const ud = car.userData, ph = t % 600, on = siren && (ph < 70 || (ph > 140 && ph < 210)), on2 = siren && ph > 300 && (ph < 370 || (ph > 440 && ph < 510));
-  ud.lA.material.emissive.set(on ? '#3d6bff' : '#000'); ud.lB.material.emissive.set(on2 ? '#3d6bff' : '#000');
-  ud.rA.material.emissive.set(on2 ? '#3d6bff' : '#000'); ud.rB.material.emissive.set(on ? '#3d6bff' : '#000');
+  if (!START.an) {   // im Startbild schaltet START.licht die Leuchten
+    ud.lA.material.emissive.set(on ? '#3d6bff' : '#000'); ud.lB.material.emissive.set(on2 ? '#3d6bff' : '#000');
+    ud.rA.material.emissive.set(on2 ? '#3d6bff' : '#000'); ud.rB.material.emissive.set(on ? '#3d6bff' : '#000');
+  }
   if (sirenNode) sirenNode.lp.frequency.value = camMode === 1 ? 2600 : 6500;   // im Wagen gedaempft
   if (tileErr && !loop.warned) { loop.warned = true; toast('Kartenteile konnten nicht geladen werden'); }
   const kmh = Math.round(Math.abs(st.v) * 3.6); $('spd').firstChild.textContent = kmh + ' ';
