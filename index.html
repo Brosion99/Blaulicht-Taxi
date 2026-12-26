@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '086c7ecc67c3';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = 'd63200b976f8';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -359,7 +359,7 @@ body.hm #gmenu .nurspiel{display:none}
 <h1>Blaulicht-Taxi</h1>
 <div class="sseite" data-s="start">
 <p class="slead">Streife in ganz Münster. Ohne Navi, nur mit Ortskenntnis.</p>
-<label class="sfeld" for="spname">Dein Name<input id="spname" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="So sehen dich die anderen"></label>
+<label class="sfeld" for="spname">Dein Name<input id="spname" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="So sehen dich die anderen"></label><script>try { document.getElementById('spname').value = localStorage.getItem('sm_name') || ''; } catch (e) { }</script>
 <button type="button" class="sgross" data-zu="einzel" disabled>Einzelspieler</button>
 <button type="button" class="sgross zwei" data-zu="mehr" disabled>Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
 <button type="button" id="seinst" disabled>Einstellungen</button>
@@ -407,8 +407,18 @@ document.getElementById('applink').style.display = ''; })();</script>
 <p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener" style="color:inherit">youtube.com/@m4beats</a>).</p>
 </div>
 </div></div>
-<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
-<script type="module" src="game.js"></script>
+<script>(function () {   // alle Programmdateien tragen den Stand in der Adresse: nach einem Update passen sie immer zusammen (Nutzer 26.12.)
+  var v = window.SM_VER ? '?v=' + window.SM_VER : '', m = { three: './lib/three.module.js' }, d = document;
+  ['mp', 'startbild', 'musik'].forEach(function (n) { m['./' + n + '.js'] = './' + n + '.js' + v; });
+  var i = d.createElement('script'); i.type = 'importmap'; i.textContent = JSON.stringify({ imports: m }); d.body.appendChild(i);
+  var los = function () { if (los.an) return; los.an = 1; var g = d.createElement('script'); g.type = 'module'; g.src = 'game.js' + v; d.body.appendChild(g); };
+  // einmalig: Der frühere Offline-Speicher gab bei langsamem Netz alte Programmdateien zu einer neuen Seite heraus. Die alten Kopien vorher wegwerfen.
+  try {
+    if (!v || !window.caches || !navigator.onLine || localStorage.getItem('sm_sw') === '2') return los();
+    setTimeout(los, 1500);
+    caches.open('sm-v1').then(function (c) { return Promise.all(['game', 'mp', 'startbild', 'musik'].map(function (n) { return c.delete(n + '.js'); })); }).then(function () { localStorage.setItem('sm_sw', '2'); }).then(los, los);
+  } catch (e) { los(); }
+})();</script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));</script>
 </body>
 </html>

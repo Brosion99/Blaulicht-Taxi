@@ -4428,7 +4428,7 @@ function loop(t) {
     $('spd').classList.toggle('over', !!lim && !siren && kmh > lim + 5);
   }
   // v9z2: bei offener Karte/Menue steht das Spiel; das letzte Bild bleibt stehen (schont Handy-Akku, Karte reagiert flotter)
-  if (!paused || !loop.frozen) renderer.render(scene, camera);
+  if (paused ? !loop.frozen : START.zeichnen(t)) renderer.render(scene, camera);   // Startbild: erst wenn die Stadt da ist, auf dem Handy mit halber Bildrate
   if (!paused && !loop.frozen && GFX.lite && RES.mode === 'auto' && document.body.classList.contains('playing') && !document.hidden) resTick(rawDt, t);
   loop.frozen = paused;
   requestAnimationFrame(loop);
@@ -4449,6 +4449,7 @@ const G = {
   fussAussehen: r => ({ v: 1.15 + r() * 0.45, off: (r() - 0.5) * 1.2, ph: r() * 6, top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), sc: 0.9 + r() * 0.2, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)), long: r() < 0.38 }),
   radAussehen: r => ({ top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), frame: new THREE.Color(_pk(r, FRAMECOL)), v: 4.0 + r() * 2.2, ph: r() * 6, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)) }),
   sprung: () => { updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); if (MP.on) MP.verkehr.leeren(); else rewarm(); },
+  aufloesung: p => { if (p && RES.mode !== 'auto') return; setPR(p ? Math.min(p, RES.pr) : resTarget()); }, pr: () => RES.pr,
   startSeite: s => START.zeige(s), entfernung: d => { if (d !== undefined) setDiff(d); return diff; }, stadtteile: () => openDistMenu(true),
   mpStart: rufname => { const z = { score, done, hintMode, callsign, WACHE }; clearTimeout(nextT); sceneClear(); prepClear(); clearPickup(); mission = null; hintMode = 0; score = done = 0; crew = 4; callsign = rufname; G.dienstBeginn(true); $('done').textContent = ''; $('crew').textContent = ''; $('msg').textContent = 'Warte auf den ersten Einsatz …'; updateHint(true); return z; },
   mpEnde: z => { clearTimeout(nextT); if (siren) setSiren(false); if (mapOpen) openMap(false); closeReview(); sceneClear(); prepClear(); clearPickup(); mission = null; if (z) { score = z.score; done = z.done; hintMode = z.hintMode; callsign = z.callsign; WACHE = z.WACHE; }
