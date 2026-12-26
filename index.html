@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '9eb49734bd15';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = 'da5a7c6bef08';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -273,7 +273,11 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 @media (max-height:480px){#spanel{padding-top:12px;gap:8px;width:min(400px,60vw);padding-left:calc(20px + env(safe-area-inset-left));padding-right:16px}#spanel h1{font-size:38px}.sseite{gap:8px}#spanel .sgross,#spanel #go{min-height:46px;font-size:21px}#spanel .slead{font-size:15px}#spanel input:not([type=file]),#spanel select{min-height:40px}}
 @media (orientation:portrait) and (max-width:700px){#start{background:linear-gradient(0deg,rgba(5,9,18,.94) 0,rgba(5,9,18,.8) 48%,rgba(5,9,18,0) 72%)}#spanel{top:auto;width:100vw;max-height:68dvh;padding-left:20px;padding-right:20px}#spanel h1{font-size:44px}}
 #spanel #mpstart{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px rgba(9,15,27,.75)}
-#smusik{position:absolute;z-index:2;right:calc(16px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));min-height:44px;padding:0 14px 0 10px;display:flex;align-items:center;gap:7px;font:600 17px "Barlow Condensed",sans-serif;color:#fff;background:rgba(12,21,38,.72);border:1px solid #3a5583;border-radius:6px;cursor:pointer}
+#smus{position:absolute;z-index:2;right:calc(16px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;padding-right:14px;background:rgba(12,21,38,.72);border:1px solid #3a5583;border-radius:6px}
+#smusik{min-height:44px;padding:0 10px;display:flex;align-items:center;gap:7px;font:600 17px "Barlow Condensed",sans-serif;color:#fff;background:none;border:0;cursor:pointer}
+#smvol{width:110px;height:44px;margin:0;accent-color:var(--acc);cursor:pointer;touch-action:none}#smusik[aria-pressed=false]+#smvol{opacity:.55}
+#spanel #seinst{min-height:46px;font-size:19px;text-align:left;padding:0 18px}
+body.hm #gmenu .nurspiel{display:none}
 #smusik svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#smusik[aria-pressed=true] .aus,#smusik[aria-pressed=false] .an{display:none}
 .cred{color:#b4c1d8}.cred a{color:inherit}#gmenu .cred{margin:0;font-size:12px}
 #spanel #cont{margin:0;min-height:48px}
@@ -306,22 +310,23 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 <div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo">Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
 <div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
-<div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
+<div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt" class="nurspiel">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
 <div class="mbody">
 <section><h3>Einsätze</h3>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
-<div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr; gilt ab der nächsten Rückkehr zur Wache)</small></label><div class="seg"><select id="gwache"></select></div></div>
+<div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
-<div class="opt"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
-<div class="opt" id="eggrow" style="display:none"><span>Test <small>(nur Testfassung)</small></span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
+<div class="opt nurspiel"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
+<div class="opt nurspiel" id="eggrow" style="display:none"><span>Test <small>(nur Testfassung)</small></span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
 </section>
-<section class="solo"><h3>Spielstand</h3>
+<section class="solo nurspiel"><h3>Spielstand</h3>
 <div class="opt"><span>Code für ein anderes Gerät <small>(Punkte, Einsätze, Ort)</small></span><div class="seg"><input id="gscode" type="text" readonly spellcheck="false" aria-label="Dein Spielstand-Code"><button id="gscopy">Kopieren</button></div></div>
 <div class="opt"><label for="gsin">Code von einem anderen Gerät</label><div class="seg"><input id="gsin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen"><button id="gsload">Laden</button></div></div>
 <p id="gsst" class="sst"></p>
 </section>
 <section><h3>Funk und Ton</h3>
+<div class="opt"><label for="gmus">Musik im Hauptmenü</label><div class="rng"><input type="range" id="gmus" min="0" max="100" step="5"><output id="gmusv"></output></div></div>
 <div class="opt"><label for="gvoice">Stimme der Leitstelle</label><div class="seg"><select id="gvoice"></select><button id="gprobe">Funkprobe</button></div></div>
 <div class="opt"><label for="gsiren">Martinshorn-Klang</label><div class="seg"><select id="gsiren"></select></div></div>
 <div class="opt"><label for="ghorn">Martinshorn-Lautstärke</label><div class="rng"><input type="range" id="ghorn" min="-8" max="8" step="1"><output id="ghornv"></output></div></div>
@@ -350,13 +355,14 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 <p id="dwarn">Bitte mindestens einen Stadtteil wählen.</p>
 <div class="row"><button id="dall">Alle</button><button id="dnone">Keine</button><button id="dok">Fertig</button></div>
 </div></div>
-<div id="start"><button type="button" id="smusik" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor"/><path class="an" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="aus" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>Musik</button><div id="spanel">
+<div id="start"><div id="smus"><button type="button" id="smusik" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor"/><path class="an" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="aus" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span>Musik</span></button><input type="range" id="smvol" min="0" max="100" step="5" aria-label="Lautstärke der Musik" title="Lautstärke der Musik"></div><div id="spanel">
 <h1>Blaulicht-Taxi</h1>
 <div class="sseite" data-s="start">
 <p class="slead">Streife in ganz Münster. Ohne Navi, nur mit Ortskenntnis.</p>
 <label class="sfeld" for="spname">Dein Name<input id="spname" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="So sehen dich die anderen"></label>
 <button type="button" class="sgross" data-zu="einzel">Einzelspieler</button>
 <button type="button" class="sgross zwei" data-zu="mehr">Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
+<button type="button" id="seinst" disabled>Einstellungen</button>
 </div>
 <div class="sseite" data-s="einzel" hidden>
 <p>Die Leitstelle nennt dir per Funk Adressen: vier Kollegen abholen, dann zwei Einsätze, bei denen jeweils zwei aussteigen. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
