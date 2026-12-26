@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '911b56823a52';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '26dedda505de';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -275,6 +275,7 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 #spanel #mpstart{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px rgba(9,15,27,.75)}
 #smusik{position:absolute;z-index:2;right:calc(16px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));min-height:44px;padding:0 14px 0 10px;display:flex;align-items:center;gap:7px;font:600 17px "Barlow Condensed",sans-serif;color:#fff;background:rgba(12,21,38,.72);border:1px solid #3a5583;border-radius:6px;cursor:pointer}
 #smusik svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#smusik[aria-pressed=true] .aus,#smusik[aria-pressed=false] .an{display:none}
+.cred{color:#b4c1d8}.cred a{color:inherit}#gmenu .cred{margin:0;font-size:12px}#sfuss .cred summary{cursor:pointer;width:max-content;padding:4px 0}
 #spanel #cont{margin:0;min-height:48px}
 #spanel #impb{margin:0;min-height:40px;font-size:16px;background:rgba(12,21,38,.55)}#spanel #improw{margin:0}#spanel #sin{flex:1;min-width:0}
 </style>
@@ -340,6 +341,7 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
 <section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü</p></section>
+<section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
 <h2 id="dmh">Stadtteile für Einsätze</h2>
@@ -397,7 +399,7 @@ if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoi
 else if (!/Android/i.test(u)) { a.href = 'app.html#pc'; a.textContent = 'Als App installieren'; t.textContent = '(eigenes Fenster, Startmenü)'; }
 document.getElementById('applink').style.display = ''; })();</script>
 <p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Türen ohne Angabe sind geschätzt.</p>
-<p class="note">Musik: „Private Eye“ von Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener" style="color:inherit">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>, gekürzt, leiser.</p>
+<details class="note cred"><summary>Credits</summary>Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</details>
 </div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>

@@ -1,8 +1,9 @@
 // Musik im Hauptmenü (Nutzer 25.12.2026): läuft auf dem Startbildschirm und in der Lobby, blendet beim Losfahren aus.
-// „Private Eye“ von Kevin MacLeod (incompetech.com), CC BY 4.0. Der Name muss im Startbildschirm und in der README stehen bleiben.
+// „Life on Earth“ von M4-Beats (youtube.com/@m4beats), 0:36 bis 1:27 und 1:48 bis 2:30. Frei nutzbar, solange M4-Beats genannt wird:
+// Die Credits im Startbildschirm, im Pausenmenü und in der README müssen stehen bleiben.
 // Eigener AudioContext: der des Spiels ist im Hauptmenü angehalten. Browser erlauben Ton erst nach dem ersten Tippen oder Klicken,
 // deshalb zeigt der Knopf an, ob gerade wirklich etwas zu hören ist.
-const DATEI = 'sound/menue.mp3', LAUT = 0.55;
+const DATEI = 'sound/menue.mp3', LAUT = 0.55, VON = 0.15, BIS = 93.05408;   // Schleife mit Vor- und Nachlauf aus musik/schleife.py
 export const MUSIK = {
   soll: false, will: true, ac: null, daten: null, gain: null, quelle: null, lauf: 0,
   init() {
@@ -27,8 +28,8 @@ export const MUSIK = {
     try {
       if (!this.daten) { const r = await fetch(DATEI); if (!r.ok) throw new Error(r.status); this.daten = await r.arrayBuffer(); }
       const b = await a.decodeAudioData(this.daten.slice(0)); if (n !== this.lauf) return;   // inzwischen losgefahren oder ausgeschaltet
-      const q = a.createBufferSource(), g = a.createGain(); q.buffer = b; q.loop = true; q.connect(g).connect(a.destination);
-      g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.linearRampToValueAtTime(LAUT, a.currentTime + 1.2); q.start(); this.quelle = q; this.gain = g;
+      const q = a.createBufferSource(), g = a.createGain(); q.buffer = b; q.loop = true; q.loopStart = VON; q.loopEnd = BIS; q.connect(g).connect(a.destination);
+      g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.linearRampToValueAtTime(LAUT, a.currentTime + 1.2); q.start(0, VON); this.quelle = q; this.gain = g;
     } catch (e) { console.warn('Menümusik nicht geladen', e); }
   },
   ausblenden() {

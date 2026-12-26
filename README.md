@@ -15,6 +15,6 @@
 - [three.js](https://threejs.org) (MIT-Lizenz), siehe Kopf von `lib/three.module.js`
 - Schriften Barlow und Barlow Condensed (SIL Open Font License 1.1), siehe `fonts/OFL.txt`; sie werden von hier ausgeliefert, nicht von Google
 - Martinshorn: eigene Aufnahme (Standard) und im Browser erzeugte Varianten; Motor wird im Browser erzeugt
-- Musik im Hauptmenü (`sound/menue.mp3`): „Private Eye“ von Kevin MacLeod ([incompetech.com](https://incompetech.com)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); gekürzt, leiser
+- Musik im Hauptmenü (`sound/menue.mp3`): „Life on Earth“ (Ausschnitt), Musik von M4-Beats ([youtube.com/@m4beats](https://www.youtube.com/@m4beats)), frei nutzbar mit Namensnennung
 
 Das Spiel ist ein privates Lernprojekt. Türen ohne Angabe in den Daten sind geschätzt.
