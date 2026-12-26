@@ -11,8 +11,8 @@ const ACHSE = [0.36, -0.933], FORM = [
 ].map(f => ({ x: AUTO.x + ACHSE[0] * f.zur - ACHSE[1] * f.quer, z: AUTO.z + ACHSE[1] * f.zur + ACHSE[0] * f.quer, h: 3.27 }));
 // Kollegen neben Wagen 2 und 3 (Nutzer 26.12.): vor = Meter ab Wagenmitte nach vorn, rechts = Meter nach rechts vom Fahrer, h = Drehung gegenüber dem Wagen
 const KOLLEGEN = [
-  [{ vor: 1.2, rechts: -1.7, h: 0.15, o: { hair: '#2b2320', hs: 'short', skin: '#e0ac86' } }, { vor: 2.8, rechts: -1.75, h: 2.1, o: { hair: '#7a4a2a', hs: 'tail', skin: '#f3d0b4' } }],
-  [{ vor: 1.5, rechts: 1.5, h: -0.15, o: { hair: '#8a6a45', hs: 'short', skin: '#f1c9a5' } }, { vor: 3.1, rechts: 1.45, h: -2.1, o: { hair: '#1f1a18', hs: 'bun', skin: '#c98f68' } }]
+  [{ vor: 1.2, rechts: -1.7, h: 0.15, o: { hair: '#2b2320', hs: 'short', skin: '#e0ac86' } }, { vor: 3.3, rechts: 0.4, h: -0.75, o: { hair: '#7a4a2a', hs: 'tail', skin: '#f3d0b4' } }],
+  [{ vor: 1.5, rechts: 1.5, h: -0.15, o: { hair: '#8a6a45', hs: 'short', skin: '#f1c9a5' } }, { vor: 3.4, rechts: 0.35, h: -0.35, o: { hair: '#1f1a18', hs: 'bun', skin: '#c98f68' } }]
 ];
 export const WAGEN_MAX = 8;   // so viele Streifenwagen stehen höchstens im Bild (Nutzer 26.12.: alle 8)
 const blitz = ph => [ph < 110 || (ph > 190 && ph < 300), ph > 550 && (ph < 660 || (ph > 740 && ph < 850))];   // Doppelblitz links/rechts im Wechsel
@@ -126,7 +126,7 @@ export const START = {
     // zwei Kollegen am Wagen
     const fx = -Math.sin(AUTO.h), fz = -Math.cos(AUTO.h), rx = Math.cos(AUTO.h), rz = -Math.sin(AUTO.h);
     this.leute = [];
-    for (const [a, q, h, o] of [[3.0, -1.35, 0.25, { hair: '#4a3423', hs: 'short', skin: '#f1c9a5' }], [-1.9, 1.75, -1.2, { hair: '#c9b28a', hs: 'tail', skin: '#f5d6bd' }]]) {
+    for (const [a, q, h, o] of [[3.0, -1.35, 0.25, { hair: '#4a3423', hs: 'short', skin: '#f1c9a5' }], [-0.55, 1.75, -1.2, { hair: '#c9b28a', hs: 'tail', skin: '#f5d6bd' }]]) {
       const f = G.makeFigure({ top: G.UNI.top, pants: G.UNI.pants, officer: true, cap: false, ...o }); f.position.set(fx * a + rx * q, 0.09, fz * a + rz * q); f.rotation.y = AUTO.h + h; this.erster.add(f); this.leute.push(f);
     }
     // Straßencafé: Tische, Stühle, Schirme vor den Bogengängen
