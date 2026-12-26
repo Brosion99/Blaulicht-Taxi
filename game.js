@@ -2040,7 +2040,8 @@ function physics(dt) {
     }
     // v9t: Hoehe. Stufen ueber 0,9 m (Widerlager, Boeschungskante von unten) halten auf; sonst der Fahrflaeche folgen
     if (LEVG.size) {
-      const sy = surfAt(st.x, st.z, st.y);
+      let sy = surfAt(st.x, st.z, st.y);
+      if (sy > st.y + 0.9) { const s2 = surfAt(st.x, st.z, st.y - 0.4); if (s2 <= st.y + 0.9) sy = s2; }   // Deck 0,9-1,3 m ueber dem Wagen (z. B. Boeschung unter der Bruecke Osttor): darunter bleiben statt festzuklemmen
       if (sy > st.y + 0.9) { st.x = ox; st.z = oz; hit = true; block = true; }
       else if (sy >= st.y - 0.35 - Math.abs(st.v) * dt / steps * 0.6) { st.y = sy; st.vy = 0; }
       else { st.vy -= 9.81 * dt / steps; st.y = Math.max(sy, st.y + st.vy * dt / steps); if (st.y === sy) st.vy = 0; }
