@@ -1950,17 +1950,50 @@ function toggleDrift(on) {
 }
 try { camMode = (+localStorage.getItem('sm_cam') || 0) % 3; showStreet = localStorage.getItem('sm_street') !== '0'; } catch (e) { }
 
+// Tempomat (Nutzer 26.12.): Hoechsttempo zum Eintippen, 0 = aus (dann wie bisher bis 160). Eingestellt geht es im Einzelspieler
+// bis 200 km/h, im Mehrspieler fuer alle hoechstens 160 (Nutzer 26.12.); die Einstellung des Einzelspielers bleibt dabei erhalten.
+const TEMPO = { max: 0, tippt: false, t0: 0, mp: false };
+const tempoMax = () => MP.on ? Math.min(TEMPO.max, 160) : TEMPO.max;
+const tempoZahl = s => Math.min(200, +String(s).replace(/\D/g, '') || 0);
+try { TEMPO.max = tempoZahl(localStorage.getItem('sm_tempo') || ''); } catch (e) { }
+function tempoUI() { TEMPO.mp = MP.on; $('tempo').value = tempoMax() || ''; $('tempof').classList.toggle('on', TEMPO.max > 0); }
+function tempoStart() {
+  const f = $('tempo'), l = $('tempof'); let alt = '';
+  l.addEventListener('pointerdown', e => e.stopPropagation());
+  // touchend statt click: geht auch als zweiter Finger bei gedruecktem Gas, und der nachgereichte Mausklick nimmt dem Feld den Fokus nicht wieder weg
+  l.addEventListener('touchend', e => { if (TEMPO.tippt) return; e.preventDefault(); f.focus(); }, { passive: false });
+  f.addEventListener('focus', () => { alt = f.value; TEMPO.tippt = true; TEMPO.t0 = performance.now(); l.classList.add('tippt'); f.select(); });
+  f.addEventListener('blur', () => {
+    if (f.value !== alt) TEMPO.max = tempoZahl(f.value); try { localStorage.setItem('sm_tempo', TEMPO.max); } catch (e) { }
+    TEMPO.tippt = false; l.classList.remove('tippt'); tempoUI(); getSelection().removeAllRanges();
+    if (!MP.on && !menuOpen && mission && !mission.ok && mission.t0) mission.t0 += performance.now() - TEMPO.t0;   // beim Tippen haelt das Spiel an, die Einsatzzeit auch
+  });
+  f.addEventListener('input', () => { const z = f.value.replace(/\D/g, ''); if (z !== f.value) f.value = z; });
+  f.addEventListener('keydown', e => {
+    if (e.code === 'Escape') { f.value = alt; e.preventDefault(); e.stopPropagation(); f.blur(); }
+    else if (['Enter', 'NumpadEnter'].includes(e.code) || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); f.blur(); }
+    else if (/^(Key[A-Z]|Space|ArrowUp|ArrowDown)$/.test(e.code) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); f.blur(); }   // Fahrtaste gedrueckt: uebernehmen und weiterfahren
+    else e.stopPropagation();
+  });
+  // Tippen auf irgendetwas anderes (auch Gas) uebernimmt; ebenso, wenn die Handy-Tastatur mit "Zurueck" zugeht (Fenster wird wieder hoeher)
+  document.addEventListener('pointerdown', e => { if (TEMPO.tippt && !l.contains(e.target)) f.blur(); }, true);
+  let h = innerHeight; addEventListener('resize', () => { if (TOUCH_UI && TEMPO.tippt && innerHeight > h + 60) f.blur(); h = innerHeight; });
+  tempoUI();
+}
+
 function physics(dt) {
   const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown;
   const lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
   // v9w7 (Nutzer 18.12. 23:45): bis 160 km/h vorwaerts, rueckwaerts seit v9z12 80 km/h. Anfahren wie bisher (0-50 ca. 2,2 s), 0-100 ca. 5,5 s, 0-160 ca. 18 s
-  if (up) st.v += (st.v < 0 ? 20 : 7.0 * (1 - Math.pow(Math.max(0, st.v) / 46, 1.2))) * dt;
+  const tM = tempoMax(), vT = (tM || 160) / 3.6, vor = st.v;   // Tempomat; faehrt der Wagen beim Einstellen schneller, wird er sanft langsamer
+  if (up) st.v += (st.v < 0 ? 20 : 7.0 * (1 - Math.pow(Math.max(0, st.v) / (tM > 160 ? 62 : 46), 1.2))) * dt;
   // v9w8 (Nutzer 23:47): staerker bremsen, 13 -> 20 m/s^2 (aus 100 km/h ca. 1,4 s / 19 m, aus 160 km/h ca. 2,2 s / 49 m)
   // v9z12 (Nutzer 20.12.): rueckwaerts bis 80 km/h (vorher 50). Zugkraft rueckwaerts faellt bis 22,2 m/s auf 0 (0-50 ca. 3,4 s, 0-80 ca. 10 s)
   if (dn) st.v -= (st.v > 0 ? 20 : 5 * (1 - Math.min(1, Math.pow(-st.v / 23.5, 1.6)))) * dt;
   if (!up && !dn) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (1.2 + Math.abs(st.v) * 0.04) * dt);
   if (hb) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), ((lf || rt) && st.v > 7 ? 8 : 16) * dt);   // v9z15: mit Lenkung blockiert nur das Heck (Drift)
-  st.v = Math.max(-80 / 3.6, Math.min(160 / 3.6, st.v));
+  if (up && st.v > vT) st.v = Math.min(st.v, Math.max(vT, vor - 6 * dt)); else if (dn && st.v < -vT) st.v = Math.max(st.v, Math.min(-vT, vor + 6 * dt));
+  st.v = Math.max(-80 / 3.6, Math.min((MP.on ? 160 : 200) / 3.6, st.v));
   const target = (lf ? 1 : 0) - (rt ? 1 : 0);
   // v9z15 (Nutzer 21.12. 22:10): Driften. Voll eingeschlagen + Bremse oder Handbremse ab ca. 25 km/h -> Heck bricht aus (st.drift 0..1).
   // Mit Gas und eingeschlagener Lenkung haelt sich der Drift, ohne Lenkung faengt sich der Wagen. Der Wagen (st.h) dreht dann schneller,
@@ -2007,7 +2040,8 @@ function physics(dt) {
     }
     // v9t: Hoehe. Stufen ueber 0,9 m (Widerlager, Boeschungskante von unten) halten auf; sonst der Fahrflaeche folgen
     if (LEVG.size) {
-      const sy = surfAt(st.x, st.z, st.y);
+      let sy = surfAt(st.x, st.z, st.y);
+      if (sy > st.y + 0.9) { const s2 = surfAt(st.x, st.z, st.y - 0.4); if (s2 <= st.y + 0.9) sy = s2; }   // Deck 0,9-1,3 m ueber dem Wagen (z. B. Boeschung unter der Bruecke Osttor): darunter bleiben statt festzuklemmen
       if (sy > st.y + 0.9) { st.x = ox; st.z = oz; hit = true; block = true; }
       else if (sy >= st.y - 0.35 - Math.abs(st.v) * dt / steps * 0.6) { st.y = sy; st.vy = 0; }
       else { st.vy -= 9.81 * dt / steps; st.y = Math.max(sy, st.y + st.vy * dt / steps); if (st.y === sy) st.vy = 0; }
@@ -2887,7 +2921,7 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
 // v9z34 (Nutzer 24.12. 06:18 Berlin, Spielstaende): nach jedem Einsatz und an der Wache automatisch speichern (localStorage sm_save, nur auf
 // diesem Geraet; App-Updates ueberschreiben es nicht). Im Startbildschirm "Weiterspielen" (eigener Knopf #cont, Funktion continueGame).
 const SAVE_KEY = 'sm_save';
-function curSave() { return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign, x: +st.x.toFixed(1), z: +st.z.toFixed(1), h: +st.h.toFixed(3), wsel: WSEL }; }
+function curSave() { return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign, x: +st.x.toFixed(1), z: +st.z.toFixed(1), y: +st.y.toFixed(2), h: +st.h.toFixed(3), wsel: WSEL }; }
 function saveGame() { if (MP.on) return; /* der Spielstand gehört zum Einzelspieler */ try { localStorage.setItem(SAVE_KEY, JSON.stringify(curSave())); } catch (e) { } }
 function loadSave() { try { const g = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return g && g.v === 1 && Number.isFinite(g.x) ? g : null; } catch (e) { return null; } }
 function startPlay() {   // gemeinsamer Start fuer "Dienst beginnen", "Weiterspielen" und Mehrspieler
@@ -2913,7 +2947,10 @@ function applySave(g, live) {
   $('score').textContent = score; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`;
   if (!live) startPlay();
   st.x = g.x; st.z = g.z; st.h = g.h || 0; st.v = 0; st.steer = 0; updateTiles(st.x, st.z);
-  st.y = LEVG.size ? surfAt(st.x, st.z, -1e3) : 0; st.vy = 0; updateDensity(st.x, st.z); updateCam(0, true); rewarm(); updateCrew(); updateHint(true);
+  const hatY = Number.isFinite(g.y);   // v9z37: Hoehe mitspeichern; ohne sie (alter Stand, Code) lag der Wagen unter einer Bruecke statt darauf
+  st.y = LEVG.size ? surfAt(st.x, st.z, hatY ? g.y + 0.5 : -1e3) : 0; st.vy = 0;
+  if (LEVG.size && !hatY && surfAt(st.x, st.z, 1e3) - surfAt(st.x, st.z, -1e3) >= 0.5) resetToRoad();
+  updateDensity(st.x, st.z); updateCam(0, true); rewarm(); updateCrew(); updateHint(true);
   toast(`Weiter: ${score} Punkte, ${done} Einsätze`); schedule(1800);
 }
 function initContinue() {
@@ -4219,10 +4256,43 @@ function showReview(r) {
   if (full) $('revok').focus({ preventScroll: true });
 }
 function rewarm() { TRAFFIC.warm = false; PEDS.warm = false; BIKES.warm = false; if (DENS.refA) updateDensity(st.x, st.z); }
+// v9z37: R setzte den Wagen auf die Mitte des naechsten Strassenstuecks und dort auf die OBERSTE Flaeche. Lag die Mitte unter einer Bruecke,
+// stand man quer auf der Bruecke zwischen den Gelaendern (Kreuz Muenster-Sued, Am Rueschhaus, A 1) oder in einer Schranke fest, und R fuehrte
+// immer wieder dorthin. Jetzt wie beim Teleport: naechster Strassenpunkt ohne Bruecke darueber/darunter, an dem der Wagen frei steht.
+function carFits(x, z, h) {
+  const y = LEVG.size ? surfAt(x, z, 1e3) : 0;
+  for (const off of [1.45, 0, -1.45]) {
+    const px = x - Math.sin(h) * off, pz = z - Math.cos(h) * off;
+    if (LEVG.size && Math.abs(surfAt(px, pz, y + 0.9) - y) > 0.6) return false;
+    if (collide({ x: px, z: pz }, 1.0) || (LEVG.size && collide3({ x: px, z: pz }, 1.0, y + 0.5))) return false;
+  }
+  return true;
+}
+function freeRoadSpot(x, z, h0, frei) {
+  const cand = []; const n = Math.ceil(400 / SC), a = Math.floor(x / SC), b = Math.floor(z / SC);
+  for (let i = a - n; i <= a + n; i++) for (let j = b - n; j <= b + n; j++) {
+    const g = segGrid.get(i * 100000 + j); if (!g) continue;
+    for (const s of g) { const d = segDist(x, z, s); if (d < 400) cand.push([d, s]); }
+  }
+  cand.sort((p, q) => p[0] - q[0]);
+  for (const [, s] of cand.slice(0, 80)) {
+    const dx = s[3] - s[1], dz = s[4] - s[2], L2 = dx * dx + dz * dz || 1, t0 = Math.max(0, Math.min(1, ((x - s[1]) * dx + (z - s[2]) * dz) / L2));
+    let h = Math.atan2(-dx, -dz); if (Math.cos(h - h0) < 0) h += Math.PI;   // Fahrtrichtung beibehalten
+    for (const t of [t0, 0.5, 0.25, 0.75, 0.1, 0.9]) {
+      const px = s[1] + t * dx, pz = s[2] + t * dz;
+      if (LEVG.size && surfAt(px, pz, 1e3) - surfAt(px, pz, -1e3) >= 0.5) continue;
+      if (frei && !carFits(px, pz, h)) continue;
+      return [s, px, pz, h];
+    }
+  }
+  return null;
+}
 function resetToRoad() {
-  const s = nearestStreet(st.x, st.z, 400); if (!s) return;
-  st.x = (s[1] + s[3]) / 2; st.z = (s[2] + s[4]) / 2; st.h = Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])); st.v = 0;
-  st.y = LEVG.size ? surfAt(st.x, st.z, 1e3) : 0; st.vy = 0;
+  const f = freeRoadSpot(st.x, st.z, st.h, true) || freeRoadSpot(st.x, st.z, st.h, false);
+  if (f) { st.x = f[1]; st.z = f[2]; st.h = f[3]; }
+  else { const s = nearestStreet(st.x, st.z, 400); if (!s) return; st.x = (s[1] + s[3]) / 2; st.z = (s[2] + s[4]) / 2; st.h = Math.atan2(-(s[3] - s[1]), -(s[4] - s[2])); }
+  st.y = LEVG.size ? surfAt(st.x, st.z, 1e3) : 0;
+  Object.assign(st, { v: 0, vy: 0, steer: 0, th: st.h, slip: 0, drift: 0, pitch: 0 });
   rewarm();
 }
 
@@ -4298,6 +4368,7 @@ function setTouchUI(on, save) {
   // v9z9 (Nutzer 20.12. 17:22): auch am PC Strassenname (+ Stadtteil, Pfeil-Hilfe) oben in der Mitte
   $('topc').append($('street'), $('dnow'), $('hint'));
   if (on) { $('tlrow').append($('radio'), $('tF')); $('topl').append($('ta')); } else { $('c').after($('radio')); $('tc').append($('ta'), $('tF')); }
+  (on ? $('tc') : $('dash')).append($('tempof'));   // Tempomat: Handy neben der Handbremse, PC unter dem Tacho
   FUNKP.pin = funkPinGet(); if (FUNKP.pin) FUNKP.col = false;
   $('radio').classList.toggle('col', FUNKP.col); $('radio').style.maxWidth = '';
   if (!on) for (const k of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space']) keys[k] = false;
@@ -4379,6 +4450,7 @@ function touchUI() {
 }
 {
   let on = IS_TOUCH; try { const t = localStorage.getItem('sm_touch'); if (t !== null) on = t === '1'; } catch (e) { }
+  tempoStart();
   touchUI(); setTouchUI(on); applyGfx(GFX.lite);
 }
 
@@ -4389,9 +4461,10 @@ window.__game = { PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid,
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
-  const halt = mapOpen || distMenuOpen || menuOpen || REVP.open, paused = halt && !MP.on;   // im Mehrspielermodus läuft die Stadt weiter, nur der eigene Wagen steht
+  const halt = mapOpen || distMenuOpen || menuOpen || REVP.open || (TEMPO.tippt && !MP.on), paused = halt && !MP.on;   // im Mehrspielermodus läuft die Stadt weiter, nur der eigene Wagen steht
   if (START.an) START.bild(dt, t); else if (!halt && !(MP.on && MP.steht())) physics(dt); else { squeal(0); if (MP.on && halt) st.v = 0; }
   if (MP.on) MP.bild(dt, t);
+  if (TEMPO.mp !== MP.on && !TEMPO.tippt) tempoUI();
   updateCarLights();
   if (TOUCH_UI) { $('tH').classList.toggle('on', !!siren); $('tT').classList.toggle('on', hintMode > 0); }
   if (t - (loop.tc || 0) > 250) { loop.tc = t; placeTopc(); }
