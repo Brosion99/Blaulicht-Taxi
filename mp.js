@@ -40,7 +40,7 @@ function verbinde(c, neu, n = 0) {
   w.onopen = () => {
     gehoert = performance.now();
     w.send(JSON.stringify({ t: 'zeit', c: performance.now() }));
-    w.send(JSON.stringify({ t: 'hallo', sid: sid(), name: lies('sm_name', ''), farbe: +lies('sm_farbe', -1), neu: !!neu, ver: window.SM_VER || '' }));
+    w.send(JSON.stringify({ t: 'hallo', sid: sid(), name: lies('sm_name', ''), farbe: +lies('sm_farbe', -1), neu: !!neu, ver: (window.SM_VER || '') + '~' + G.wagenNr() }));
   };
   w.onmessage = e => { if (w !== ws) return; gehoert = performance.now(); if (typeof e.data === 'string') { if (e.data[0] === 'p') position(e.data); else { const m = JSON.parse(e.data); if (m.t === 'willkommen') { begruesst = true; versuche = 0; clearTimeout(frist); } nachricht(m); } } };
   w.onclose = e => {
@@ -97,7 +97,7 @@ function betreten() {   // aus der Lobby in die Stadt
 }
 function verlassen(text) {
   gewollt = false; clearTimeout(wiederT); if (ws) { sende({ t: 'tschuess' }); const w = ws; ws = null; try { w.close(); } catch (e) { } }
-  zuschauen(null); ergebnis(false); for (const id of [...ANDERE.keys()]) weg(id); hornStumm();
+  zuschauen(null); ergebnis(false); for (const id of [...ANDERE.keys()]) weg(id); for (const T of TYP) if (T) for (const im of T.im) im.count = 0; hornStumm();
   const war = MP.on; MP.on = false; raum = null; ich = 0; START.wagen(1); AN.m = null; AN.rnr = 0; UHR.da = false; UHR.best = 1e9; bilder.clear();
   document.body.classList.remove('mp'); lobbyZeigen(false); anzeige(true); if (war) { VK.zuruecksetzen(); G.mpEnde(AN.zurueck); } melde(text || '', !!text);
 }
@@ -114,7 +114,8 @@ function ankunftText(m) { G.toast(m.platz === 1 ? `Erster! ${zeit(m.ms)}` : `Pla
 
 // ------------------------------------------------------------ Die anderen Streifenwagen: Position alle ~140 ms, dazwischen interpoliert (200 ms Verzug)
 const ANDERE = new Map(), KAP = 8, LICHT = { geo: null };
-let INST = null;
+let INST = null; const TYP = [];   // TYP[Nummer] = { im, n }: Sammelgeometrien je Wagenart (Nutzer 27.12.), 0 = Vito
+const wagenNr = p => { const n = +String(p.ver || '').split('~')[1]; return G.wagenListe[n] ? n : 0; };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new THREE.Vector3(), _1 = new THREE.Vector3(1, 1, 1);
 function position(t) {
   const v = t.slice(1).split(',').map(Number); if (v.length !== 8 || !v.every(Number.isFinite) || !MP.on) return;
@@ -145,25 +146,27 @@ function schildMalen(a, p) {
   if (!a.schild) { a.schild = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, fog: false, toneMapped: false, depthWrite: false })); a.schild.center.set(0.5, 0); a.schild.renderOrder = 9; G.scene.add(a.schild); }
   else { a.schild.material.map.dispose(); a.schild.material.map = tx; }
 }
-function lichtBauen(a) {
+function lichtBauen(a, nr) {
+  const [y, z] = G.wagenListe[nr].balken; if (a.licht) G.scene.remove(a.licht); a.nr = nr;
   if (!LICHT.geo) LICHT.geo = new THREE.BoxGeometry(0.62, 0.09, 0.3);
-  const g = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(LICHT.geo, new THREE.MeshBasicMaterial({ color: '#5b86ff', transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(s * 0.43, 2.035, 0.02); g.add(m); }
+  const g = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(LICHT.geo, new THREE.MeshBasicMaterial({ color: '#5b86ff', transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(s * 0.43, y, z); g.add(m); }
   G.scene.add(g); a.licht = g;
 }
 function andere(dt, t) {
   if (!INST) INST = G.polInst = G.polInst || G.polizeiInstanzen(KAP);   // dieselben Wagen wie im Startbild
+  TYP[0] = TYP[0] || { im: INST }; for (const T of TYP) if (T) T.n = 0;
   const st = G.st, cam = G.camera, jetzt = uhr(), r = raum.runde, zu = raum.phase === 'fahrt' && r && jetzt < r.sicht; let n = 0, horn = 1e9;
   for (const a of ANDERE.values()) {
     const p = spieler(a.id); if (!p) continue; zwischen(a, jetzt - 200);
     const d = Math.hypot(a.x - cam.position.x, a.z - cam.position.z), innen = AN.frei === a.id && G.kamera() === 1, sicht = !zu && a.p.length && p.da && jetzt - a.zuletzt < 8000;
-    a.sicht = sicht; schildMalen(a, p); if (!a.licht) lichtBauen(a);
+    a.sicht = sicht; schildMalen(a, p); const nr = wagenNr(p); if (!a.licht || a.nr !== nr) lichtBauen(a, nr);
     a.schild.visible = sicht && !innen && d < 1400; const k = Math.max(0.75, Math.min(22, d * 0.047)); a.schild.scale.set(k * 4.57, k, 1); a.schild.position.set(a.x, a.y + 2.5, a.z);
-    if (sicht && !innen && d < 900 && n < KAP) { _e.set(0, a.h, 0); _q.setFromEuler(_e); _m.compose(_v.set(a.x, a.y + 0.08, a.z), _q, _1); for (const im of INST) im.setMatrixAt(n, _m); n++; }
+    if (sicht && !innen && d < 900 && n < KAP) { _e.set(0, a.h, 0); _q.setFromEuler(_e); _m.compose(_v.set(a.x, a.y + 0.08, a.z), _q, _1); const T = TYP[nr] || (TYP[nr] = { im: G.polizeiInstanzen(KAP, nr), n: 0 }); for (const im of T.im) im.setMatrixAt(T.n, _m); T.n++; n++; }
     const ph = t % 600, an = a.fl & 1; a.licht.visible = sicht && !innen && !!an && d < 900;
     if (a.licht.visible) { a.licht.position.set(a.x, a.y + 0.08, a.z); a.licht.rotation.y = a.h; a.licht.children[0].visible = ph < 70 || (ph > 140 && ph < 210); a.licht.children[1].visible = ph > 300 && (ph < 370 || (ph > 440 && ph < 510)); }
     if (sicht && an) horn = Math.min(horn, Math.hypot(a.x - st.x, a.z - st.z));
   }
-  for (const im of INST) { im.count = n; im.instanceMatrix.needsUpdate = true; }
+  for (const T of TYP) if (T) for (const im of T.im) { im.count = T.n; im.instanceMatrix.needsUpdate = true; }
   hornFern(horn);
 }
 // Martinshorn der anderen: eine Aufnahme, Lautstärke nach dem nächsten Wagen mit Horn
@@ -390,7 +393,7 @@ function lobbyZeigen(an) { if (an) { G.startSeite('lobby'); lobby(); } else if (
 function lobby() {
   if (!raum) return; const s = selbst(), chef = raum.host === ich; $('mpcode').textContent = code;
   const L = $('mpliste'); L.textContent = ''; for (const p of [...raum.spieler].sort((a, b) => a.id - b.id)) L.append(zeile(p, ruf(p.id) + (status(p) ? ' · ' + status(p) : ''), ''));
-  const vs = new Set(raum.spieler.map(p => p.ver)); if (vs.size > 1) melde('Nicht alle haben denselben Spielstand der Karte. Bitte alle einmal neu laden.', true);
+  const vs = new Set(raum.spieler.map(p => String(p.ver).split('~')[0])); if (vs.size > 1) melde('Nicht alle haben denselben Spielstand der Karte. Bitte alle einmal neu laden.', true);
   const F = $('mpfarben'); F.textContent = ''; FARBEN.forEach(([n, c], i) => { const b = el('button'); b.type = 'button'; b.style.background = c; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', !!s && s.farbe === i); b.disabled = raum.spieler.some(p => p.id !== ich && p.farbe === i); b.onclick = () => { merke('sm_farbe', i); sende({ t: 'farbe', f: i }); }; F.append(b); });
   const M = $('mpmodus'); M.value = raum.modus; M.disabled = !chef; for (const b of $('mpdiff').children) b.setAttribute('aria-pressed', +b.dataset.d === G.entfernung());
   $('mpstart').style.display = chef ? '' : 'none'; $('mpwart').style.display = chef ? 'none' : ''; $('mpchef').style.display = chef ? '' : 'none';
