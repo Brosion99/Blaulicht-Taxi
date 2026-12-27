@@ -16,5 +16,6 @@
 - Schriften Barlow und Barlow Condensed (SIL Open Font License 1.1), siehe `fonts/OFL.txt`; sie werden von hier ausgeliefert, nicht von Google
 - Martinshorn: eigene Aufnahme (Standard) und im Browser erzeugte Varianten; Motor wird im Browser erzeugt
 - Musik im Hauptmenü (`sound/menue.mp3`): „Life on Earth“ (Ausschnitt), Musik von M4-Beats ([youtube.com/@m4beats](https://www.youtube.com/@m4beats)), frei nutzbar mit Namensnennung
+- „Aua“ (`sound/aua.txt`): künstliche Stimmen aus Kokoro-82M (Apache 2.0); Fahrradsturz (`sound/rad.txt`): selbst berechnet
 
 Das Spiel ist ein privates Lernprojekt. Türen ohne Angabe in den Daten sind geschätzt.
