@@ -356,6 +356,7 @@ async function loadTile(key, i, j) {
     if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, MATS[mat] || tileMat); mesh.matrixAutoUpdate = false; grp.add(mesh);
+    if (mat === 2) addTilePigeons(key, pos, idx, cx, cz, 0); else if (mat === 0 && grp.children.length === 1) addTilePigeons(key, pos, idx, cx, cz, 2, col);   // Plaetze fuer Tauben: Kopfsteinpflaster, Gruen (erstes Netz = Boden)
     if (mat === 8) { mesh.renderOrder = -1; mesh.castShadow = mesh.receiveShadow = false; continue; }
     let my = 0; for (let k = 1; k < pos.length; k += 3) if (pos[k] > my) my = pos[k];
     mesh.receiveShadow = true; mesh.castShadow = my > 0.6;   // Gebaeude, Gelaender, Hecken werfen Schatten, Boden nicht
@@ -1374,26 +1375,88 @@ function updatePeds(dt, px, pz, t) {
 }
 
 // ------------------------------------------------------------ Taubenschwaerme in Fussgaengerzonen (Nutzer 27.12.)
-// Moegliche Plaetze: Fussgaengerzonen aus OSM (Regel 'P' und Strassenart pedestrian), mindestens 45 m auseinander. Nur ein Teil ist besetzt,
-// die Auswahl wechselt alle 4 Minuten; im Mehrspieler haengt sie an der gemeinsamen Uhr, damit alle dieselben Schwaerme sehen.
+// Moegliche Plaetze (Nutzer 27.12.): ueberall, wo die Karte Kopfsteinpflaster zeichnet (Kacheln, Belag 2), dazu die Fussgaengerzonen aus OSM.
+// und Gruenflaechen (Rasen, Parks). Seltener und nur ein paar Tiere: normale Strassen; Gruen und Strassen nur in bewohnten Gegenden. Nur ein Teil der Plaetze ist besetzt, die Auswahl wechselt alle
+// 4 Minuten; im Mehrspieler haengt sie an der gemeinsamen Uhr und an der Lage, damit alle dieselben Schwaerme sehen.
 // Kommt der Streifenwagen (oder ein anderes fahrendes Auto) zu nahe, fliegt der Schwarm die Strasse entlang auf und ueber die Daecher davon.
-const PIGEONS = { sites: [], flocks: [], t: 0, R: 150, max: 3, per: 22, share: 0.25, ground: 0.09, seed: Math.floor(Math.random() * 1e6), mesh: null };
+const PIGEONS = { grid: new Map(), tiles: new Map(), GC: 100, flocks: [], t: 0, R: 150, max: 3, per: 22, share: [0.06, 0.02, 0.03], seed: Math.floor(Math.random() * 1e6), mesh: null };   // share je Art: Pflaster/Fussgaengerzone, normale Strasse, Gruen
 const PIGEONCOL = ['#bcc4cc', '#bcc4cc', '#ccd3d9', '#a9b2bb', '#a9b2bb', '#737a83', '#f4f2ed', '#b08d78'];
 function pigeonRand(a, b) { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
-function initPigeons() {
-  const P = PIGEONS; P.R = GFX.lite ? 110 : 150; P.max = GFX.lite ? 2 : 3; P.per = GFX.lite ? 14 : 22;
-  const lines = [];
-  for (const r of W.rules || []) if (r[0] === 'P') lines.push(r.slice(1));
-  for (const s of W.streets) if (s.k === 'pedestrian') lines.push(...s.l);
-  for (const l of lines) for (let i = 1; i + 3 < l.length; i += 2) {
-    const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = Math.hypot(dx, dz); if (L < 1) continue;
-    for (let s = Math.min(L / 2, 8); s < L; s += 15) {
-      const x = l[i] + dx / L * s, z = l[i + 1] + dz / L * s;
-      if (P.sites.some(o => Math.hypot(o.x - x, o.z - z) < 45)) continue;
-      if (LEVG.size && surfAt(x, z, 1e3) - surfAt(x, z, -1e3) > 0.5) continue;   // nicht unter Bruecken
-      P.sites.push({ x, z, dx: dx / L, dz: dz / L, w: l[0], ep: -1 });
+const pigeonKey = (x, z) => Math.floor(x / PIGEONS.GC) * 100000 + Math.floor(z / PIGEONS.GC);
+function pigeonSite(x, z, dx, dz, w, art) {
+  const s = { x, z, dx, dz, w, art, id: Math.imul(Math.round(x * 2), 73856093) ^ Math.imul(Math.round(z * 2), 19349663), ep: -1 }, k = pigeonKey(x, z);
+  let l = PIGEONS.grid.get(k); if (!l) PIGEONS.grid.set(k, l = []); l.push(s); return s;
+}
+function pigeonNear(x, z, R, fn) {   // erster Platz im Umkreis (grob, je Rasterzelle), fuer den fn wahr ist
+  const G = PIGEONS.GC;
+  for (let a = Math.floor((x - R) / G); a <= Math.floor((x + R) / G); a++) for (let b = Math.floor((z - R) / G); b <= Math.floor((z + R) / G); b++) for (const s of PIGEONS.grid.get(a * 100000 + b) || []) if (fn(s)) return s;
+  return null;
+}
+// Kopfsteinpflaster (art 0) oder Gruen (art 2, nach der Bodenfarbe) einer geladenen Kachel: je 50-m-Feld der Punkt darauf, der einem festen Zufallspunkt am naechsten liegt
+function addTilePigeons(key, pos, idx, cx, cz, art, col) {
+  const F = 50, best = new Map();
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ax = pos[a], az = pos[a + 2], ux = pos[b] - ax, uz = pos[b + 2] - az, vx = pos[c] - ax, vz = pos[c + 2] - az;
+    if (art === 2 && !(col[a + 1] > col[a] + 15 && col[a + 1] > col[a + 2] + 40)) continue;
+    if (Math.abs(ux * vz - uz * vx) < 1) continue;                            // Splitter unter 0,5 m2
+    const n = Math.min(40, Math.ceil(Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz), Math.hypot(ux - vx, uz - vz)) / 10));
+    for (let p = 0; p < n; p++) for (let q = 0; q < n - p; q++) {
+      const s = (p + 1 / 3) / n, t = (q + 1 / 3) / n, x = ax + ux * s + vx * t, z = az + uz * s + vz * t, fa = Math.floor((x - cx) / F), fb = Math.floor((z - cz) / F), k = fa * 1000 + fb;
+      const d = Math.hypot(x - cx - (fa + 0.2 + 0.6 * pigeonRand(fa + 50, fb + cx)) * F, z - cz - (fb + 0.2 + 0.6 * pigeonRand(fb + 50, fa + cz)) * F), o = best.get(k);
+      if (!o || d < o.d) best.set(k, { d, x, z });
     }
   }
+  let l = PIGEONS.tiles.get(key); if (!l) PIGEONS.tiles.set(key, l = []);
+  for (const { x, z } of best.values()) {
+    if (LEVG.size && surfAt(x, z, 1e3) - surfAt(x, z, -1e3) > 0.5) continue;
+    const g = nearestStreet(x, z, 30), an = pigeonRand(Math.round(x), Math.round(z)) * 6.28, dx = g ? g[3] - g[1] : Math.cos(an), dz = g ? g[4] - g[2] : Math.sin(an), L = Math.hypot(dx, dz) || 1;
+    l.push(pigeonSite(x, z, dx / L, dz / L, 4, art));
+  }
+}
+const PIGEONPROP = { 'F:bench': 1.1, 'F:bike': 1.1, 'F:picnic': 1.4, 'F:shelter': 2.8, 'F:fountain': 3, 'F:statue': 1.2, 'F:recycling': 1.8, 'F:parcel_locker': 1.8, 'F:bicycle_rental': 2, 'F:litfass': 1, 'F:charging_station': 0.8, 'F:vending_machine': 0.8 };
+function pigeonBoden(f) {   // Dreiecke um den Schwarm aus der geladenen Kachel (genaue Hoehe von Fahrbahn, Gehweg, Platz; Dach darueber) und alles, was im Weg steht
+  f.tri = []; f.hin = []; const R = 6;
+  for (const p of W.props || []) if (Math.abs(p[1] - f.x) < R + 3 && Math.abs(p[2] - f.z) < R + 3) f.hin.push([p[1], p[2], PIGEONPROP[p[0]] || (p[0][0] === 'F' ? 0.6 : 0.25)]);
+  for (let a = Math.floor((f.x - 9) / PARK.GC); a <= Math.floor((f.x + 9) / PARK.GC); a++) for (let b = Math.floor((f.z - 9) / PARK.GC); b <= Math.floor((f.z + 9) / PARK.GC); b++)
+    for (const i of PARK.grid.get(a * 100000 + b) || []) if (Math.abs(PARK.x[i] - f.x) < 9 && Math.abs(PARK.z[i] - f.z) < 9) for (const k of [-1.5, 0, 1.5]) f.hin.push([PARK.x[i] - Math.sin(PARK.h[i]) * k, PARK.z[i] - Math.cos(PARK.h[i]) * k, 1.4]);
+  const bm = (im, r) => { const M = im.instanceMatrix.array; for (let k = 0; k < im.count * 16; k += 16) { const q = r(M, k); if (q && Math.abs(M[k + 12] - f.x) < R + q && Math.abs(M[k + 14] - f.z) < R + q) f.hin.push([M[k + 12], M[k + 14], q]); } };
+  for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
+    if (m.geometry === TREE.trunk) bm(m, () => 0.6); else if (m.geometry === TREE.leaf) bm(m, (M, k) => M[k + 13] - M[k + 5] < 0.6 ? M[k] * 1.05 + 0.2 : 0);   // Stamm; Busch oder tiefe Krone
+    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
+    const bs = m.geometry.boundingSphere; if (bs && Math.hypot(bs.center.x - f.x, bs.center.z - f.z) > bs.radius + R) continue;
+    const P = m.geometry.attributes.position.array, I = m.geometry.index.array, C = m.geometry.attributes.color.array;
+    for (let i = 0; i < I.length; i += 3) {
+      const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+      if (Math.min(P[a], P[b], P[c]) > f.x + R || Math.max(P[a], P[b], P[c]) < f.x - R || Math.min(P[a + 2], P[b + 2], P[c + 2]) > f.z + R || Math.max(P[a + 2], P[b + 2], P[c + 2]) < f.z - R) continue;
+      const D = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]); if (Math.abs(D) > 1e-3) f.tri.push([P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], D, C[a + 2] > C[a + 1] * 1.3 && P[a + 1] < 0.6]);
+    }
+  }
+}
+function pigeonPlatz(f, x, z) {   // Bodenhoehe an der Stelle; null = kein Platz (Baum, Bank, geparktes Auto, unter einem Dach, Wasser)
+  for (const [a, b, r] of f.hin) if (Math.abs(a - x) < r && Math.abs(b - z) < r && Math.hypot(a - x, b - z) < r) return null;
+  const g = LEVG.size ? surfAt(x, z, -1e3) : 0; let h = -1e9, nass = false;
+  for (const [ax, ay, az, bx, by, bz, cx, cy, cz, D, w] of f.tri) {
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / D, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / D; if (u < 0 || v < 0 || u + v > 1) continue;
+    const y = u * ay + v * by + (1 - u - v) * cy; if (y > g + 0.4) return null; if (y > h) { h = y; nass = w; }
+  }
+  return nass ? null : h > g - 1 ? h : g + 0.08;
+}
+function initPigeons() {
+  const P = PIGEONS; P.R = GFX.lite ? 110 : 150; P.max = GFX.lite ? 2 : 3; P.per = GFX.lite ? 14 : 22;
+  const lines = [], put = (l, art, abstand) => {
+    for (let i = 1, rest = abstand / 2; i + 3 < l.length; i += 2) {
+      const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = Math.hypot(dx, dz); if (L < 0.5) continue;
+      let s = rest; for (; s < L; s += abstand) {
+        const x = l[i] + dx / L * s, z = l[i + 1] + dz / L * s;
+        if (!pigeonNear(x, z, 45, o => o.art <= art && Math.hypot(o.x - x, o.z - z) < 45)) pigeonSite(x, z, dx / L, dz / L, l[0], art);
+      }
+      rest = s - L;
+    }
+  };
+  for (const r of W.rules || []) if (r[0] === 'P') lines.push(r.slice(1));
+  for (const s of W.streets) if (s.k === 'pedestrian') lines.push(...s.l);
+  for (const l of lines) put(l, 0, 15);
+  for (const s of W.streets) if (!s.x && !/^(motorway|trunk|pedestrian)/.test(s.k)) for (const l of s.l) put(l, 1, 60);
   const eye = [-1, 1].map(s => colored(at(new THREE.BoxGeometry(0.012, 0.018, 0.018), s * 0.029, 0.262, -0.142), '#e0671c'));
   const bird = [colored(at(new THREE.SphereGeometry(1, 8, 6).scale(0.062, 0.062, 0.125), 0, 0.135, 0, 0, 0.22), '#ffffff'),   // Rumpf
     colored(at(new THREE.CylinderGeometry(0.03, 0.05, 0.11, 7), 0, 0.205, -0.105, 0, -0.35), '#5f8a78'),                        // schillernder Hals
@@ -1408,55 +1471,60 @@ function initPigeons() {
   const N = P.max * P.per, mk = g => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
   P.mesh = { sit: mk(merge([...bird, ...legs, ...folded])), fly: mk(merge(bird)), wL: mk(wing(-1)), wR: mk(wing(1)) };
 }
-function pigeonFlock(si, rnd) {
-  const s = PIGEONS.sites[si], n = Math.round(PIGEONS.per * (0.5 + 0.5 * rnd(1))), lat = (rnd(2) - 0.5) * Math.max(0, s.w - 4), f = { si, x: s.x - s.dz * lat, z: s.z + s.dx * lat, birds: [], up: false, age: 0 };
+function pigeonFlock(s, rnd) {   // normale Strasse: 3 bis 6 Tiere am Fahrbahnrand
+  const klein = s.art === 1, n = klein ? 3 + Math.floor(rnd(1) * 4) : Math.round(PIGEONS.per * (0.5 + 0.5 * rnd(1)) * (s.art === 2 ? 0.7 : 1)), lat = klein ? (rnd(2) < 0.5 ? -1 : 1) * Math.max(0, s.w / 2 - 1) : (rnd(2) - 0.5) * Math.max(0, s.w - 4);
+  const f = { s, x: s.x - s.dz * lat, z: s.z + s.dx * lat, r: klein ? 1.5 : 3.5, birds: [], up: false, age: 0 }; pigeonBoden(f);
   for (let i = 0; i < n; i++) {
-    const a = rnd(10 + i * 5) * Math.PI * 2, r = 0.3 + 2.6 * Math.sqrt(rnd(11 + i * 5)), p = { x: f.x + s.dx * Math.cos(a) * r * 1.5 - s.dz * Math.sin(a) * r, z: f.z + s.dz * Math.cos(a) * r * 1.5 + s.dx * Math.sin(a) * r };
-    if (collide(p, 0.25)) continue;   // stuende an einer Wand oder in einem Haus
-    f.birds.push({ x: p.x, z: p.z, y: (LEVG.size ? surfAt(p.x, p.z, -1e3) : 0) + PIGEONS.ground, h: rnd(12 + i * 5) * Math.PI * 2, col: new THREE.Color(PIGEONCOL[Math.floor(rnd(13 + i * 5) * PIGEONCOL.length)]),
+    const a = rnd(10 + i * 5) * Math.PI * 2, r = klein ? 0.2 + 0.8 * Math.sqrt(rnd(11 + i * 5)) : 0.3 + 2.6 * Math.sqrt(rnd(11 + i * 5)), p = { x: f.x + s.dx * Math.cos(a) * r * 1.5 - s.dz * Math.sin(a) * r, z: f.z + s.dz * Math.cos(a) * r * 1.5 + s.dx * Math.sin(a) * r };
+    const y = pigeonPlatz(f, p.x, p.z); if (y === null || collide(p, 0.35) || f.birds.some(b => Math.hypot(b.x - p.x, b.z - p.z) < 0.4)) continue;
+    f.birds.push({ x: p.x, z: p.z, y, h: rnd(12 + i * 5) * Math.PI * 2, col: new THREE.Color(PIGEONCOL[Math.floor(rnd(13 + i * 5) * PIGEONCOL.length)]),
       sc: 1.35 + rnd(14 + i * 5) * 0.25, ph: rnd(15 + i * 5) * 6, act: 0, t: Math.random() * 3, delay: 0, vx: 0, vy: 0, vz: 0, sp: 0 });
   }
   return f;
 }
-function pigeonDanger(f, x, z, vx, vz) {   // Abstand zum Weg der naechsten Sekunde: schnelle Autos schrecken frueher auf
-  return pdist(f.x, f.z, x, z, x + vx, z + vz) < 7.5;
+function pigeonDanger(f, x, z, vx, vz, d = 7.5) {   // Abstand zum Weg der naechsten Sekunde: schnelle Autos schrecken frueher auf
+  return pdist(f.x, f.z, x, z, x + vx, z + vz) < d;
 }
 function pigeonStart(f, x, z) {   // auffliegen, die naechsten zuerst; Richtung: entlang der Strasse, weg vom Wagen
-  const s = PIGEONS.sites[f.si], dir = (f.x - x) * s.dx + (f.z - z) * s.dz >= 0 ? 1 : -1, d0 = Math.min(...f.birds.map(b => Math.hypot(b.x - x, b.z - z)));
+  const s = f.s, dir = (f.x - x) * s.dx + (f.z - z) * s.dz >= 0 ? 1 : -1, d0 = Math.min(...f.birds.map(b => Math.hypot(b.x - x, b.z - z)));
   f.up = true; f.dx = s.dx * dir; f.dz = s.dz * dir; f.turn = (Math.random() - 0.5) * 0.5;
   for (const b of f.birds) {
     const a = (Math.random() - 0.5) * 0.9, c = Math.cos(a), q = Math.sin(a);
     b.delay = Math.min(0.45, (Math.hypot(b.x - x, b.z - z) - d0) * 0.06) + Math.random() * 0.12; b.tx = f.dx * c - f.dz * q; b.tz = f.dz * c + f.dx * q; b.v = 7.5 + Math.random() * 3; b.climb = 4.6 + Math.random() * 1.8;
   }
 }
+function pigeonReset() { for (const l of PIGEONS.grid.values()) for (const s of l) s.ep = -1; }
 function updatePigeons(dt, px, pz) {
   const P = PIGEONS, M = P.mesh; if (!M) return;
-  if (START.an) { P.flocks.length = 0; P.t = 0; for (const s of P.sites) s.ep = -1; for (const im of Object.values(M)) im.count = 0; return; }   // Startbild bleibt, wie es ist
+  if (START.an) { P.flocks.length = 0; P.t = 0; pigeonReset(); for (const im of Object.values(M)) im.count = 0; return; }   // Startbild bleibt, wie es ist
   if ((P.t -= dt) <= 0) {
     P.t = 0.3; const ep = Math.floor(NOW / 240000), seed = MP.on ? 0 : P.seed;
     P.flocks = P.flocks.filter(f => f.birds.length && (f.up || Math.hypot(f.x - px, f.z - pz) < P.R + 25));
-    P.sites.forEach((s, i) => {
-      if (Math.hypot(s.x - px, s.z - pz) > P.R) { if (Math.hypot(s.x - px, s.z - pz) > P.R + 25) s.ep = -1; return; }
-      if (s.ep >= 0) return;                                                  // schon gewuerfelt: erst neu, wenn man weg war (nichts erscheint vor den Augen)
-      if (pigeonRand(i, seed + ep) >= P.share) { s.ep = ep; return; }
-      if (P.flocks.length >= P.max || P.flocks.some(f => f.si === i)) return;
-      s.ep = ep; const f = pigeonFlock(i, k => pigeonRand(i * 131 + k, seed + ep)); if (f.birds.length > 3) P.flocks.push(f);
+    for (const [k, l] of P.tiles) if (!tiles.has(k)) { P.tiles.delete(k); const w = new Set(l); for (const s of l) { const g = pigeonKey(s.x, s.z); P.grid.set(g, (P.grid.get(g) || []).filter(q => !w.has(q))); } }   // Kachel entladen
+    pigeonNear(px, pz, P.R + 100, s => {
+      const d = Math.hypot(s.x - px, s.z - pz); if (d > P.R) { if (d > P.R + 25) s.ep = -1; return false; }
+      if (s.ep >= 0) return false; s.ep = ep;                                 // schon gewuerfelt: erst neu, wenn man weg war (nichts erscheint vor den Augen)
+      if (pigeonRand(s.id, seed + ep) >= P.share[s.art] || P.flocks.length >= P.max) return false;
+      if (s.art && !nb9(DENS.A, Math.floor(s.x / DENS.GC) * 100000 + Math.floor(s.z / DENS.GC))) return false;   // Landstrasse, Acker und Wald ohne Haeuser
+      if (LEVG.size && surfAt(s.x, s.z, 1e3) - surfAt(s.x, s.z, -1e3) > 0.5) return false;   // nicht unter Bruecken
+      const f = pigeonFlock(s, k => pigeonRand(s.id + k * 7919, seed + ep)); if (f.birds.length >= 3) P.flocks.push(f); return false;
     });
   }
   let ns = 0, nf = 0; const wm = new THREE.Vector3(), e = new THREE.Euler(), hx = -Math.sin(st.th) * st.v, hz = -Math.cos(st.th) * st.v;
   for (const f of P.flocks) {
     if (!f.up) {
       if (pigeonDanger(f, st.x, st.z, hx, hz)) pigeonStart(f, st.x, st.z);
-      else for (const c of TRAFFIC.cars) if (c.v > 1 && Math.abs(c.x - f.x) < 40 && Math.abs(c.z - f.z) < 40 && pigeonDanger(f, c.x, c.z, (c.dx || 0) * c.v, (c.dz || 0) * c.v)) { pigeonStart(f, c.x, c.z); break; }
+      else for (const c of TRAFFIC.cars) if (c.v > 1 && Math.abs(c.x - f.x) < 40 && Math.abs(c.z - f.z) < 40 && pigeonDanger(f, c.x, c.z, (c.dx || 0) * c.v, (c.dz || 0) * c.v, f.r + 2.5)) { pigeonStart(f, c.x, c.z); break; }
     } else f.age += dt;
     for (const b of f.birds) {
       let pitch = 0, bob = 0;
       if (!f.up || (b.delay -= dt) > 0) {   // am Boden: picken, ein paar Schritte trippeln, schauen
-        if ((b.t -= dt) <= 0) { const r = Math.random(); b.act = r < 0.5 ? 1 : r < 0.75 ? 2 : 0; b.t = 0.8 + Math.random() * 2; b.th = b.h + (Math.random() - 0.5) * 2.4; if (Math.hypot(b.x - f.x, b.z - f.z) > 3.5) b.th = Math.atan2(-(f.x - b.x), -(f.z - b.z)); }
+        if ((b.t -= dt) <= 0) { const r = Math.random(); b.act = r < 0.5 ? 1 : r < 0.75 ? 2 : 0; b.t = 0.8 + Math.random() * 2; b.th = b.h + (Math.random() - 0.5) * 2.4; if (Math.hypot(b.x - f.x, b.z - f.z) > f.r) b.th = Math.atan2(-(f.x - b.x), -(f.z - b.z)); }
         for (const q of PEDS.list) if (Math.abs(q.x - b.x) < 1.1 && Math.abs(q.z - b.z) < 1.1) { b.act = 3; b.t = 0.6; b.th = Math.atan2(-(b.x - q.x), -(b.z - q.z)); break; }   // Fussgaengern ausweichen
         if (b.act >= 2) {
           b.h += Math.atan2(Math.sin(b.th - b.h), Math.cos(b.th - b.h)) * Math.min(1, dt * 7); const v = (b.act === 3 ? 1.3 : 0.35) * dt, p = { x: b.x - Math.sin(b.h) * v, z: b.z - Math.cos(b.h) * v };
-          if (collide(p, 0.2)) b.act = 0; b.x = p.x; b.z = p.z; b.ph += dt * (b.act === 3 ? 22 : 11); bob = Math.abs(Math.sin(b.ph)) * 0.012;
+          const y = pigeonPlatz(f, p.x, p.z);   // nicht durch andere Tauben, Waende, Baeume oder Autos
+          if (y === null || collide(p, 0.35) || f.birds.some(o => o !== b && Math.hypot(o.x - p.x, o.z - p.z) < 0.36 && Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(o.x - b.x, o.z - b.z))) b.act = 0; else { b.x = p.x; b.z = p.z; b.y = y; } b.ph += dt * (b.act === 3 ? 22 : 11); bob = Math.abs(Math.sin(b.ph)) * 0.012;
         } else if (b.act === 1) { b.ph += dt * 7; pitch = -0.75 * Math.max(0, Math.sin(b.ph)); }
         _q.setFromEuler(e.set(pitch, b.h, 0, 'YXZ')); _m4.compose(_v3.set(b.x, b.y + bob, b.z), _q, wm.setScalar(b.sc)); M.sit.setMatrixAt(ns, _m4); M.sit.setColorAt(ns++, b.col); continue;
       }
