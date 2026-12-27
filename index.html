@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '43c7926c4e00';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = 'ca8a85a54e81';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -271,6 +271,8 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 #spanel button{background:rgba(23,36,61,.92)}#spanel button[aria-pressed=true]{background:var(--blue)}
 #spanel .sgross,#spanel #go{min-height:58px;font-size:25px;font-weight:700;background:var(--acc);color:#111;border:0;text-align:left;padding:0 18px;display:flex;align-items:center;justify-content:space-between}
 #spanel .sgross.zwei{background:var(--blue);color:#fff}.sgross small{font-size:15px;font-weight:600;opacity:.85}
+#spanel .sgross.drei{background:rgba(23,36,61,.92);color:#fff;border:1px solid #3a5583}#dbfeld[hidden]{display:none}#dbmeld:empty{display:none}body.debug #stat::after{content:'Debug-Modus';display:block;color:#ff9d8f;font-size:13px;margin-top:3px}
+@media (max-height:480px){.sseite[data-s=start]:not([hidden]){flex-direction:row;flex-wrap:wrap}.sseite[data-s=start]>*{flex:1 1 100%}.sseite[data-s=start]>.drei,.sseite[data-s=start]>#seinst{flex:1 1 40%}#spanel .sgross.drei small{display:none}#spanel .sgross.drei,#spanel #seinst{font-size:18px;min-height:44px;padding:0 14px}}
 #spanel button:disabled{opacity:.5;cursor:wait}
 #spanel .szur{align-self:flex-start;background:none;border:0;color:#c6d2e6;padding:0 4px;text-decoration:underline;text-underline-offset:4px;min-height:40px}
 #spanel .row{margin:0}#dsel,#wrow{margin:0}#spanel .row button{flex:1 1 80px}
@@ -324,13 +326,16 @@ body.hm #gmenu .nurspiel{display:none}
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
 <div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt" class="nurspiel">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
 <div class="mbody">
+<section id="dbmenu" class="nurspiel" style="display:none"><h3>Debug-Modus</h3>
+<div class="opt"><span>Wachraum <small>(alle Kollegen da)</small></span><div class="seg"><button id="dbraum">Direkt hinein</button></div></div>
+</section>
 <section><h3>Einsätze</h3>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
-<div class="opt nurspiel" id="eggrow" style="display:none"><span>Test <small>(nur Testfassung)</small></span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
+<div class="opt nurspiel" id="eggrow" style="display:none"><span>Besondere Kollegen</span><div class="seg"><button id="geggtest">Sieben besondere Kollegen nacheinander abholen</button></div></div>
 </section>
 <section class="solo nurspiel"><h3>Spielstand</h3>
 <div class="opt"><span>Code für ein anderes Gerät <small>(Punkte, Einsätze, Ort)</small></span><div class="seg"><input id="gscode" type="text" readonly spellcheck="false" aria-label="Dein Spielstand-Code"><button id="gscopy">Kopieren</button></div></div>
@@ -357,7 +362,7 @@ body.hm #gmenu .nurspiel{display:none}
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (bis 200, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (bis 200, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
@@ -374,6 +379,7 @@ body.hm #gmenu .nurspiel{display:none}
 <label class="sfeld" for="spname">Dein Name<input id="spname" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="So sehen dich die anderen"></label><script>try { document.getElementById('spname').value = localStorage.getItem('sm_name') || ''; } catch (e) { }</script>
 <button type="button" class="sgross" data-zu="einzel" disabled>Einzelspieler</button>
 <button type="button" class="sgross zwei" data-zu="mehr" disabled>Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
+<button type="button" class="sgross drei" data-zu="debug" disabled>Debug-Modus <small>mit Passwort</small></button>
 <button type="button" id="seinst" disabled>Einstellungen</button>
 </div>
 <div class="sseite" data-s="einzel" hidden>
@@ -388,6 +394,13 @@ body.hm #gmenu .nurspiel{display:none}
 <button id="impb" type="button">Spielstand-Code eingeben</button>
 <div id="improw" class="scode" style="display:none"><input id="sin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen (BT1. …)" aria-label="Spielstand-Code"><button id="sload" type="button">Übernehmen</button></div>
 <p id="sst" class="sst" style="display:none"></p>
+<button type="button" class="szur" data-zu="start">Zurück</button>
+</div>
+<div class="sseite" data-s="debug" hidden>
+<p>Testumgebung: Alles Freispielbare ist offen, dein Spielstand bleibt unberührt.</p>
+<label class="sfeld" for="dbwort" id="dbfeld">Passwort<input id="dbwort" type="password" autocomplete="off" spellcheck="false"></label>
+<button type="button" class="sgross" id="dbstart">Debug-Modus starten</button>
+<p id="dbmeld" class="stipp" role="status"></p>
 <button type="button" class="szur" data-zu="start">Zurück</button>
 </div>
 <div class="sseite" data-s="mehr" hidden>
@@ -421,7 +434,7 @@ document.getElementById('applink').style.display = ''; })();</script>
 </div></div>
 <script>(function () {   // alle Programmdateien tragen den Stand in der Adresse: nach einem Update passen sie immer zusammen (Nutzer 26.12.)
   var v = window.SM_VER ? '?v=' + window.SM_VER : '', m = { three: './lib/three.module.js' }, d = document;
-  ['mp', 'startbild', 'musik'].forEach(function (n) { m['./' + n + '.js'] = './' + n + '.js' + v; });
+  ['mp', 'startbild', 'musik', 'debug', 'wachraum'].forEach(function (n) { m['./' + n + '.js'] = './' + n + '.js' + v; });
   var i = d.createElement('script'); i.type = 'importmap'; i.textContent = JSON.stringify({ imports: m }); d.body.appendChild(i);
   var los = function () { if (los.an) return; los.an = 1; var g = d.createElement('script'); g.type = 'module'; g.src = 'game.js' + v; d.body.appendChild(g); };
   // einmalig: Der frühere Offline-Speicher gab bei langsamem Netz alte Programmdateien zu einer neuen Seite heraus. Die alten Kopien vorher wegwerfen.
