@@ -17,7 +17,7 @@ const KOLLEGEN = [
 export const WAGEN_MAX = 8;   // so viele Streifenwagen stehen höchstens im Bild (Nutzer 26.12.: alle 8)
 const blitz = ph => [ph < 110 || (ph > 190 && ph < 300), ph > 550 && (ph < 660 || (ph > 740 && ph < 850))];   // Doppelblitz links/rechts im Wechsel
 const Z0 = 5.14 / 2, LEUCHTEN = [[0.43, 2.05, Z0 - 2.74, 1.3, true], [0.43, 2.05, Z0 - 2.36, 1.3, true], [0.36, 0.905, Z0 - 5.12, 0.5, true], [0.74, 1.96, Z0 - 0.1, 0.6, false]];   // Lage wie in makeCar: x, y, z, Größe des Scheins, Seite wie der Balken
-const DREH = 0.45;   // im Raum steht der erste Wagen um so viel gerader
+const DREH = 0.45;   // auf den Mehrspieler-Seiten steht der erste Wagen um so viel gerader, von Anfang an und egal wie viele Spieler da sind (Nutzer 27.12.)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _1 = new THREE.Vector3(1, 1, 1);
 const weich = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 // Einstellungen: w = Winkel um den Wagen (0 = Kirche genau dahinter), r = Abstand, y = Kamerahöhe, zy = Höhe des Blickpunkts, k = Blick zwischen Wagen (0) und Kirche (1), f = Brennweite als Öffnungswinkel
@@ -27,7 +27,7 @@ const FAHRTEN = [
   { d: 15, a: { w: -30, r: 9.5, y: 2.6, zy: 9, k: 0.4, f: 56 }, b: { w: 10, r: 6.6, y: 0.5, zy: 10, k: 0.45, f: 64 } }
 ];
 export const START = {
-  an: false, seite: 'start', t: 0, grp: null, alt: null, G: null, dazu: [], kol: null, weit: 0, frist: 0,
+  an: false, seite: 'start', t: 0, grp: null, alt: null, G: null, dazu: [], kol: null, weit: 0, frist: 0, schraeg: false, blende: 1,
   init(G) { this.G = G; MUSIK.init(); MUSIK.start(); for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => this.zeige(b.dataset.zu)); },
   zeige(s) {
     this.seite = s; for (const d of document.querySelectorAll('#start .sseite')) d.hidden = d.dataset.s !== s;
@@ -84,9 +84,13 @@ export const START = {
     if (this.dazu.length > n) this.dazu.length = n;
     while (this.dazu.length < n) this.dazu.push({ ...FORM[this.dazu.length], t: -0.35 * (n - this.dazu.length - 1) });
   },
+  stellen(dt) {   // Schräge des ersten Wagens wechselt mit der Seite, verdeckt von einer kurzen Blende wie zwischen den Fahrten: man sieht ihn nie drehen
+    const soll = this.seite === 'mehr' || this.seite === 'lobby', da = this.schraeg === soll;
+    this.blende = Math.max(0, Math.min(1, this.blende + (da ? dt / 0.7 : -dt / 0.3))); if (!da && (!this.blende || !this.bereit)) this.schraeg = soll;
+  },
   kolonne(dt) {
     const { G, dazu } = this, ziel = [0, 0.55, 0.7, 0.85, 0.95][Math.min(4, dazu.length)] + (dazu.length > 4 ? 0.05 : 0); this.weit = dt ? this.weit + (ziel - this.weit) * Math.min(1, dt * 0.9) : ziel; if (this.weit < 0.002) this.weit = 0;
-    const d = -(this.drehung ?? DREH) * weich(Math.min(1, this.weit / 0.55)); this.erster.rotation.y = d; G.st.h = G.st.th = AUTO.h + d; G.car.rotation.y = AUTO.h + d;
+    const d = this.schraeg ? -DREH : 0; this.erster.rotation.y = d; G.st.h = G.st.th = AUTO.h + d; G.car.rotation.y = AUTO.h + d;
     if (!dazu.length && !this.kol) return;
     if (!this.kol) {
       G.polInst = G.polInst || G.polizeiInstanzen(8); this.kol = [];
@@ -164,9 +168,9 @@ export const START = {
   },
   bild(dt, t) {
     const { G } = this; if (!this.bereit) { if (G.kachelBereit(AUTO.x, AUTO.z) && G.kachelBereit(TURM.x, TURM.z)) { this.bereit = true; this.t = 0; this.material(); this.erst = 2; } else { const l = document.getElementById('plog'), x = 'Lade Prinzipalmarkt …'; if (l && l.textContent !== x) l.textContent = x; return; } }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) dt = 0; this.t += dt;
+    const echt = dt; if (matchMedia('(prefers-reduced-motion: reduce)').matches) dt = 0; this.t += dt;
     for (const v of this.voegel) { const w = this.t * 0.42 + v.p, r = v.r0 + Math.sin(this.t * 0.3 + v.p * 9) * 3; v.v.position.set(TURM.x - 12 + Math.sin(w) * r, v.y + Math.sin(w * 2.3) * 2.5, TURM.z + 34 + Math.cos(w) * r); v.v.rotation.set(0, w - Math.PI / 2 + Math.PI, 0.25); const f = Math.sin(this.t * 13 + v.p * 40) * 0.75; v.l.rotation.z = -f; v.r.rotation.z = f; }
-    this.kolonne(dt);
+    this.stellen(echt); this.kolonne(dt);
     this.boden.forEach((b, i) => { const p = Math.sin(this.t * 2.2 + i * 1.7); b.rotation.x = p > 0.6 ? -(p - 0.6) * 1.5 : 0; });
     this.leute.forEach((f, i) => { f.rotation.z = Math.sin(this.t * 0.8 + i * 2) * 0.012; const h = f.userData.head; if (h) h.rotation.y = Math.sin(this.t * 0.45 + i * 1.9) * 0.4; });
   },
@@ -182,6 +186,6 @@ export const START = {
     if (hoch) c.setViewOffset(W, H, 0, H * 0.2, W, H); else c.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); c.updateProjectionMatrix();
     for (const m of this.wolken) { const q = m.userData.az + RICHT + this.t * 0.0012; m.position.set(px + Math.sin(q) * 1500, m.userData.hh, pz - Math.cos(q) * 1500); }
     this.licht(this.t * 1000); G.car.visible = true;
-    const rand = Math.min(t, F.d - t); cv.style.opacity = this.bereit ? Math.min(1, rand / 0.7) : 0;   // kurze Blende zwischen den Fahrten
+    const rand = Math.min(t, F.d - t); cv.style.opacity = this.bereit ? Math.min(1, rand / 0.7) * this.blende : 0;   // kurze Blende zwischen den Fahrten
   }
 };
