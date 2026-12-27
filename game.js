@@ -1309,6 +1309,110 @@ function updatePeds(dt, px, pz, t) {
   for (const im of Object.values(M)) { im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
 }
 
+// ------------------------------------------------------------ Taubenschwaerme in Fussgaengerzonen (Nutzer 27.12.)
+// Moegliche Plaetze: Fussgaengerzonen aus OSM (Regel 'P' und Strassenart pedestrian), mindestens 45 m auseinander. Nur ein Teil ist besetzt,
+// die Auswahl wechselt alle 4 Minuten; im Mehrspieler haengt sie an der gemeinsamen Uhr, damit alle dieselben Schwaerme sehen.
+// Kommt der Streifenwagen (oder ein anderes fahrendes Auto) zu nahe, fliegt der Schwarm die Strasse entlang auf und ueber die Daecher davon.
+const PIGEONS = { sites: [], flocks: [], t: 0, R: 150, max: 3, per: 22, share: 0.25, ground: 0.09, seed: Math.floor(Math.random() * 1e6), mesh: null };
+const PIGEONCOL = ['#bcc4cc', '#bcc4cc', '#ccd3d9', '#a9b2bb', '#a9b2bb', '#737a83', '#f4f2ed', '#b08d78'];
+function pigeonRand(a, b) { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function initPigeons() {
+  const P = PIGEONS; P.R = GFX.lite ? 110 : 150; P.max = GFX.lite ? 2 : 3; P.per = GFX.lite ? 14 : 22;
+  const lines = [];
+  for (const r of W.rules || []) if (r[0] === 'P') lines.push(r.slice(1));
+  for (const s of W.streets) if (s.k === 'pedestrian') lines.push(...s.l);
+  for (const l of lines) for (let i = 1; i + 3 < l.length; i += 2) {
+    const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = Math.hypot(dx, dz); if (L < 1) continue;
+    for (let s = Math.min(L / 2, 8); s < L; s += 15) {
+      const x = l[i] + dx / L * s, z = l[i + 1] + dz / L * s;
+      if (P.sites.some(o => Math.hypot(o.x - x, o.z - z) < 45)) continue;
+      if (LEVG.size && surfAt(x, z, 1e3) - surfAt(x, z, -1e3) > 0.5) continue;   // nicht unter Bruecken
+      P.sites.push({ x, z, dx: dx / L, dz: dz / L, w: l[0], ep: -1 });
+    }
+  }
+  const eye = [-1, 1].map(s => colored(at(new THREE.BoxGeometry(0.012, 0.018, 0.018), s * 0.029, 0.262, -0.142), '#e0671c'));
+  const bird = [colored(at(new THREE.SphereGeometry(1, 8, 6).scale(0.062, 0.062, 0.125), 0, 0.135, 0, 0, 0.22), '#ffffff'),   // Rumpf
+    colored(at(new THREE.CylinderGeometry(0.03, 0.05, 0.11, 7), 0, 0.205, -0.105, 0, -0.35), '#5f8a78'),                        // schillernder Hals
+    colored(at(new THREE.SphereGeometry(0.034, 7, 6), 0, 0.26, -0.13), '#9aa2ac'), ...eye,
+    colored(at(new THREE.ConeGeometry(0.011, 0.04, 5), 0, 0.253, -0.175, 0, -Math.PI / 2), '#3a3636'),
+    colored(at(new THREE.BoxGeometry(0.07, 0.014, 0.13), 0, 0.105, 0.165, 0, 0.18), '#c9ccd0'), colored(at(new THREE.BoxGeometry(0.076, 0.016, 0.03), 0, 0.094, 0.225, 0, 0.18), '#4a4d52')];
+  const legs = [-1, 1].map(s => colored(at(new THREE.BoxGeometry(0.012, 0.09, 0.012), s * 0.025, 0.045, -0.01), '#b5483c'));
+  const folded = [-1, 1].flatMap(s => [colored(at(new THREE.SphereGeometry(1, 6, 5).scale(0.02, 0.045, 0.115), s * 0.056, 0.145, 0.03, 0, 0.18), '#e4e6e8'),
+    colored(at(new THREE.BoxGeometry(0.012, 0.06, 0.016), s * 0.073, 0.143, 0.05), '#3f4247'), colored(at(new THREE.BoxGeometry(0.012, 0.05, 0.016), s * 0.068, 0.137, 0.09), '#3f4247')]);
+  const wing = s => merge([colored(at(new THREE.BoxGeometry(0.17, 0.012, 0.125), s * 0.085, 0, 0), '#e4e6e8'), colored(at(new THREE.BoxGeometry(0.17, 0.013, 0.02), s * 0.085, 0, 0.045), '#3f4247'),
+    colored(at(new THREE.BoxGeometry(0.15, 0.01, 0.085), s * 0.235, 0, 0.015, s * -0.22), '#8b8f95')]);   // Armschwinge mit Binde, dunklere Handschwinge
+  const N = P.max * P.per, mk = g => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
+  P.mesh = { sit: mk(merge([...bird, ...legs, ...folded])), fly: mk(merge(bird)), wL: mk(wing(-1)), wR: mk(wing(1)) };
+}
+function pigeonFlock(si, rnd) {
+  const s = PIGEONS.sites[si], n = Math.round(PIGEONS.per * (0.5 + 0.5 * rnd(1))), lat = (rnd(2) - 0.5) * Math.max(0, s.w - 4), f = { si, x: s.x - s.dz * lat, z: s.z + s.dx * lat, birds: [], up: false, age: 0 };
+  for (let i = 0; i < n; i++) {
+    const a = rnd(10 + i * 5) * Math.PI * 2, r = 0.3 + 2.6 * Math.sqrt(rnd(11 + i * 5)), p = { x: f.x + s.dx * Math.cos(a) * r * 1.5 - s.dz * Math.sin(a) * r, z: f.z + s.dz * Math.cos(a) * r * 1.5 + s.dx * Math.sin(a) * r };
+    if (collide(p, 0.25)) continue;   // stuende an einer Wand oder in einem Haus
+    f.birds.push({ x: p.x, z: p.z, y: (LEVG.size ? surfAt(p.x, p.z, -1e3) : 0) + PIGEONS.ground, h: rnd(12 + i * 5) * Math.PI * 2, col: new THREE.Color(PIGEONCOL[Math.floor(rnd(13 + i * 5) * PIGEONCOL.length)]),
+      sc: 1.35 + rnd(14 + i * 5) * 0.25, ph: rnd(15 + i * 5) * 6, act: 0, t: Math.random() * 3, delay: 0, vx: 0, vy: 0, vz: 0, sp: 0 });
+  }
+  return f;
+}
+function pigeonDanger(f, x, z, vx, vz) {   // Abstand zum Weg der naechsten Sekunde: schnelle Autos schrecken frueher auf
+  return pdist(f.x, f.z, x, z, x + vx, z + vz) < 7.5;
+}
+function pigeonStart(f, x, z) {   // auffliegen, die naechsten zuerst; Richtung: entlang der Strasse, weg vom Wagen
+  const s = PIGEONS.sites[f.si], dir = (f.x - x) * s.dx + (f.z - z) * s.dz >= 0 ? 1 : -1, d0 = Math.min(...f.birds.map(b => Math.hypot(b.x - x, b.z - z)));
+  f.up = true; f.dx = s.dx * dir; f.dz = s.dz * dir; f.turn = (Math.random() - 0.5) * 0.5;
+  for (const b of f.birds) {
+    const a = (Math.random() - 0.5) * 0.9, c = Math.cos(a), q = Math.sin(a);
+    b.delay = Math.min(0.45, (Math.hypot(b.x - x, b.z - z) - d0) * 0.06) + Math.random() * 0.12; b.tx = f.dx * c - f.dz * q; b.tz = f.dz * c + f.dx * q; b.v = 7.5 + Math.random() * 3; b.climb = 4.6 + Math.random() * 1.8;
+  }
+}
+function updatePigeons(dt, px, pz) {
+  const P = PIGEONS, M = P.mesh; if (!M) return;
+  if (START.an) { P.flocks.length = 0; P.t = 0; for (const s of P.sites) s.ep = -1; for (const im of Object.values(M)) im.count = 0; return; }   // Startbild bleibt, wie es ist
+  if ((P.t -= dt) <= 0) {
+    P.t = 0.3; const ep = Math.floor(NOW / 240000), seed = MP.on ? 0 : P.seed;
+    P.flocks = P.flocks.filter(f => f.birds.length && (f.up || Math.hypot(f.x - px, f.z - pz) < P.R + 25));
+    P.sites.forEach((s, i) => {
+      if (Math.hypot(s.x - px, s.z - pz) > P.R) { if (Math.hypot(s.x - px, s.z - pz) > P.R + 25) s.ep = -1; return; }
+      if (s.ep >= 0) return;                                                  // schon gewuerfelt: erst neu, wenn man weg war (nichts erscheint vor den Augen)
+      if (pigeonRand(i, seed + ep) >= P.share) { s.ep = ep; return; }
+      if (P.flocks.length >= P.max || P.flocks.some(f => f.si === i)) return;
+      s.ep = ep; const f = pigeonFlock(i, k => pigeonRand(i * 131 + k, seed + ep)); if (f.birds.length > 3) P.flocks.push(f);
+    });
+  }
+  let ns = 0, nf = 0; const wm = new THREE.Vector3(), e = new THREE.Euler(), hx = -Math.sin(st.th) * st.v, hz = -Math.cos(st.th) * st.v;
+  for (const f of P.flocks) {
+    if (!f.up) {
+      if (pigeonDanger(f, st.x, st.z, hx, hz)) pigeonStart(f, st.x, st.z);
+      else for (const c of TRAFFIC.cars) if (c.v > 1 && Math.abs(c.x - f.x) < 40 && Math.abs(c.z - f.z) < 40 && pigeonDanger(f, c.x, c.z, (c.dx || 0) * c.v, (c.dz || 0) * c.v)) { pigeonStart(f, c.x, c.z); break; }
+    } else f.age += dt;
+    for (const b of f.birds) {
+      let pitch = 0, bob = 0;
+      if (!f.up || (b.delay -= dt) > 0) {   // am Boden: picken, ein paar Schritte trippeln, schauen
+        if ((b.t -= dt) <= 0) { const r = Math.random(); b.act = r < 0.5 ? 1 : r < 0.75 ? 2 : 0; b.t = 0.8 + Math.random() * 2; b.th = b.h + (Math.random() - 0.5) * 2.4; if (Math.hypot(b.x - f.x, b.z - f.z) > 3.5) b.th = Math.atan2(-(f.x - b.x), -(f.z - b.z)); }
+        for (const q of PEDS.list) if (Math.abs(q.x - b.x) < 1.1 && Math.abs(q.z - b.z) < 1.1) { b.act = 3; b.t = 0.6; b.th = Math.atan2(-(b.x - q.x), -(b.z - q.z)); break; }   // Fussgaengern ausweichen
+        if (b.act >= 2) {
+          b.h += Math.atan2(Math.sin(b.th - b.h), Math.cos(b.th - b.h)) * Math.min(1, dt * 7); const v = (b.act === 3 ? 1.3 : 0.35) * dt, p = { x: b.x - Math.sin(b.h) * v, z: b.z - Math.cos(b.h) * v };
+          if (collide(p, 0.2)) b.act = 0; b.x = p.x; b.z = p.z; b.ph += dt * (b.act === 3 ? 22 : 11); bob = Math.abs(Math.sin(b.ph)) * 0.012;
+        } else if (b.act === 1) { b.ph += dt * 7; pitch = -0.75 * Math.max(0, Math.sin(b.ph)); }
+        _q.setFromEuler(e.set(pitch, b.h, 0, 'YXZ')); _m4.compose(_v3.set(b.x, b.y + bob, b.z), _q, wm.setScalar(b.sc)); M.sit.setMatrixAt(ns, _m4); M.sit.setColorAt(ns++, b.col); continue;
+      }
+      // Flug: kraeftig steigen, bis ueber die Daecher nicht durch Waende, danach dreht der Schwarm gemeinsam ab
+      b.sp = Math.min(1, b.sp + dt * 3.5); const high = b.y > 20, k = Math.min(1, dt * 3);
+      if (high) { const c = Math.cos(f.turn * dt), q = Math.sin(f.turn * dt), x = b.tx; b.tx = x * c - b.tz * q; b.tz = b.tz * c + x * q; }
+      b.vx += (b.tx * b.v - b.vx) * k; b.vz += (b.tz * b.v - b.vz) * k; b.vy += ((b.y > 32 ? 0.3 : b.climb) * b.sp - b.vy) * Math.min(1, dt * 6);
+      const p = { x: b.x + b.vx * dt, z: b.z + b.vz * dt }; if (!high) collide(p, 0.45); b.x = p.x; b.z = p.z; b.y += b.vy * dt;
+      const h = Math.atan2(-b.vx, -b.vz); b.h += Math.atan2(Math.sin(h - b.h), Math.cos(h - b.h)) * Math.min(1, dt * 8);
+      b.ph += dt * (high ? 34 : 48); const up = Math.min(0.55, Math.atan2(b.vy, 9)), sz = b.sc * Math.max(0, Math.min(1, 14 - f.age)), fl = 0.25 + Math.sin(b.ph) * 0.95;   // am Ende in der Ferne ausblenden
+      _q.setFromEuler(e.set(up, b.h, 0, 'YXZ')); _m4.compose(_v3.set(b.x, b.y, b.z), _q, wm.setScalar(sz)); M.fly.setMatrixAt(nf, _m4); M.fly.setColorAt(nf, b.col);
+      for (const [im, s] of [[M.wL, -1], [M.wR, 1]]) { im.setMatrixAt(nf, _fm.copy(_m4).multiply(_fm2.makeRotationZ(s * fl).setPosition(s * 0.045, 0.165, -0.01))); im.setColorAt(nf, b.col); }
+      nf++;
+    }
+    if (f.age > 14) f.birds.length = 0;
+  }
+  M.sit.count = ns; M.fly.count = M.wL.count = M.wR.count = nf;
+  for (const im of Object.values(M)) if (im.count) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+}
+
 // ------------------------------------------------------------ Radverkehr (Muenster: sehr hoher Radanteil), auf Radwegen (OSM highway=cycleway) und am Fahrbahnrand, ohne Kollision
 const BIKES = { list: [], max: 14, base: 14, cap: 18, lines: new Map(), mesh: null, nb: new Set() };   // v9k: 60 % von v9j; v9w5: max je nach Dichte
 const FRAMECOL = ['#1d1f22', '#2a4d7a', '#7a2626', '#d9d9d6', '#3d5a3d', '#6b6b6b', '#1f5f5f', '#8a6d3b'];
@@ -4457,7 +4561,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4481,7 +4585,7 @@ function loop(t) {
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(NOW);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
-  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); }
+  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updatePigeons(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); }
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -4580,7 +4684,7 @@ START.init(G);
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
-  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initBikes(); initDensity(); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
+  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initPigeons(); initBikes(); initDensity(); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
   const [b0, b1, b2, b3] = W.bounds;
   // v9t: Bodenebene mit Loch, wo die Einschnitt-Maske (mat 8) den Stencil gesetzt hat
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(b2 - b0 + 4000, b3 - b1 + 4000, 120, 120), new THREE.MeshLambertMaterial({ color: '#9a978e',
