@@ -3,6 +3,7 @@
 // Eigene kleine Szene mit eigener Kamera: Die Stadt steht solange still, Einsatzzeit und Funk warten bis zum Verlassen.
 import * as THREE from 'three';
 import { DEBUG } from './debug.js';
+import { AUSRUESTER, SCHNITTE, arm as uniArm, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 // Reihenfolge wie EGGS in game.js. '\x53': build_site.py ersetzt den Vornamen sonst durch „Nutzer“, hier ist er aber ein Name im Spiel.
@@ -33,8 +34,8 @@ export const WR = {
   sichern() { try { localStorage.setItem('sm_kollegen', JSON.stringify([...this.geholt])); } catch (e) { } },
   alle() { return DEBUG.an ? new Set(LEUTE.keys()) : this.geholt; },   // im Debug-Modus sind alle freigeschaltet, ohne es zu speichern
   abgeholt(i) { if (DEBUG.an || !LEUTE[i] || this.geholt.has(i)) return; this.geholt.add(i); this.sichern(); setTimeout(() => { if (!this.an) this.G.toast(`Neu im Wachraum: ${LEUTE[i][0]}`); }, 2600); },
-  maske() { let m = 0; for (const i of this.geholt) m |= 1 << i; return m; },
-  dazu(m) { for (let i = 0; i < LEUTE.length; i++) if (m >> i & 1) this.geholt.add(i); this.sichern(); },   // aus einem Spielstand-Code
+  maske() { let m = 0; for (const i of this.geholt) m |= 1 << i; return m | AUSRUESTER.maske() << 8; },
+  dazu(m) { for (let i = 0; i < LEUTE.length; i++) if (m >> i & 1) this.geholt.add(i); this.sichern(); AUSRUESTER.dazu(m >> 8); },   // aus einem Spielstand-Code
   // ---------------------------------------------------------- Kreise vor den Wachen
   kreise() {   // an den Eingängen der Wachen (EINGANG); ohne festen Platz 14 m vor dem Startplatz in Fahrtrichtung auf der Fahrspur
     for (const w of this.X.wachen()) {
@@ -118,6 +119,12 @@ export const WR = {
     { const g = this.stand = new THREE.Group(), l = [], q = (w, h, d, x, y, z, c) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); l.push(colored(e, c)); };   // Schild und Modellauto des Autohändlers, nur wenn er da ist
       q(0.36, 0.05, 0.16, 0, 0.055, 0, '#e8ebee'); q(0.2, 0.045, 0.14, 0.02, 0.1, 0, '#26303c'); q(0.368, 0.018, 0.168, 0, 0.055, 0, '#1f4fa0'); q(0.03, 0.02, 0.12, 0.02, 0.13, 0, '#3d78ff'); for (const x of [-0.11, 0.11]) for (const z of [-0.07, 0.07]) q(0.06, 0.06, 0.03, x, 0.03, z, '#15181c');
       const m = new THREE.Mesh(merge(l), this.mat); m.position.set(-3.65, 1.07, 5.45); m.castShadow = true; g.add(m); const s = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.47), new THREE.MeshBasicMaterial({ map: schild('Autohändler', '#ffd23f', '#111'), toneMapped: false })); s.position.set(-3.65, 2.75, 6.98); s.rotation.y = PI; g.add(s); S.add(g); }
+    // Ausrüster: Tresen vor den Spinden, Kleiderstange, Schirmmütze und gefaltete Polos
+    B(2.2, 1.02, 0.55, 3.9, 0, 5.4, '#24508f', { hart: 1 }); B(2.36, 0.05, 0.7, 3.9, 1.02, 5.4, '#d8c7a6'); bild(schild('Ausrüstung', '#24508f', '#fff'), 1.7, 0.42, 3.9, 0.58, 5.12, PI, false); bild(schild('Ausrüster', '#ffd23f', '#111'), 1.9, 0.47, 3.9, 2.75, 6.98, PI);
+    for (const [i, c] of ['#262b4e', '#2b3157', '#a9c6e8', '#262b4e'].entries()) B(0.34 - i * 0.012, 0.045, 0.27, 4.62, 1.07 + i * 0.045, 5.42, c); B(0.1, 0.012, 0.012, 4.55, 1.23, 5.28, '#e8ecf0');
+    Z(0.137, 0.133, 0.05, 3.2, 1.07, 5.42, '#18223f', 20); Z(0.176, 0.138, 0.06, 3.2, 1.12, 5.42, '#f1f2f0', 20); Z(0.156, 0.176, 0.016, 3.2, 1.18, 5.42, '#fafaf8', 20); B(0.17, 0.012, 0.1, 3.2, 1.075, 5.26, '#0c0d11'); B(0.05, 0.05, 0.012, 3.2, 1.125, 5.262, '#cfd5dc');
+    for (const x of [1.45, 2.95]) { B(0.04, 1.75, 0.04, x, 0, 6.68, '#9aa0a6'); B(0.05, 0.03, 0.5, x, 0, 6.68, '#777d84'); } B(1.54, 0.03, 0.03, 2.2, 1.75, 6.68, '#9aa0a6'); fest.push([1.4, 3.0, 6.43, 6.93, 0, 1.8]);
+    ['#a9c6e8', '#a9c6e8', '#262b4e', '#24305a', '#24305a', '#1b1c20'].forEach((c, i) => { const x = 1.66 + i * 0.215, d = i > 2 ? 0.13 : 0.08, l = i > 2 ? 0.72 : 0.64; B(d, l, 0.4, x, 1.62 - l, 6.68, c); B(0.012, 0.13, 0.03, x, 1.62, 6.68, '#c9ced3'); for (const s of [-1, 1]) B(d * 0.8, i > 2 ? 0.6 : 0.24, 0.1, x, 1.58 - (i > 2 ? 0.6 : 0.24), 6.68 + s * 0.235, c); if (i === 3 || i === 4) B(d + 0.006, 0.02, 0.41, x, 1.38, 6.68, '#e8ecf0'); });
     // Schreibtische
     const stuhl = (x, z, h, col = '#2b3340') => { const g = [], q = (w, a, d, u, v, o, c) => { const e = new THREE.BoxGeometry(w, a, d); e.translate(u, v + a / 2, o); g.push(colored(e, c)); }; q(0.46, 0.07, 0.44, 0, 0.42, 0, col); q(0.44, 0.5, 0.06, 0, 0.56, 0.25, col); q(0.05, 0.3, 0.05, 0, 0.12, 0, '#777'); q(0.5, 0.05, 0.07, 0, 0.07, 0, '#333'); q(0.07, 0.05, 0.5, 0, 0.07, 0, '#333'); const m = new THREE.Mesh(merge(g), this.mat); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = h; S.add(m); return m; };
     const tisch = (x, z) => { B(1.7, 0.05, 0.8, x, 0.7, z, '#dcc9a3', { hart: 1 }); for (const a of [-0.8, 0.8]) B(0.05, 0.7, 0.7, x + a, 0, z, '#8e959c'); fest.push([x - 0.85, x + 0.85, z - 0.4, z + 0.4, 0, 0.75]); B(0.55, 0.36, 0.04, x, 0.87, z - 0.22, '#15181d'); B(0.06, 0.14, 0.05, x, 0.75, z - 0.24, '#22262c'); B(0.24, 0.02, 0.18, x, 0.75, z - 0.24, '#22262c'); B(0.46, 0.02, 0.16, x, 0.75, z + 0.16, '#2a2f36'); B(0.07, 0.03, 0.11, x + 0.34, 0.75, z + 0.16, '#2a2f36'); };
@@ -151,7 +158,12 @@ export const WR = {
     this.scheiben = [11.35].map(x => bild(scheibe(), 0.62, 0.93, x, 1.75, -8.3, 0, false)); B(0.03, 0.9, 0.03, 11.35, 2.2, -8.32, '#8b9198'); B(0.16, 0.05, 0.1, 14.2, 1.04, 2.3, '#8a6a3a'); SP.bauen(this, { S, B, bild, tafel, neu, schrift, schild, colored, merge, mat: this.mat }); this.blitz = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe9a0' })); this.blitz.visible = false; S.add(this.blitz);
     const alles = new THREE.Mesh(merge(teile), this.mat); alles.castShadow = alles.receiveShadow = true; S.add(alles, new THREE.Mesh(merge(oben), this.mat), new THREE.Mesh(merge(licht), new THREE.MeshBasicMaterial({ color: '#fff' }))); this.teile = null;
     // eigene Figur
-    this.ich = this.figur({ top: this.G.UNI.top, pants: this.G.UNI.pants, skin: '#f1c9a5', hair: '#4a3423', officer: true, cap: false, hs: 'short' });
+    this.umziehen();
+  },
+  umziehen() {   // eigene Figur und die Ärmel am Schießstand in der gewählten Kleidung
+    if (!this.raum) return; const alt = this.ich, o = { top: this.G.UNI.top, pants: this.G.UNI.pants, skin: '#f1c9a5', hair: '#4a3423', officer: true, cap: false, hs: 'short', ...AUSRUESTER.tracht() };
+    this.ich = this.figur(o); if (alt) { this.ich.position.copy(alt.position); this.ich.rotation.copy(alt.rotation); this.ich.visible = alt.visible; alt.removeFromParent(); alt.traverse(m => m.geometry && m.geometry.dispose()); }
+    const c = SP.haende && SP.haende.geometry.attributes.color; if (c && c.count === 96) { const f = new THREE.Color(unterarm(o, o.skin) || o.top); for (let i = 48; i < 96; i++) c.setXYZ(i, f.r, f.g, f.b); c.needsUpdate = true; }   // die letzten zwei Quader sind die Unterarme
   },
   karte() {   // Innenstadt und Umgebung, 5,6 km breit
     const W = this.G.welt(), k = 1024 / 5600; return tafel(1024, 538, (c, w, h) => { c.fillStyle = '#eef0e6'; c.fillRect(0, 0, w, h); c.lineCap = c.lineJoin = 'round';
@@ -171,6 +183,7 @@ export const WR = {
     const { X, G } = this, g = G.makeFigure(o), u = g.userData, q = (w, h, d, x, y, z, c) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return X.colored(e, c); }, netz = (l, p) => { const m = new THREE.Mesh(X.merge(l), this.mat); m.castShadow = true; p.add(m); return m; }; u.ellb = []; u.knie = []; u.hand = [];
     u.arms.forEach((a, i) => { const s = i ? 1 : -1; a.children[0].geometry.dispose(); a.remove(a.children[0]); const l = [q(0.11, 0.3, 0.12, 0, -0.14, 0, o.top)]; if (o.officer) { l.push(q(0.116, 0.014, 0.126, 0, -0.19, 0, '#e8ecf0')); if (!i) l.push(q(0.012, 0.09, 0.07, -0.058, -0.1, 0, '#1a2338'), q(0.014, 0.022, 0.05, -0.058, -0.075, 0, '#e9ecef'), q(0.015, 0.03, 0.024, -0.058, -0.105, 0, '#c8202a')); } netz(l, a);
       const f = new THREE.Group(); f.position.y = -0.29; a.add(f); netz([q(0.1, 0.25, 0.11, 0, -0.11, 0, o.top), q(0.106, 0.04, 0.116, 0, -0.225, 0, X.mixCol(o.top, '#000', 0.2)), q(0.085, 0.1, 0.085, 0, -0.285, 0, o.skin)], f); u.ellb.push(f); const h = new THREE.Object3D(); h.position.y = -0.29; f.add(h); u.hand.push(h); });
+    if (SCHNITTE.includes(o.kleid)) u.arms.forEach((a, i) => { const f = u.ellb[i]; for (const p of [a, f]) for (const m of [...p.children]) if (m.isMesh && m !== u.pad) { m.geometry.dispose(); p.remove(m); } uniArm(o, i ? 1 : -1, a, X, this.mat, f); });
     u.legs.forEach((b, i) => { const s = i ? 1 : -1; b.children[0].geometry.dispose(); b.remove(b.children[0]); const l = [q(0.15, 0.46, 0.16, 0, -0.21, 0, o.pants)]; if (o.officer) { l.push(q(0.008, 0.44, 0.014, s * 0.077, -0.22, 0, '#dfe4ea')); if (i) l.push(q(0.05, 0.2, 0.085, 0.1, -0.2, 0, '#0b0c0e')); } netz(l, b);
       const k = new THREE.Group(); k.position.y = -0.43; b.add(k); netz([q(0.14, 0.44, 0.15, 0, -0.2, 0, o.pants), q(0.15, 0.08, 0.27, 0, -0.43, -0.05, o.officer ? '#0e0f12' : '#3a3a3a')], k); u.knie.push(k); });
     u.ziel = [new THREE.Vector3(-0.32, 0.92, -0.06), new THREE.Vector3(0.32, 0.92, -0.06)]; this.raum.add(g); return g;
@@ -188,6 +201,7 @@ export const WR = {
     if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); const S = this.raum, { colored, merge } = this.X;
     const ding = (p, l) => { const m = new THREE.Mesh(merge(l.map(([w, h, d, x, y, z, c]) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return colored(e, c); })), this.mat); m.castShadow = true; S.add(m); p.req.push(m); return m; };
     const hd = this.haendler, wer = [...this.alle()].map(i => [i, this.X.EGGS[i], LEUTE[i][0]]); if (hd) wer.push([7, { v: { g: 'm', p: 0.95, r: 1.05 }, ...hd.figur, ...(hd.v ? { v: hd.v } : {}), t: hd.spruch || '' }, hd.name]);
+    wer.push([8, { ...AUSRUESTER.figur, v: AUSRUESTER.v, t: AUSRUESTER.spruch }, AUSRUESTER.name]); this.umziehen();
     this.stand.visible = !!hd; for (const [i, e, name] of wer) { const p = { i, e, name, g: this.figur(e), req: [], t: 0, hx: 0, ...ORTE[i], bekannt: false, k: 0, ph: i * 1.7 }; p.h = p.ho = p.h0; p.x0 = p.x; p.z0 = p.z; this.X.vorladen(e);
       if (i === 0) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.026, 0.085, 14), new THREE.MeshLambertMaterial({ color: '#f6fbff' })); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 6), new THREE.MeshBasicMaterial({ color: '#9bd4ff' })); S.add(c, w); p.req.push(c, w); }
       if (i === 1) { ding(p, [[0.035, 0.045, 0.2, 0, 0.03, -0.07, '#15171a'], [0.032, 0.12, 0.05, 0, -0.04, 0.01, '#1d2024']]); const h = new THREE.Mesh(merge([[0.3, 0.02, 0.05, 0, 0.14, 0, '#22252a'], [0.05, 0.1, 0.09, -0.135, 0.02, 0, '#f0b323'], [0.05, 0.1, 0.09, 0.135, 0.02, 0, '#f0b323']].map(([w, a, d, x, y, z, c]) => { const q = new THREE.BoxGeometry(w, a, d); q.translate(x, y, z); return colored(q, c); })), this.mat); p.g.userData.head.add(h); }
@@ -225,6 +239,8 @@ export const WR = {
       case 5: {   // Ceyda: Einsatzorte auf der Stadtkarte markieren
         const n = Math.floor(T / 5.5) % this.nadeln.length, [nx, ny] = this.nadeln[n], c = T % 5.5, zx = nx - 0.17; if (!redet && Math.abs(p.x - zx) > 0.03) { const r = Math.sign(zx - p.x); p.x += r * Math.min(Math.abs(zx - p.x), dt * 0.7); will = r > 0 ? -PI / 2 : PI / 2; gang = 1; p.ho = p.h; } else { p.ho = p.h0; if (!redet && frei) { if (c > 1.2 && c < 4.6) { Z[1].copy(welt(nx + Math.sin(p.ph * 6) * 0.03, ny - 0.02 + Math.cos(p.ph * 6) * 0.03, -6.8)); kopf[0] = (ny - 1.32) * 0.8; } else Z[1].set(0.2, 1.15, -0.28); } }
         p.nach = () => { const q = p.req[0]; u.hand[1].getWorldPosition(q.position); q.rotation.set(0, p.h, 0); }; break; }
+      case 8: {   // Ausrüster: streicht die gefalteten Polos glatt
+        if (!redet) { const q = Math.sin(p.ph * 1.6); Z[0].copy(welt(4.52 + q * 0.07, 1.29, 5.5)); Z[1].copy(welt(4.7 + q * 0.07, 1.29, 5.5)); kopf[0] = -0.3; } break; }
       case 7: {   // Autohändler: poliert das Modellauto auf dem Tresen
         if (!redet) { Z[1].copy(welt(-3.55 + Math.sin(p.ph * 4) * 0.06, 1.2, 5.55 + Math.cos(p.ph * 4) * 0.03)); Z[0].copy(welt(-3.75, 1.12, 5.6)); kopf[0] = -0.25; } break; }
     }
@@ -240,10 +256,10 @@ export const WR = {
     if (wer !== 6) neu(this.pc, (c, w, h) => { const z = 1 + Math.floor(n / 36) % 8; c.fillStyle = '#e9edf2'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f4fa0'; c.fillRect(0, 0, w, 26); schrift(c, 'Strafanzeige', 10, 14, 18, '#fff', 'left'); c.fillStyle = '#fff'; c.fillRect(10, 34, w - 20, h - 42); schrift(c, 'Sachverhalt', 18, 46, 13, '#1f4fa0', 'left'); zeilen(c, 18, 58, w - 40, z, 8, '#5b6470'); });
     if (wer !== 3) neu(this.lap, (c, w, h) => { const z = 1 + Math.floor(n / 36) % 7; c.fillStyle = '#cfd6de'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(34, 8, w - 68, h - 8); schrift(c, 'Bachelorarbeit', w / 2, 34, 23, '#111'); schrift(c, 'Seite 3 von 60', w / 2, 56, 13, '#667'); zeilen(c, 50, 74, w - 100, z, 8, '#7b828c'); });
   },
-  zu() { return !!(this.haendler && this.haendler.offen); },   // Menü des Autohändlers offen
+  zu() { return !!(this.haendler && this.haendler.offen) || AUSRUESTER.offen; },   // Menü des Autohändlers offen
   ansprechen() {
     if (!this.an || this.wechsel || this.zu() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
-    this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen();
+    this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
   frei(x, y, z) { const innen = (x > -9.85 && x < 9.85 && z > -6.85 && z < 6.85) || (x > 10.3 && x < 14.45 && z > -8.8 && z < 6.85) || (x > 9.8 && x < 10.35 && z > 4.35 && z < 6.05 && y < 2.85); if (!innen || y > H - 0.15 || y < 0.15) return false; for (const f of this.fest) if (x > f[0] - 0.14 && x < f[1] + 0.14 && z > f[2] - 0.14 && z < f[3] + 0.14 && y > f[4] - 0.1 && y < f[5] + 0.1) return false; return true; },
@@ -301,7 +317,7 @@ export const WR = {
   }
 };
 // Plätze: Malin, Richard, Julia, Ron, Maik, Ceyda und der Kollege am Laptop (Reihenfolge wie LEUTE), zuletzt der Autohändler hinter dem Tresen
-const ORTE = [{ x: -9.05, z: -1.62, h0: PI / 2 }, { x: 11.35, z: 3.0, h0: 0 }, { x: 7.2, z: -5.62, h0: PI }, { x: -4, z: -0.42, h0: 0, akt: 'sitz' }, { x: 6.6, z: 3.2, h0: 0 }, { x: -6.4, z: -6.36, h0: 0 }, { x: -6.08, z: 2.9, h0: PI / 2, akt: 'sitz' }, { x: -3.65, z: 6.0, h0: 0 }];
+const ORTE = [{ x: -9.05, z: -1.62, h0: PI / 2 }, { x: 11.35, z: 3.0, h0: 0 }, { x: 7.2, z: -5.62, h0: PI }, { x: -4, z: -0.42, h0: 0, akt: 'sitz' }, { x: 6.6, z: 3.2, h0: 0 }, { x: -6.4, z: -6.36, h0: 0 }, { x: -6.08, z: 2.9, h0: PI / 2, akt: 'sitz' }, { x: -3.65, z: 6.0, h0: 0 }, { x: 4.4, z: 6.02, h0: 0 }];   // Platz 8: Ausrüster vor den Spinden
 function tafel(w, h, f, fein = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4 * fein; return t; }
 function neu(m, f) { const t = m.material.map, c = t.image; f(c.getContext('2d'), c.width, c.height); t.needsUpdate = true; }
 function schrift(c, s, x, y, px, col, al = 'center') { c.font = `700 ${px}px "Barlow Condensed", Arial, sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, x, y); }
