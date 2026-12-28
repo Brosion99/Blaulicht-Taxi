@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
+import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { DEBUG } from './debug.js';         // Debug-Modus hinter Passwort (Nutzer 27.12.)
@@ -3348,6 +3349,7 @@ let polMat = null;
 const UNI = { top: '#2a3556', pants: '#27314d', vest: '#1e2332', pouch: '#2b3143' };   // v9z17: Uniform Polizei NRW (dunkelblau)
 const boxG = (w, h, d, x, y, z, col) => colored(at(new THREE.BoxGeometry(w, h, d), x, y, z), col);
 function makeFigure(o) {   // Blickrichtung -z
+  const uni = SCHNITTE.includes(o.kleid), UX = { colored, merge };   // Kleidung vom Ausrüster statt der Uniform mit Weste (Nutzer 28.12.)
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const add = (geo, parent) => { const m = new THREE.Mesh(geo, figMat); m.castShadow = true; parent.add(m); return m; };
   const legs = [], arms = [];
@@ -3366,25 +3368,26 @@ function makeFigure(o) {   // Blickrichtung -z
       if (s < 0) am.push(boxG(0.012, 0.09, 0.07, -0.058, -0.1, 0, '#1a2338'), boxG(0.014, 0.022, 0.05, -0.058, -0.075, 0, '#e9ecef'),
         boxG(0.015, 0.03, 0.024, -0.058, -0.105, -0.012, '#2f7d3a'), boxG(0.015, 0.03, 0.024, -0.058, -0.105, 0.012, '#c8202a'));
     }
-    add(merge(am), a);
+    if (uni) uniArm(o, s, a, UX, figMat); else add(merge(am), a);
   }
   const body = [boxG(0.42, 0.6, 0.24, 0, 1.2, 0, o.top), boxG(0.1, 0.08, 0.1, 0, 1.53, 0, o.skin)];
   if (o.vest) body.push(boxG(0.45, 0.5, 0.28, 0, 1.24, 0, o.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#14181f'), boxG(0.07, 0.09, 0.05, -0.14, 1.44, -0.155, '#111'));   // v9z14: Schutzweste ueber Zivil
   // v9z17 (Nutzer 21.12. 23:22, Fotos Polizei Muenster): dunkelblaue Strickjacke, dunkle Schutzweste mit Taschen und POLIZEI, hellblauer
   // Hemdkragen, schwarzes Koppel, Funkgeraet an der Schulter; Reflektoren eingeklappt (kein Neongelb, keine hellen Streifen)
-  if (o.officer) body.push(boxG(0.45, 0.48, 0.28, 0, 1.25, 0, UNI.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#111318'),
+  if (o.officer && !uni) body.push(boxG(0.45, 0.48, 0.28, 0, 1.25, 0, UNI.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#111318'),
     boxG(0.17, 0.06, 0.15, 0, 1.5, 0, '#a9c3e2'), boxG(0.12, 0.13, 0.04, -0.11, 1.09, -0.155, UNI.pouch), boxG(0.12, 0.13, 0.04, 0.11, 1.09, -0.155, UNI.pouch),
     boxG(0.09, 0.08, 0.04, 0.12, 1.24, -0.152, UNI.pouch), boxG(0.06, 0.12, 0.04, -0.15, 1.39, -0.16, '#0c0d10'), boxG(0.012, 0.07, 0.012, -0.135, 1.48, -0.16, '#0c0d10'),
     boxG(0.46, 0.04, 0.05, 0, 1.47, 0.0, UNI.vest));
-  add(merge(body), g);
+  if (uni) uniRumpf(o, g, UX, figMat); else add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
   const hp = [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
   if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
   else if (o.hs) hp.push(...hairGeo(o));
   else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
+  if (o.muetze) hp.push(...uniMuetze(UX));
   if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
-  if (o.officer) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
+  if (o.officer && !uni) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
     if (!polMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = UNI.vest; x.fillRect(0, 0, 128, 32); x.fillStyle = '#d9dee6'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; polMat = new THREE.MeshLambertMaterial({ map: t }); }
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.095), polMat); pl.position.set(0, 1.33, 0.142); g.add(pl);
     const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.045), polMat); pf.position.set(0.06, 1.37, -0.142); pf.rotation.y = Math.PI; g.add(pf);
@@ -3454,8 +3457,12 @@ const OFFICER = () => {   // v9z17: ohne Muetze wie auf Nutzers Fotos; Haare kur
 };
 const MEDIC = () => ({ top: '#f26b1d', pants: '#2d3442', skin: rnd(SKIN), hair: rnd(HAIR) });   // Rettungsdienst (Warnkleidung)
 const CIVIL = () => ({ top: rnd(TOPS), pants: rnd(PANTS), skin: rnd(SKIN), hair: rnd(HAIR) });
-function addActor(o, p, h, mode) { const a = { g: o === 'dog' ? makeDog() : makeFigure(o), dog: o === 'dog', x: p[0], z: p[1], h: h || 0, mode: mode || 'idle', tgt: null, spd: 1.4, then: 'idle', faceP: null, ph: Math.random() * 6 }; ACT.list.push(a); pose(a); return a; }
-function removeActor(a) { scene.remove(a.g); a.g.traverse(o => { if (o.geometry && o.material === figMat) o.geometry.dispose(); }); ACT.list = ACT.list.filter(b => b !== a); }
+function umziehen() {   // Auswahl beim Ausrüster geändert: auch wer schon auf der Straße steht, zieht sich um
+  for (const a of ACT.list) if (a.o && a.o.officer) { const alt = a.g; a.o = { ...a.o, ...AUSRUESTER.tracht() }; a.g = makeFigure(a.o); a.g.visible = alt.visible; figWeg(alt); pose(a); }
+}
+function figWeg(g) { scene.remove(g); g.traverse(o => { if (o.geometry && (o.material === figMat || o.userData.kleid)) o.geometry.dispose(); }); }
+function addActor(o, p, h, mode) { if (o.officer) o = { ...o, ...AUSRUESTER.tracht() }; const a = { o, g: o === 'dog' ? makeDog() : makeFigure(o), dog: o === 'dog', x: p[0], z: p[1], h: h || 0, mode: mode || 'idle', tgt: null, spd: 1.4, then: 'idle', faceP: null, ph: Math.random() * 6 }; ACT.list.push(a); pose(a); return a; }
+function removeActor(a) { figWeg(a.g); ACT.list = ACT.list.filter(b => b !== a); }
 function walkTo(a, p, spd, then, faceP, onArrive) { a.tgt = p; a.spd = spd; a.then = then || 'idle'; a.faceP = faceP || null; a.onArrive = onArrive || null; }
 function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertuer, Schiebetuer)
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
@@ -4722,7 +4729,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { WR, HAENDLER, WAGEN, setWagen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { WR, HAENDLER, AUSRUESTER, WAGEN, setWagen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4821,6 +4828,8 @@ WR.init(G, {
   spaeter: f => { clearTimeout(nextT); nextT = setTimeout(f, 1500); }, stadtBild: () => { loop.frozen = false; updateCam(0, true); }
 });
 WR.haendler = HAENDLER;
+WR.ausruester = AUSRUESTER;
+AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 
 (async () => {
