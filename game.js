@@ -2463,8 +2463,8 @@ function crashRec(a, t, s, kind) {
   node.connect(g).connect(a.destination); src.start(t); src.stop(t + (light ? 0.5 : buf.duration / src.playbackRate.value + 0.05));
   return true;
 }
-// Nutzer 27.12.: umgefahrene Fussgaenger und Radfahrer rufen "Aua", beim Rad dazu Scheppern und Klingel. sound/aua.txt (erst drei Maenner-,
-// dann drei Frauenstimmen) und sound/rad.txt (drei Stuerze): je Zeile eine WAV 24 kHz mono als Base64.
+// Nutzer 27.12.: umgefahrene Fussgaenger und Radfahrer rufen "Aua", beim Rad dazu "Ring ring". sound/aua.txt (erst zwei Maenner-,
+// dann zwei Frauenstimmen) und sound/rad.txt (drei Klingeln): je Zeile eine WAV 24 kHz mono als Base64.
 const AUA = { aua: [], rad: [], loading: null, letzte: [] };
 function loadAua() {
   if (AUA.loading) return; const a = audio(); if (!a) return;
@@ -2476,9 +2476,9 @@ function auaPlay(a, buf, t, vol, rate) { const s = a.createBufferSource(), g = a
 function aua(p, rad) {   // p faellt gerade um; jede Person behaelt ihre Stimme, hoechstens drei Rufe gleichzeitig
   const a = audio(); if (!a || REVP.open) return; if (!AUA.loading) loadAua(); const t = a.currentTime;
   AUA.letzte = AUA.letzte.filter(x => t - x < 0.8); if (AUA.letzte.length >= 3) return; AUA.letzte.push(t);
-  if (rad && AUA.rad.length) auaPlay(a, AUA.rad[Math.floor(Math.random() * AUA.rad.length)], t, 0.5, 0.94 + Math.random() * 0.12);
-  if (!p.ruf) p.ruf = [Math.floor(Math.random() * 3) + ((rad ? Math.random() < 0.5 : p.long) ? 3 : 0), 0.95 + Math.random() * 0.12];
-  const b = AUA.aua[p.ruf[0]]; if (b) auaPlay(a, b, t + (rad ? 0.16 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
+  if (rad && AUA.rad.length) auaPlay(a, AUA.rad[Math.floor(Math.random() * AUA.rad.length)], t, 0.3, 0.94 + Math.random() * 0.12);
+  if (!p.ruf) p.ruf = [Math.floor(Math.random() * 2) + ((rad ? Math.random() < 0.5 : p.long) ? 2 : 0), 0.95 + Math.random() * 0.12];
+  const b = AUA.aua[p.ruf[0]]; if (b) auaPlay(a, b, t + (rad ? 0.2 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
 }
 function bump(sp = 8, kind = 'wall') {
   const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t - BUMP.t < 0.12) return; BUMP.t = t;
