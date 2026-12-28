@@ -3,6 +3,7 @@
 // Eigene kleine Szene mit eigener Kamera: Die Stadt steht solange still, Einsatzzeit und Funk warten bis zum Verlassen.
 import * as THREE from 'three';
 import { DEBUG } from './debug.js';
+import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 // Reihenfolge wie EGGS in game.js. '\x53': build_site.py ersetzt den Vornamen sonst durch „Nutzer“, hier ist er aber ein Name im Spiel.
 const LEUTE = [['Malin', 'am Wasserspender'], ['Richard', 'auf der Schießbahn'], ['Julia', 'in der Asservatenecke'], ['Ron', 'schreibt eine Anzeige'], ['Maik', 'am Boxsack'], ['Ceyda', 'an der Stadtkarte'], ['\x53imon', 'am Laptop']];
@@ -78,7 +79,7 @@ export const WR = {
     setTimeout(() => { if (n !== this.nr) return; this.schluss(); $('fade').style.opacity = 0; }, 850);
   },
   schluss(verwerfen) {   // sofort zurück in die Stadt (auch bei „Zum Hauptmenü“ und „Zurücksetzen“, dort ohne aufgeschobenen Funkspruch)
-    if (!this.an && !this.wechsel) return; const war = this.an; this.nr = (this.nr || 0) + 1; this.an = this.wechsel = false; document.body.classList.remove('wr'); this.stick = this.zieh = null; $('wrj').style.display = 'none'; $('fade').style.opacity = 0;
+    if (!this.an && !this.wechsel) return; SP.schliessen(); const war = this.an; this.nr = (this.nr || 0) + 1; this.an = this.wechsel = false; document.body.classList.remove('wr'); this.stick = this.zieh = null; $('wrj').style.display = 'none'; $('fade').style.opacity = 0;
     if (war) this.X.stadtBild(); this.X.weiterZeit(this.zeit); const f = this.pend; this.pend = null; if (f && !verwerfen) this.X.spaeter(f);
   },
   // ---------------------------------------------------------- Raum
@@ -147,7 +148,7 @@ export const WR = {
     bild(schild('Raumschießanlage', '#b3261e', '#fff'), 1.9, 0.3, 9.98, 3.12, 5.2, -PI / 2); for (const y of [0.98, 2.68]) B(0.26, 0.05, 5.4, 10.1, y, 0.7, '#4a5560'); for (const z of [-2, 0.7, 3.4]) B(0.24, 1.7, 0.06, 10.1, 1, z, '#4a5560');
     const glas = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.7), new THREE.MeshBasicMaterial({ color: '#9fc6e6', transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })); glas.rotation.y = PI / 2; glas.position.set(10.1, 1.85, 0.7); S.add(glas);
     B(4.4, 0.06, 0.45, 12.4, 0.98, 2.3, '#6b4f34'); B(4.4, 0.98, 0.08, 12.4, 0, 2.3, '#4d545b'); fest.push([10.2, 14.6, 2.05, 2.55, 0, 1.05]); for (const x of [12.45]) B(0.06, 2.3, 1.1, x, 0, 2.55, '#4d545b', { hart: 1 }); for (const z of [-1, -4, -7]) B(4.4, 0.01, 0.05, 12.4, 0.002, z, '#d9b52c'); B(4.4, 2.6, 0.3, 12.4, 0.1, -8.8, '#2c2f33');
-    this.scheiben = [11.35, 13.5].map(x => bild(scheibe(), 0.62, 0.93, x, 1.75, -8.3, 0, false)); for (const x of [11.35, 13.5]) B(0.03, 0.9, 0.03, x, 2.2, -8.32, '#8b9198'); B(0.16, 0.05, 0.1, 13.3, 1.04, 2.3, '#8a6a3a'); this.blitz = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe9a0' })); this.blitz.visible = false; S.add(this.blitz);
+    this.scheiben = [11.35].map(x => bild(scheibe(), 0.62, 0.93, x, 1.75, -8.3, 0, false)); B(0.03, 0.9, 0.03, 11.35, 2.2, -8.32, '#8b9198'); B(0.16, 0.05, 0.1, 14.2, 1.04, 2.3, '#8a6a3a'); SP.bauen(this, { S, B, bild, tafel, neu, schrift, schild, colored, merge, mat: this.mat }); this.blitz = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe9a0' })); this.blitz.visible = false; S.add(this.blitz);
     const alles = new THREE.Mesh(merge(teile), this.mat); alles.castShadow = alles.receiveShadow = true; S.add(alles, new THREE.Mesh(merge(oben), this.mat), new THREE.Mesh(merge(licht), new THREE.MeshBasicMaterial({ color: '#fff' }))); this.teile = null;
     // eigene Figur
     this.ich = this.figur({ top: this.G.UNI.top, pants: this.G.UNI.pants, skin: '#f1c9a5', hair: '#4a3423', officer: true, cap: false, hs: 'short' });
@@ -184,7 +185,7 @@ export const WR = {
   },
   // ---------------------------------------------------------- Kollegen und ihre Beschäftigungen
   besetzen() {
-    if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); const S = this.raum, { colored, merge } = this.X;
+    if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); const S = this.raum, { colored, merge } = this.X;
     const ding = (p, l) => { const m = new THREE.Mesh(merge(l.map(([w, h, d, x, y, z, c]) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return colored(e, c); })), this.mat); m.castShadow = true; S.add(m); p.req.push(m); return m; };
     const hd = this.haendler, wer = [...this.alle()].map(i => [i, this.X.EGGS[i], LEUTE[i][0]]); if (hd) wer.push([7, { v: { g: 'm', p: 0.95, r: 1.05 }, ...hd.figur, ...(hd.v ? { v: hd.v } : {}), t: hd.spruch || '' }, hd.name]);
     this.stand.visible = !!hd; for (const [i, e, name] of wer) { const p = { i, e, name, g: this.figur(e), req: [], t: 0, hx: 0, ...ORTE[i], bekannt: false, k: 0, ph: i * 1.7 }; p.h = p.ho = p.h0; p.x0 = p.x; p.z0 = p.z; this.X.vorladen(e);
@@ -232,7 +233,7 @@ export const WR = {
     g.position.set(p.x, (s ? -0.4 : 0) + y, p.z); g.rotation.set(0, p.h, 0); this.beine(g, s ? 'sitz' : gang ? 'gang' : p.i === 1 || p.i === 4 ? 'stand' : '', p.ph * 8, gang || 1);
     u.head.rotation.x += (kopf[0] - u.head.rotation.x) * Math.min(1, dt * 8); u.head.rotation.z += (kopf[1] - u.head.rotation.z) * Math.min(1, dt * 8); for (const i of [0, 1]) this.arm(g, i, Z[i], dt, v); g.updateMatrixWorld(true); if (p.nach) p.nach();
   },
-  schuss(p) { this.ton('schuss', p.x, p.z, 1); const s = this.scheiben[0].material.map, c = s.image.getContext('2d'), a = Math.random() * 7, r = Math.random() * 34; if ((s.n = (s.n || 0) + 1) > 30) { s.n = 0; malScheibe(c, 128, 192); } c.fillStyle = '#fff'; c.beginPath(); c.arc(64 + Math.cos(a) * r, 84 + Math.sin(a) * r, 2.6, 0, 7); c.fill(); s.needsUpdate = true; },
+  schuss(p) { this.ton('schuss', p.x, p.z, SP.an ? 0.3 : 1); const s = this.scheiben[0].material.map, c = s.image.getContext('2d'), a = Math.random() * 7, r = Math.random() * 34; if ((s.n = (s.n || 0) + 1) > 30) { s.n = 0; malScheibe(c, 128, 192); } c.fillStyle = '#fff'; c.beginPath(); c.arc(64 + Math.cos(a) * r, 84 + Math.sin(a) * r, 2.6, 0, 7); c.fill(); s.needsUpdate = true; },
   wiegen(kg) { neu(this.waage, (c, w, h) => { c.fillStyle = '#0d1a12'; c.fillRect(0, 0, w, h); schrift(c, `${kg},00 kg`, w / 2, h / 2 + 2, 32, '#6dff8f'); }); },
   schreiben(wer, n) {
     const zeilen = (c, x, y, w, zahl, max, col) => { c.fillStyle = col; for (let i = 0; i < Math.min(zahl, max); i++) { const l = i === zahl - 1 ? (n / 3 % 12) / 12 : 0.72 + (i * 37 % 26) / 100; c.fillRect(x, y + i * 11, w * l, 4); } };
@@ -241,7 +242,7 @@ export const WR = {
   },
   zu() { return !!(this.haendler && this.haendler.offen); },   // Menü des Autohändlers offen
   ansprechen() {
-    if (!this.an || this.wechsel || this.zu()) return; const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
+    if (!this.an || this.wechsel || this.zu() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
@@ -251,7 +252,7 @@ export const WR = {
       for (const p of this.da) { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz), R = 0.55; if (d < R && d > 1e-5) { this.x = p.x + dx / d * R; this.z = p.z + dz / d * R; } } }
   },
   bild(dt, t, halt) {
-    const { G } = this, k = G.keys, touch = this.X.touch(); let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (this.stick) { ix = this.stick.dx; iz = -this.stick.dy; } if (this.wechsel || halt || this.zu()) ix = iz = 0;
+    const { G } = this, k = G.keys, touch = this.X.touch(); let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (this.stick) { ix = this.stick.dx; iz = -this.stick.dy; } if (this.wechsel || halt || this.zu() || SP.an) ix = iz = 0;
     const l = Math.hypot(ix, iz), tempo = (k.ShiftLeft || k.ShiftRight ? 4.6 : this.stick ? 1.2 + 2.6 * Math.min(1, l) : 2.9), f = l > 0.05 ? tempo / Math.max(1, l) / (this.stick ? Math.min(1, l) || 1 : 1) * (this.stick ? Math.min(1, l) : 1) : 0;
     if (dt > 0) {
       const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), wx = (cy * ix - sy * iz) * f, wz = (-sy * ix - cy * iz) * f, q = 1 - Math.exp(-dt * 12); this.vx += (wx - this.vx) * q; this.vz += (wz - this.vz) * q; const ax = this.x, az = this.z; this.x += this.vx * dt; this.z += this.vz * dt; this.schieben();
@@ -262,20 +263,21 @@ export const WR = {
       const da = Math.hypot(this.x - AUS[0], this.z - AUS[1]); if (da > 1.3) this.tuer = true; if (this.tuer && da < 0.72 && !this.wechsel) this.raus();
     }
     // nächste ansprechbare Person: nah und nicht durch die Wand
-    let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if ((p.x > 10.1) !== (this.x > 10.1)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = w;
+    let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if ((p.x > 10.1) !== (this.x > 10.1)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = SP.zone(this.x, this.z) ? null : w;
     // Kamera hinter der Figur, vor Wänden und Möbeln näher heran; C = eigene Augen
     const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55;
-    if (this.augen) { c.position.set(this.x, 1.66, this.z); c.lookAt(this.x - bx, 1.66 - sp, this.z - bz); this.ich.visible = false; }
+    if (SP.an) { SP.bild(dt, c); this.ich.visible = false; }
+    else if (this.augen) { c.position.set(this.x, 1.66, this.z); c.lookAt(this.x - bx, 1.66 - sp, this.z - bz); this.ich.visible = false; }
     else { this.nah = (this.nah || 0) + ((this.redet || this.zu() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q, rz = -Math.sin(this.yaw) * q, ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
       let d = 0; for (; d < max; d += 0.1) if (!this.frei(...ort(d))) break; d = Math.max(0, d - 0.1); this.weit = d < this.weit ? d : this.weit + (d - this.weit) * Math.min(1, dt * 4); const o = ort(this.weit); c.position.set(...o); c.lookAt(o[0] - bx * 2, o[1] - sp * 2, o[2] - bz * 2); this.ich.visible = this.weit > 0.75; }
     this.licht.castShadow = G.sun.castShadow; c.updateMatrixWorld(); G.renderer.render(this.raum, c); this.anzeige(touch);
   },
   anzeige(touch) {
     const n = $('wrname'), b = $('wrf'), p = this.redet, w = this.wer; if (p) { _a.set(p.x, (p.akt === 'sitz' ? 1.42 : 1.95 * p.g.scale.y + (p.g.scale.y > 1.2 ? -0.25 : 0.06)), p.z).project(this.cam); n.style.display = _a.z < 1 ? 'block' : 'none'; n.style.left = klemm((_a.x + 1) / 2 * innerWidth, 70, innerWidth - 70) + 'px'; n.style.top = klemm((1 - _a.y) / 2 * innerHeight, 70, innerHeight * 0.7) + 'px'; } else n.style.display = 'none';
-    const zeig = w && !p && !this.zu() && !this.wechsel, s = zeig ? (w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
+    const sp = SP.zone(this.x, this.z), zeig = (w || sp) && (!p || sp) && !this.zu() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
-  taste(e) { if (e.repeat || this.zu()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
+  taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.zu()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
   eingabe() {
     const d = this.ui; $('wrf').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.G.ton(); this.ansprechen(); }); $('wrraus').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.raus(); });
     for (const id of ['wrf', 'wrraus']) $(id).tabIndex = -1;
@@ -295,6 +297,7 @@ export const WR = {
     const r = (typ, f, dauer, pegel, Q = 0.8) => { const s = a.createBufferSource(), b = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.rausch; b.type = typ; b.frequency.value = f; b.Q.value = Q; g.gain.setValueAtTime(pegel * l, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer); s.connect(b).connect(g).connect(a.destination); s.start(t, Math.random() * 0.8); s.stop(t + dauer + 0.02); };
     const o = (f0, f1, dauer, pegel) => { const s = a.createOscillator(), g = a.createGain(); s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + dauer); g.gain.setValueAtTime(pegel * l, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer); s.connect(g).connect(a.destination); s.start(t); s.stop(t + dauer + 0.02); };
     if (art === 'schuss') { r('lowpass', wand ? 380 : 2400, 0.28, 0.9); o(150, 45, 0.2, 0.7); } else if (art === 'schlag') { r('lowpass', 420, 0.12, 0.8); o(120, 55, 0.13, 0.7); } else if (art === 'taste') r('bandpass', 2600 + Math.random() * 1400, 0.03, 0.5, 2); else if (art === 'schritt') { r('lowpass', 700, 0.07, 0.4); } else if (art === 'wasser') { o(260 + Math.random() * 120, 620, 0.13, 0.35); r('highpass', 3000, 0.4, 0.05); }
+    else if (art === 'metall') { o(1900, 1750, 0.35, 0.35); o(3150, 3000, 0.2, 0.2); } else if (art === 'piep') o(880, 880, 0.3, 0.4);
   }
 };
 // Plätze: Malin, Richard, Julia, Ron, Maik, Ceyda und der Kollege am Laptop (Reihenfolge wie LEUTE), zuletzt der Autohändler hinter dem Tresen
