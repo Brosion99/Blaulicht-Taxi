@@ -2207,13 +2207,14 @@ function toggleDrift(on) {
 }
 try { camMode = (+localStorage.getItem('sm_cam') || 0) % 3; showStreet = localStorage.getItem('sm_street') !== '0'; } catch (e) { }
 
-// Tempomat (Nutzer 26.12.): Hoechsttempo zum Eintippen, 0 = aus (dann wie bisher bis 160). Eingestellt geht es im Einzelspieler
-// bis 200 km/h, im Mehrspieler fuer alle hoechstens 160 (Nutzer 26.12.); die Einstellung des Einzelspielers bleibt dabei erhalten.
-const TEMPO = { max: 0, tippt: false, t0: 0, mp: false };
-const tempoMax = () => MP.on ? Math.min(TEMPO.max, 160) : TEMPO.max;
+// Tempomat (Nutzer 26.12.): Hoechsttempo zum Eintippen, 0 = aus. Nach oben begrenzt das Fahrzeug (vmax in WAGEN, Nutzer 28.12.),
+// im Mehrspieler gilt fuer alle 160 (Nutzer 26.12.); die eingetippte Zahl bleibt dabei erhalten.
+const TEMPO = { max: 0, tippt: false, t0: 0, grenze: 0 };
+const wagenMax = () => MP.on ? 160 : WAGEN.find(w => w.id === WB.id).vmax;
+const tempoMax = () => Math.min(TEMPO.max, wagenMax());
 const tempoZahl = s => Math.min(200, +String(s).replace(/\D/g, '') || 0);
 try { TEMPO.max = tempoZahl(localStorage.getItem('sm_tempo') || ''); } catch (e) { }
-function tempoUI() { TEMPO.mp = MP.on; $('tempo').value = tempoMax() || ''; $('tempof').classList.toggle('on', TEMPO.max > 0); }
+function tempoUI() { TEMPO.grenze = wagenMax(); $('tempo').value = tempoMax() || ''; $('tempof').classList.toggle('on', TEMPO.max > 0); }
 function tempoStart() {
   const f = $('tempo'), l = $('tempof'); let alt = '';
   l.addEventListener('pointerdown', e => e.stopPropagation());
@@ -2242,8 +2243,9 @@ function physics(dt) {
   const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown;
   const lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
   // v9w7 (Nutzer 18.12. 23:45): bis 160 km/h vorwaerts, rueckwaerts seit v9z12 80 km/h. Anfahren wie bisher (0-50 ca. 2,2 s), 0-100 ca. 5,5 s, 0-160 ca. 18 s
-  const tM = tempoMax(), vT = (tM || 160) / 3.6, vor = st.v;   // Tempomat; faehrt der Wagen beim Einstellen schneller, wird er sanft langsamer
-  if (up) st.v += (st.v < 0 ? 20 : 7.0 * (1 - Math.pow(Math.max(0, st.v) / (tM > 160 ? 62 : 46), 1.2))) * dt;
+  // vW: Hoechsttempo des Fahrzeugs; schnellere ziehen bei hohem Tempo laenger durch (vZ = Tempo in m/s, bei dem der Schub auf 0 faellt)
+  const vW = wagenMax(), vT = (tempoMax() || vW) / 3.6, vZ = 46 + Math.max(0, vW - 160) * 0.4, vor = st.v;   // Tempomat; faehrt der Wagen beim Einstellen schneller, wird er sanft langsamer
+  if (up) st.v += (st.v < 0 ? 20 : 7.0 * (1 - Math.pow(Math.max(0, st.v) / vZ, 1.2))) * dt;
   // v9w8 (Nutzer 23:47): staerker bremsen, 13 -> 20 m/s^2 (aus 100 km/h ca. 1,4 s / 19 m, aus 160 km/h ca. 2,2 s / 49 m)
   // v9z12 (Nutzer 20.12.): rueckwaerts bis 80 km/h (vorher 50). Zugkraft rueckwaerts faellt bis 22,2 m/s auf 0 (0-50 ca. 3,4 s, 0-80 ca. 10 s)
   if (dn) st.v -= (st.v > 0 ? 20 : 5 * (1 - Math.min(1, Math.pow(-st.v / 23.5, 1.6)))) * dt;
@@ -4832,7 +4834,7 @@ function loop(t) {
   if (START.an) START.bild(dt, t); else if (!halt && !(MP.on && MP.steht())) physics(dt); else { squeal(0); if (MP.on && halt) st.v = 0; }
   if (MP.on) MP.bild(dt, t);
   if (siren && !paused && !START.an && Math.abs(st.v) > 1) ERFOLGE.blaulicht(Math.min(0.25, rawDt));
-  if (TEMPO.mp !== MP.on && !TEMPO.tippt) tempoUI();
+  if (TEMPO.grenze !== wagenMax() && !TEMPO.tippt) tempoUI();
   updateCarLights();
   if (TOUCH_UI) { $('tH').classList.toggle('on', !!siren); $('tT').classList.toggle('on', hintMode > 0); }
   if (t - (loop.tc || 0) > 250) { loop.tc = t; placeTopc(); }
