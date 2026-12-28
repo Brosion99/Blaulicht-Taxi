@@ -4822,7 +4822,7 @@ const G = {
   welt: () => W, hoehe: (x, z, y = -1e3) => LEVG.size ? surfAt(x, z, y) : 0, kacheln: () => updateTiles(st.x, st.z), kachelBereit: (x, z) => { for (const [i, j] of W.tiles) { const [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) <= W.tile / 2 && Math.abs(cz - z) <= W.tile / 2) { const t = tiles.get(`t_${i}_${j}`); return !!(t && t.obj); } } return true; },
   punkte: n => { $('score').textContent = n; }, kamera: () => camMode, horn_an: () => siren, hornAus: () => setSiren(false), ton: () => { audio(); loadHorn(); },
   horn: () => { if (!ac) return null; if (!HORN.buf) { loadHorn(); return null; } return { a: ac, buf: HORN.buf, bus: sirenBus(ac), start: HORN.loopStart, ende: HORN.loopEnd }; },
-  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { const k = KLEIDER[parseInt(tr)] || {}; aufsitzen(c.userData, { kleid: SCHNITTE.includes(k.id) ? k.id : undefined, helm: /h/.test(tr), weste: /w/.test(tr) }); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
+  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { const k = KLEIDER[parseInt(tr)] || {}; aufsitzen(c.userData, { kleid: SCHNITTE.includes(k.id) ? k.id : 'hemd', helm: /h/.test(tr), weste: /w/.test(tr) }); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
   trachtCode: () => { const t = AUSRUESTER.tracht(); return KLEIDER.findIndex(k => k.id === t.kleid) + (t.helm ? 'h' : '') + (t.weste ? 'w' : ''); },   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
   wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
@@ -4869,8 +4869,8 @@ WR.ausruester = AUSRUESTER;
 AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
-{ const w = AUSRUESTER.X.wechsel; AUSRUESTER.X.wechsel = () => { w(); aufsitzen(car.userData); }; }   // Umziehen auch auf dem Motorrad
 SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !DEBUG.an && !START.an, ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
+{ const w = AUSRUESTER.X.wechsel; AUSRUESTER.X.wechsel = () => { w(); aufsitzen(car.userData); }; }   // Umziehen auch auf dem Motorrad
 
 (async () => {
   try {
