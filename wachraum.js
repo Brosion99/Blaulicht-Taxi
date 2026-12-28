@@ -10,6 +10,7 @@ const H = 3.3, AUS = [0, 6.25], START = [0, 3.7];
 const dreh = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), sanft = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 
+const EINGANG = [['Friesenring', -776, -1361], ['Moltke', -323.7, 747.4], ['Patronat', 683, 6411.4], ['Hammer', -246.5, 2698.5]];   // Teil des Namens, x, z: vom Nutzer im Luftbild markiert
 export const WR = {
   an: false, wechsel: false, orte: [], gruppe: null, raum: null, pend: null, scharf: true, steht: 0, geholt: new Set(), haendler: null,   // haendler: Autohändler aus fahrzeuge.js, { name, figur, spruch, v, offen, oeffnen(), debug }
  
@@ -34,8 +35,9 @@ export const WR = {
   maske() { let m = 0; for (const i of this.geholt) m |= 1 << i; return m; },
   dazu(m) { for (let i = 0; i < LEUTE.length; i++) if (m >> i & 1) this.geholt.add(i); this.sichern(); },   // aus einem Spielstand-Code
   // ---------------------------------------------------------- Kreise vor den Wachen
-  kreise() {   // 14 m vor dem Startplatz in Fahrtrichtung, auf der Fahrspur: beim Dienstbeginn gleich im Blick, aber nicht schon darin
+  kreise() {   // an den Eingängen der Wachen (EINGANG); ohne festen Platz 14 m vor dem Startplatz in Fahrtrichtung auf der Fahrspur
     for (const w of this.X.wachen()) {
+      const e = EINGANG.find(e => w.label.includes(e[0])); if (e) { this.orte.push({ x: e[1], z: e[2], label: w.label }); continue; }
       const [dx, dz] = w.d, [ux, uz] = w.u, s = (-dz * ux + dx * uz) > 0 ? 1 : -1, k = w.hw < 4 ? 0 : w.hw * 0.45;
       const n = this.X.strecke(w.si, w.R[0] + ux * k + dx * s * 14, w.R[1] + uz * k + dz * s * 14), q = (-n.dz * ux + n.dx * uz) > 0 ? 1 : -1, b = n.w < 8 ? 0 : n.w / 2 * 0.45;
       this.orte.push({ x: n.x - n.dz * q * b, z: n.z + n.dx * q * b, label: w.label });
