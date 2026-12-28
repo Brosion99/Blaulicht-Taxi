@@ -1,5 +1,5 @@
 // Wachraum (Nutzer 27.12.2026): begehbarer Errungenschaften-Raum. Man betritt ihn, indem man im blauen Kreis vor einer Wache anhält.
-// Die besonderen Kollegen, die man schon abgeholt hat, sind dort beschäftigt; in ihrer Nähe spricht F sie an (Name, Drehung, ihr Satz).
+// Die besonderen Kollegen (im Spiel „Special Kollegen“ genannt), die man schon abgeholt hat, sind dort beschäftigt; in ihrer Nähe spricht F sie an (Name, Drehung, ihr Satz).
 // Eigene kleine Szene mit eigener Kamera: Die Stadt steht solange still, Einsatzzeit und Funk warten bis zum Verlassen.
 import * as THREE from 'three';
 import { DEBUG } from './debug.js';
@@ -11,7 +11,7 @@ const H = 3.3, AUS = [0, 6.25], START = [0, 3.7];
 const dreh = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), sanft = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 
-const EINGANG = [['Friesenring', -776, -1361], ['Moltke', -323.7, 747.4], ['Patronat', 683, 6411.4], ['Hammer', -246.5, 2698.5]];   // Teil des Namens, x, z: vom Nutzer im Luftbild markiert
+const EINGANG = [['Friesenring', -776, -1361], ['Innenstadt', 200.9, 27.5], ['Moltke', -323.7, 747.4], ['Patronat', 683, 6411.4], ['Hammer', -246.5, 2698.5]];   // Teil des Namens, x, z: vom Nutzer im Luftbild markiert
 export const WR = {
   an: false, wechsel: false, orte: [], gruppe: null, raum: null, pend: null, scharf: true, steht: 0, geholt: new Set(), haendler: null,   // haendler: Autohändler aus fahrzeuge.js, { name, figur, spruch, v, offen, oeffnen(), debug }
  
@@ -67,8 +67,8 @@ export const WR = {
     setTimeout(() => {
       if (n !== this.nr) return; this.wechsel = false; if (!X.darf()) { $('fade').style.opacity = 0; X.weiterZeit(this.zeit); return; }
       if (!this.raum) this.bauen(); this.besetzen(); Object.assign(this, { x: START[0], z: START[1], h: 0, yaw: 0, pitch: 0.16, vx: 0, vz: 0, tuer: false, wer: null, redet: null, gang: 0, weit: 3.1 }); this.an = true;
-      document.body.classList.add('wr'); $('wrkopf').children[0].textContent = o.label; $('wrkopf').children[1].textContent = `Besondere Kollegen: ${this.alle().size} von ${LEUTE.length}`;
-      this.bild(0.001, performance.now()); $('fade').style.opacity = 0; if (!this.alle().size) setTimeout(() => { if (this.an) G.toast('Noch niemand da: Hol besondere Kollegen ab'); }, 900);
+      document.body.classList.add('wr'); $('wrkopf').children[0].textContent = o.label; $('wrkopf').children[1].textContent = `Special Kollegen: ${this.alle().size} von ${LEUTE.length}`;
+      this.bild(0.001, performance.now()); $('fade').style.opacity = 0; if (!this.alle().size) setTimeout(() => { if (this.an) G.toast('Noch niemand da: Hol Special Kollegen ab'); }, 900);
     }, 850);
   },
   hin() {   // Debug-Menü: ohne Fahrt in den Raum der nächsten Wache
@@ -160,7 +160,7 @@ export const WR = {
       c.fillStyle = 'rgba(31,79,160,.92)'; c.fillRect(0, 0, 232, 44); schrift(c, 'Münster', 116, 23, 32, '#fff'); c.fillStyle = '#1f4fa0'; for (const o of this.orte) { c.beginPath(); c.arc(w / 2 + o.x * k, h / 2 + o.z * k, 8, 0, 7); c.fill(); } }, 4);
   },
   malTafel() {
-    neu(this.tafel, (c, w, h) => { c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Errungenschaften', 34, 42, 44, '#ffd23f', 'left'); schrift(c, `Besondere Kollegen ${this.alle().size}/${LEUTE.length}`, w - 34, 42, 32, '#fff', 'right');
+    neu(this.tafel, (c, w, h) => { c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Errungenschaften', 34, 42, 44, '#ffd23f', 'left'); schrift(c, `Special Kollegen ${this.alle().size}/${LEUTE.length}`, w - 34, 42, 32, '#fff', 'right');
       LEUTE.forEach(([n, wo], i) => { const x = 24 + i * 140, da = this.alle().has(i), e = this.X.EGGS[i], m = x + 66; c.fillStyle = da ? '#24508f' : '#1a2c4a'; c.fillRect(x, 84, 132, 292); c.strokeStyle = da ? '#ffd23f' : '#33486c'; c.lineWidth = 3; c.strokeRect(x, 84, 132, 292);
         c.fillStyle = da ? (e.vest || e.top) : '#33486c'; c.beginPath(); c.arc(m, 268, 48, PI, 0); c.fill(); if (da && e.hs !== 'short') { c.fillStyle = e.hair; c.fillRect(m - 34, 168, 68, 74); } c.fillStyle = da ? e.skin : '#33486c'; c.beginPath(); c.arc(m, 184, 31, 0, 7); c.fill();
         if (da) { c.fillStyle = e.hair; c.beginPath(); c.arc(m, 178, 34, PI, 0); c.fill(); if (e.beard) { c.fillStyle = e.bc; c.globalAlpha = e.beard === 'full' ? 1 : 0.45; c.beginPath(); c.arc(m, 190, 27, 0.25, PI - 0.25); c.fill(); c.globalAlpha = 1; } if (e.glasses) { c.strokeStyle = '#111'; c.lineWidth = 3; c.strokeRect(m - 24, 180, 19, 13); c.strokeRect(m + 5, 180, 19, 13); } } else schrift(c, '?', m, 186, 44, '#8fa3c4');
