@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '90af919d3e03';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '5547762d6779';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -327,7 +327,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <button id="upd" type="button" style="display:none">Neue Version – neu laden</button>
 <div id="sub" class="hud"></div>
 <div id="fade" class="hud"></div>
-<div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo nurkamp">Während eines Einsatzes kostet die Karte einmal 50 Punkte. Nach einem Teleport gibt der Einsatz keine Punkte und XP.</small><small class="nurlern">Im Freien Lernen kosten Karte und Teleport nichts.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
+<div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo nurkamp">Während eines Einsatzes kostet jedes Öffnen der Karte 50 Punkte. Nach einem Teleport gibt der Einsatz keine Punkte und XP.</small><small class="nurlern">Im Freien Lernen kosten Karte und Teleport nichts.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
 <div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
 <div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt" class="nurspiel">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
@@ -345,7 +345,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
-<p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet 50 Punkte, ein Unfall 25 Punkte und 10 XP. Erreichte Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. In der Pause kostet nichts etwas.</p>
+<p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet bei jedem Öffnen 50 Punkte, jeder Unfall 25 Punkte und 10 XP. Abgezogen wird vom laufenden Einsatz, höchstens bis 0. Gesammelte Punkte und Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. In der Pause kostet nichts etwas.</p>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="gpause" class="solo nurkamp">Einsatz abbrechen, Pause (X halten)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
 <div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Sieben Special Kollegen nacheinander abholen</button></div></div>
 </section>
