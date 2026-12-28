@@ -1652,7 +1652,7 @@ const SHOPSIGN = { pool: [], cache: new Map() };
 const SIGNSTYLE = { shop: ['#262b33', '#ffffff'], restaurant: ['#4a1f1c', '#f6e7c8'], cafe: ['#3d2b1f', '#f3e3c6'], bar: ['#1d1a2e', '#f2d27a'], pub: ['#1f3324', '#f2d27a'],
   fast_food: ['#b3261e', '#ffffff'], ice_cream: ['#f3efe6', '#a3324f'], bank: ['#173f78', '#ffffff'], pharmacy: ['#ffffff', '#c8102e'], hotel: ['#14213d', '#e6c36a'],
   cinema: ['#111', '#ffd23f'], theatre: ['#2a1630', '#f0e0c0'], nightclub: ['#0c0c12', '#ff4fb0'], biergarten: ['#1f3324', '#f2d27a'],
-  police: ['#1f4e9c', '#ffffff'], police_stone: ['#d6ccb4', '#7d7768'] };   // v9z34 Wachen: blaues POLIZEI-Schild, Schriftzug am Vordach (Innenstadt)
+  police: ['#1f4e9c', '#ffffff'], police_stone: ['#d6ccb4', '#7d7768'], court: ['#f2f1ec', '#1f2a36'] };   // v9z34 Wachen: blaues POLIZEI-Schild, Schriftzug am Vordach (Innenstadt); 28.12. Schild Gerichtszentrum
 function shopTexFor(name, cat, w) {
   const key = name + '|' + cat; if (SHOPSIGN.cache.has(key)) return SHOPSIGN.cache.get(key);
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.max(48, Math.round(512 * 0.55 / w)); const g = c.getContext('2d');
