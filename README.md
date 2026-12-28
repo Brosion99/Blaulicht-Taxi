@@ -6,7 +6,9 @@
 
 **Android-App:** auf der Seite `app.html` (Link im Startdialog auf Android-Handys) gibt es die APK zum Herunterladen. Die App lädt das Spiel von der GitHub-Pages-Seite, Neuerungen kommen dadurch ohne Neuinstallation an. Die Funkstimme läuft in der App über die Android-Sprachausgabe (`app-bridge.js`). Quelltext unter `android/`, gebaut ohne Gradle mit `android/build.sh`.
 
-**Steuerung am PC:** W A S D fahren, Leertaste Handbremse, H Martinshorn, T Hilfe, F Funk wiederholen, M Karte, C Kamera, R zurück auf die Straße, B Rückblick, X neuer Einsatz, Esc Menü. Auf dem Handy gibt es Touch-Knöpfe.
+**Einzelspieler:** In der Kampagne sammelst du Punkte und XP, der Stand wird gespeichert, Hilfe und Unfälle kosten Punkte. Im Freien Lernen fährst du nur Einsätze, ohne Punkte, mit freier Hilfe, Teleport und Überspringen.
+
+**Steuerung am PC:** W A S D fahren, Leertaste Handbremse, H Martinshorn, T Hilfe, F Funk wiederholen, M Karte, C Kamera, R zurück auf die Straße, B Rückblick, X neuer Einsatz (nur im Freien Lernen), Esc Menü. Auf dem Handy gibt es Touch-Knöpfe.
 
 ## Daten und Lizenzen
 

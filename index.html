@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '908489c7713d';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '3bd7e866ed5c';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -294,6 +294,10 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 body.hm #gmenu .nurspiel{display:none}
 #smusik svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#smusik[aria-pressed=true] .aus,#smusik[aria-pressed=false] .an{display:none}
 .cred{color:#b4c1d8}.cred a{color:inherit}#gmenu .cred{margin:0;font-size:12px}
+body.lernen .nurkamp,body:not(.lernen) .nurlern,body:not(.lernen):not(.debug):not(.mp) .ueber{display:none!important}
+body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lernen #crew{display:none!important}
+#spanel #cont{min-height:58px;font-size:25px;font-weight:700;background:var(--acc);color:#111;border:0;text-align:left;padding:0 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}#cont small{font-size:15px;font-weight:600}#spanel #go.zwei{background:var(--blue);color:#fff;min-height:48px;font-size:20px}
+@media (max-height:480px){#spanel #cont{order:-2;min-height:46px;font-size:21px}#spanel #go,#spanel #go.zwei{order:-1;min-height:44px}[data-s=schicht]>p:nth-of-type(-n+2){order:-3;font-size:14px;line-height:1.35}}
 #xps{color:#dfe5ec;letter-spacing:1px}#xps.gold{color:var(--acc)}#xpf{display:flex;align-items:center;gap:12px;flex:1}#xpk{width:30px;flex:none}#xpk svg{display:block;width:100%}body.touch #stat #xpz{display:none}
 #spanel #cont{margin:0;min-height:48px}
 #spanel #impb{margin:0;min-height:40px;font-size:16px;background:rgba(12,21,38,.55)}#spanel #improw{margin:0}#spanel #sin{flex:1;min-width:0}
@@ -303,10 +307,10 @@ body.hm #gmenu .nurspiel{display:none}
 <body>
 <canvas id="c"></canvas>
 <div id="radio" class="hud"><div class="lbl"><span>Funk · Leitstelle Münster</span><span id="rsum"></span><span id="timer"></span></div><div class="msg" id="msg">Warte auf Einsatz …</div></div>
-<div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="xpb" class="solo"><span id="xps" role="img"></span> <span id="xpz"></span></div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
+<div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="xpb" class="solo"><span id="xps" role="img"></span> <span id="xpz"></span></div><div class="nurlern">Freies Lernen</div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
 <div id="dash" class="hud"><div id="dnow"></div><div id="dmode">DRIFT</div><div id="spdrow"><div id="lim" title="Tempolimit laut Karte"></div><div id="spd">0 <small>km/h</small></div></div><label id="tempof" title="Höchsttempo in km/h eintippen (bis 200), leer = aus">Tempomat<input id="tempo" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="aus" aria-label="Höchsttempo in km/h, bis 200, leer = aus"><small>km/h, leer = aus</small></label></div>
 <div id="street" class="hud"></div>
-<div id="keys" class="hud"><kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus · <kbd>H</kbd> Martinshorn · <span class="solo"><kbd>T</kbd> Hilfe · </span><kbd>F</kbd> Funk wiederholen · <kbd>M</kbd> Karte · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf Straße · <kbd>B</kbd> Rückblick · <kbd>X</kbd> <span class="solo">neuer Einsatz</span><span class="nurmp">aufgeben</span> · <kbd>Esc</kbd> Menü</div>
+<div id="keys" class="hud"><kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus · <kbd>H</kbd> Martinshorn · <span class="solo"><kbd>T</kbd> Hilfe · </span><kbd>F</kbd> Funk wiederholen · <kbd>M</kbd> Karte · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf Straße · <kbd>B</kbd> Rückblick · <span class="ueber"><kbd>X</kbd> <span class="solo">neuer Einsatz</span><span class="nurmp">aufgeben</span> · </span> <kbd>Esc</kbd> Menü</div>
 <div id="hint" class="hud" aria-label="Richtung zum Einsatzort"><div id="harr"><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1 25 15h-7v14H8V15H1z" fill="#ffd23f" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg></div><span id="hdist"></span></div>
 <div id="tc" aria-label="Touch-Steuerung">
 <button id="tl" aria-label="Links lenken">◀</button><button id="tr" aria-label="Rechts lenken">▶</button>
@@ -322,7 +326,7 @@ body.hm #gmenu .nurspiel{display:none}
 <button id="upd" type="button" style="display:none">Neue Version – neu laden</button>
 <div id="sub" class="hud"></div>
 <div id="fade" class="hud"></div>
-<div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo">Während eines Einsatzes kostet die Karte einmal 50 Punkte, ein Teleport macht den Einsatz punktlos.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
+<div id="map"><canvas id="mc"></canvas><p>Karte · ziehen = verschieben · <span class="kbdonly">Mausrad = zoomen · <span class="solo"><b>Doppelklick = Teleport</b> · </span>M schließt</span><span class="touchonly">zwei Finger = zoomen<span class="solo"> · <b>doppelt tippen = Teleport</b></span></span><br><small class="nurmp">Die Karte kostet dich 10 Punkte je Einsatz.</small><small class="solo nurkamp">Während eines Einsatzes kostet die Karte einmal 50 Punkte. Nach einem Teleport gibt der Einsatz keine Punkte und XP.</small><small class="nurlern">Im Freien Lernen kosten Karte und Teleport nichts.</small></p><div id="mbtn"><button id="mzi" title="Hineinzoomen">+</button><button id="mzo" title="Herauszoomen">−</button><button id="mcar">Zum Wagen</button><button id="mall">Ganz Münster</button><button id="mx" title="Schließen (M)">✕</button></div><div id="mhov"></div></div>
 <div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
 <div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt" class="nurspiel">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
@@ -340,6 +344,7 @@ body.hm #gmenu .nurspiel{display:none}
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
+<p class="sst nurspiel solo nurkamp">Hilfe kostet in der Kampagne je Einsatz einmal: Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet 50 Punkte, ein Unfall 25 Punkte und 10 XP. Erreichte Sterne bleiben.</p>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
 <div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Sieben Special Kollegen nacheinander abholen</button></div></div>
 </section>
@@ -368,7 +373,7 @@ body.hm #gmenu .nurspiel{display:none}
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (bis 200, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe wechseln · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (Funkspruch überspringen) · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften.</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (bis 200, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (nur im Freien Lernen) · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
@@ -389,18 +394,26 @@ body.hm #gmenu .nurspiel{display:none}
 <button type="button" id="seinst" disabled>Einstellungen</button>
 </div>
 <div class="sseite" data-s="einzel" hidden>
-<p>Die Leitstelle nennt dir per Funk Adressen: Kollegen abholen, dann Einsätze, bei denen jeweils zwei aussteigen. Wie viele mitfahren, hängt vom Fahrzeug ab. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
+<button type="button" class="sgross" data-zu="schicht" data-modus="kampagne">Kampagne <small id="kstand"></small></button>
+<p>Sammle Punkte und XP, schalte Streifenwagen und Uniformen frei. Dein Stand wird gespeichert. Hilfe und Unfälle kosten Punkte.</p>
+<button type="button" class="sgross zwei" data-zu="schicht" data-modus="lernen">Freies Lernen <small>ohne Punkte</small></button>
+<p>Nur Einsätze, ohne Abholen und Wachen. Hilfe, Karte, Teleport und Überspringen sind frei.</p>
+<button type="button" class="szur" data-zu="start">Zurück</button>
+</div>
+<div class="sseite" data-s="schicht" hidden>
+<p class="nurlern">Die Leitstelle nennt dir per Funk eine Adresse, du findest hin. Alle Hilfen sind frei: <span class="kbdonly"><kbd>T</kbd> Hilfe, <kbd>M</kbd> Karte mit Teleport, <kbd>X</kbd> nächster Einsatz.</span><span class="touchonly">Hilfe, Karte mit Teleport und nächster Einsatz.</span></p>
+<p class="nurkamp">Die Leitstelle nennt dir per Funk Adressen: Kollegen abholen, dann Einsätze, bei denen jeweils zwei aussteigen. Wie viele mitfahren, hängt vom Fahrzeug ab. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
 <p class="slab">Einsatzentfernung</p>
 <div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button></div>
 <button id="dsel">Stadtteile: alle</button>
 <div id="wrow" style="display:none"><label for="swache">Start-Wache</label><select id="swache"></select></div>
 <p class="touchonly tblock stipp">Handy quer halten. Links lenken, rechts Gas und Bremse.</p>
-<button id="go" disabled>Dienst beginnen</button>
 <button id="cont" style="display:none" disabled>Weiterspielen</button>
-<button id="impb" type="button">Spielstand-Code eingeben</button>
-<div id="improw" class="scode" style="display:none"><input id="sin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen (BT1. …)" aria-label="Spielstand-Code"><button id="sload" type="button">Übernehmen</button></div>
-<p id="sst" class="sst" style="display:none"></p>
-<button type="button" class="szur" data-zu="start">Zurück</button>
+<button id="go" disabled>Losfahren</button>
+<button id="impb" class="nurkamp" type="button">Spielstand-Code eingeben</button>
+<div id="improw" class="scode nurkamp" style="display:none"><input id="sin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen (BT1. …)" aria-label="Spielstand-Code"><button id="sload" type="button">Übernehmen</button></div>
+<p id="sst" class="sst nurkamp" style="display:none"></p>
+<button type="button" class="szur" data-zu="einzel">Zurück</button>
 </div>
 <div class="sseite" data-s="debug" hidden>
 <p>Testumgebung: Alles Freispielbare ist offen, dein Spielstand bleibt unberührt.</p>

@@ -651,7 +651,7 @@ export const HAENDLER = {
   // Debug-Modus: alles offen, die Auswahl gilt nur dort und wird nicht gespeichert
   get debug() { return this._debug; }, set debug(an) { this._debug = !!an; this.probe = null; if (this.offen) this.schliessen(); },
   hat(id) { return this._debug ? !DEBUG.zu.has(id) : this.frei.has(id); },
-  get wahl() { return this._debug && this.probe || this.gewaehlt; },
+  get wahl() { return this.fest || this._debug && this.probe || this.gewaehlt; },
   get nummer() { return Math.max(0, WAGEN.findIndex(w => w.id === this.wahl)); },
   maske() { return WAGEN.reduce((m, w, i) => m | (i && this.frei.has(w.id) ? 1 << i : 0), 0); },
   dazu(m) { WAGEN.forEach((w, i) => { if (i && m >> i & 1) this.frei.add(w.id); }); this.sichern(); },   // aus einem Spielstand-Code: nur ergänzen
