@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
-import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
+import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze, abzeichen as uniAbz } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
 import { neigung } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
@@ -3392,10 +3392,8 @@ function makeFigure(o) {   // Blickrichtung -z
     const am = [boxG(0.11, 0.56, 0.12, 0, -0.28, 0, o.top), boxG(0.09, 0.09, 0.09, 0, -0.6, 0, o.skin)];
     if (o.officer) {   // weisse Paspel um den Oberarm, Strickbuendchen; links das NRW-Aermelabzeichen (Wappen auf Dunkelblau)
       am.push(boxG(0.116, 0.014, 0.126, 0, -0.19, 0, '#e8ecf0'), boxG(0.115, 0.05, 0.125, 0, -0.52, 0, mixCol(o.top, '#000', 0.2)));
-      if (s < 0) am.push(boxG(0.012, 0.09, 0.07, -0.058, -0.1, 0, '#1a2338'), boxG(0.014, 0.022, 0.05, -0.058, -0.075, 0, '#e9ecef'),
-        boxG(0.015, 0.03, 0.024, -0.058, -0.105, -0.012, '#2f7d3a'), boxG(0.015, 0.03, 0.024, -0.058, -0.105, 0.012, '#c8202a'));
-    }
-    if (uni) uniArm(o, s, a, UX, figMat); else add(merge(am), a);
+    }   // das Wappen hängt uniAbz an
+    if (uni) uniArm(o, s, a, UX, figMat); else { add(merge(am), a); if (o.officer && s < 0) uniAbz(a, o.top, 0.055); }
   }
   const body = [boxG(0.42, 0.6, 0.24, 0, 1.2, 0, o.top), boxG(0.1, 0.08, 0.1, 0, 1.53, 0, o.skin)];
   if (o.vest) body.push(boxG(0.45, 0.5, 0.28, 0, 1.24, 0, o.vest), boxG(0.44, 0.07, 0.26, 0, 0.93, 0, '#14181f'), boxG(0.07, 0.09, 0.05, -0.14, 1.44, -0.155, '#111'));   // v9z14: Schutzweste ueber Zivil
@@ -3411,7 +3409,7 @@ function makeFigure(o) {   // Blickrichtung -z
   if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
   else if (o.hs) hp.push(...hairGeo(o));
   else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
-  if (o.muetze) hp.push(...uniMuetze(UX));
+  if (o.muetze) hp.push(...uniMuetze(UX, head));
   if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
   if (o.officer && !uni) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
