@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
-import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze, abzeichen as uniAbz } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
+import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze, abzeichen as uniAbz, bein as uniBein, helm as uniHelm } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
 import { KLEIDER } from './uniformen.js';   // Kleidung der Mitspieler auf dem Motorrad (Nutzer 28.12.)
 import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
@@ -3394,7 +3394,7 @@ function makeFigure(o) {   // Blickrichtung -z
       lg.push(boxG(0.008, 0.74, 0.014, s * 0.077, -0.44, 0, '#dfe4ea'), boxG(0.012, 0.15, 0.1, s * 0.079, -0.30, -0.005, mixCol(o.pants, '#000', 0.25)));
       if (s > 0) lg.push(boxG(0.05, 0.2, 0.085, 0.1, -0.2, 0.0, '#0b0c0e'), boxG(0.16, 0.025, 0.17, 0, -0.27, 0, '#0b0c0e'));
     }
-    add(merge(lg), p);
+    if (!uni || !uniBein(o, s, p, UX, figMat)) add(merge(lg), p);
     const a = new THREE.Group(); a.position.set(s * 0.275, 1.46, 0); g.add(a); arms.push(a);
     const am = [boxG(0.11, 0.56, 0.12, 0, -0.28, 0, o.top), boxG(0.09, 0.09, 0.09, 0, -0.6, 0, o.skin)];
     if (o.officer) {   // weisse Paspel um den Oberarm, Strickbuendchen; links das NRW-Aermelabzeichen (Wappen auf Dunkelblau)
@@ -3414,9 +3414,9 @@ function makeFigure(o) {   // Blickrichtung -z
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
   const hp = [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
   if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
-  else if (o.hs) hp.push(...hairGeo(o));
+  else if (o.hs) hp.push(...hairGeo(o.helm && o.hs === 'bun' ? { ...o, hs: 'short' } : o));
   else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
-  if (o.muetze) hp.push(...uniMuetze(UX, head));
+  if (o.muetze) hp.push(...uniMuetze(UX, head)); else if (o.helm) hp.push(...uniHelm(UX));
   if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
   if (o.officer && !uni) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)

@@ -3,7 +3,7 @@
 // Eigene kleine Szene mit eigener Kamera: Die Stadt steht solange still, Einsatzzeit und Funk warten bis zum Verlassen.
 import * as THREE from 'three';
 import { DEBUG } from './debug.js';
-import { AUSRUESTER, SCHNITTE, arm as uniArm, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
+import { AUSRUESTER, SCHNITTE, arm as uniArm, bein as uniBein, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
 import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -192,6 +192,7 @@ export const WR = {
     if (SCHNITTE.includes(o.kleid)) u.arms.forEach((a, i) => { const f = u.ellb[i]; for (const p of [a, f]) for (const m of [...p.children]) if (m.isMesh && m !== u.pad) { m.geometry.dispose(); p.remove(m); } uniArm(o, i ? 1 : -1, a, X, this.mat, f); });
     u.legs.forEach((b, i) => { const s = i ? 1 : -1; b.children[0].geometry.dispose(); b.remove(b.children[0]); const l = [q(0.15, 0.46, 0.16, 0, -0.21, 0, o.pants)]; if (o.officer) { l.push(q(0.008, 0.44, 0.014, s * 0.077, -0.22, 0, '#dfe4ea')); if (i) l.push(q(0.05, 0.2, 0.085, 0.1, -0.2, 0, '#0b0c0e')); } netz(l, b);
       const k = new THREE.Group(); k.position.y = -0.43; b.add(k); netz([q(0.14, 0.44, 0.15, 0, -0.2, 0, o.pants), q(0.15, 0.08, 0.27, 0, -0.43, -0.05, o.officer ? '#0e0f12' : '#3a3a3a')], k); u.knie.push(k); });
+    if (o.kleid === 'moto') u.legs.forEach((b, i) => { const k = u.knie[i]; for (const p of [b, k]) for (const m of [...p.children]) if (m.isMesh) { m.geometry.dispose(); p.remove(m); } uniBein(o, i ? 1 : -1, b, X, this.mat, k); });
     u.ziel = [new THREE.Vector3(-0.32, 0.92, -0.06), new THREE.Vector3(0.32, 0.92, -0.06)]; this.raum.add(g); return g;
   },
   arm(g, i, ziel, dt, v = 11) {   // Hand zum Ziel (Figurkoordinaten) führen: Zwei-Gelenk-Kette, Ellbogen zeigt nach hinten unten
