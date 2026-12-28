@@ -151,6 +151,11 @@ function lichtBauen(a, nr) {
   if (!LICHT.geo) LICHT.geo = new THREE.BoxGeometry(0.62, 0.09, 0.3);
   const g = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(LICHT.geo, new THREE.MeshBasicMaterial({ color: '#5b86ff', transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(s * 0.43, y, z); g.add(m); }
   G.scene.add(g); a.licht = g;
+  const lw = G.wagenListe[nr].leuchte; if (lw) for (const q of g.children) { q.scale.set(lw[0], lw[1], lw[2]); q.position.x *= lw[3]; }
+}
+function schraege(a, dt) {   // Schräglage eines fremden Motorrads aus Tempo und Drehrate, geglättet
+  const d = a.hAlt === undefined ? 0 : Math.atan2(Math.sin(a.h - a.hAlt), Math.cos(a.h - a.hAlt)); a.hAlt = a.h; const z = dt > 0 && Math.abs(d) < 0.5 ? G.neigung(a.v, d / dt) : 0;
+  return a.nei = (a.nei || 0) + (z - (a.nei || 0)) * Math.min(1, dt * 4);
 }
 function andere(dt, t) {
   if (!INST) INST = G.polInst = G.polInst || G.polizeiInstanzen(KAP);   // dieselben Wagen wie im Startbild
@@ -161,7 +166,7 @@ function andere(dt, t) {
     const d = Math.hypot(a.x - cam.position.x, a.z - cam.position.z), innen = AN.frei === a.id && G.kamera() === 1, sicht = !zu && a.p.length && p.da && jetzt - a.zuletzt < 8000;
     a.sicht = sicht; schildMalen(a, p); const nr = wagenNr(p); if (!a.licht || a.nr !== nr) lichtBauen(a, nr);
     a.schild.visible = sicht && !innen && d < 1400; const k = Math.max(0.75, Math.min(22, d * 0.047)); a.schild.scale.set(k * 4.57, k, 1); a.schild.position.set(a.x, a.y + 2.5, a.z);
-    if (sicht && !innen && d < 900 && n < KAP) { _e.set(0, a.h, 0); _q.setFromEuler(_e); _m.compose(_v.set(a.x, a.y + 0.08, a.z), _q, _1); const T = TYP[nr] || (TYP[nr] = { im: G.polizeiInstanzen(KAP, nr), n: 0 }); for (const im of T.im) im.setMatrixAt(T.n, _m); T.n++; n++; }
+    if (sicht && !innen && d < 900 && n < KAP) { _e.set(0, a.h, G.wagenListe[nr].plaetze === 1 ? schraege(a, dt) : 0); _q.setFromEuler(_e); _m.compose(_v.set(a.x, a.y + 0.08, a.z), _q, _1); const T = TYP[nr] || (TYP[nr] = { im: G.polizeiInstanzen(KAP, nr), n: 0 }); for (const im of T.im) im.setMatrixAt(T.n, _m); T.n++; n++; }
     const ph = t % 600, an = a.fl & 1; a.licht.visible = sicht && !innen && !!an && d < 900;
     if (a.licht.visible) { a.licht.position.set(a.x, a.y + 0.08, a.z); a.licht.rotation.y = a.h; a.licht.children[0].visible = ph < 70 || (ph > 140 && ph < 210); a.licht.children[1].visible = ph > 300 && (ph < 370 || (ph > 440 && ph < 510)); }
     if (sicht && an) horn = Math.min(horn, Math.hypot(a.x - st.x, a.z - st.z));
