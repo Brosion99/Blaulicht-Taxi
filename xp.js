@@ -6,7 +6,7 @@ export const AB = [0, 1000, 3000, 7000, 15000];   // XP für 1 bis 5 Sterne, als
 const KEY = 'sm_xp', RANG = ['Polizeikommissar', 'Polizeioberkommissar', 'Polizeihauptkommissar', 'Polizeihauptkommissar (A 12)', 'Erster Polizeihauptkommissar', 'Gehobener Dienst'];   // 6 = goldener Stern: alle Errungenschaften auf Gold (Nutzer 28.12.)
 const $ = id => document.getElementById(id), zahl = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), ganz = x => Number.isFinite(x) && x > 0 ? Math.floor(x) : 0;
 export const XP = {
-  xp: 0, je: 100, an: true, gold: false, probe: 0, echt: null, X: null,   // je = XP für einen Einsatz ohne Hilfe; an = false schaltet XP samt Anzeige ab; gold setzt erfolge.js
+  xp: 0, je: 100, an: true, gold: false, probe: 0, echt: null, X: null,   // je = XP für einen Einsatz genau in der Sollzeit; an = false schaltet XP samt Anzeige ab; gold setzt erfolge.js
   init(X) {   // X: { zaehlt(), alt(), feier(sterne) } aus game.js
     this.X = X; let g = null; try { g = localStorage.getItem(KEY); } catch (e) { }
     if (g === null) { this.xp = this.alt(); this.sichern(); } else this.xp = ganz(+g);
@@ -20,7 +20,7 @@ export const XP = {
   aktiv() { return this.an && this.X.zaehlt(); },
   get stufe() { return AB.filter(a => this.xp >= a).length; },   // 1 bis 5 nach XP
   get sterne() { return DEBUG.an && this.probe || (this.gold ? 6 : this.stufe); },   // was auf der Schulter liegt; probe = im Debug-Menü nur zum Ansehen gewählt
-  einsatz(hilfe, teleport) { return teleport ? 0 : this.geben(hilfe ? Math.round(this.je / 2) : this.je); },   // wie bei den Punkten: mit Hilfe die Hälfte, nach Teleport nichts
+  einsatz(rest, teleport) { return teleport ? 0 : this.geben(Math.max(this.je / 2, Math.min(this.je * 1.5, Math.round(this.je + rest / 2)))); },   // rest = Sekunden unter der Sollzeit: je 2 Sekunden 1 XP mehr oder weniger, 50 bis 150; nach Teleport nichts
   geben(n) {   // n < 0 zieht ab, höchstens bis zur Schwelle des erreichten Sterns: Sterne gehen nie verloren. Liefert die tatsächliche Änderung.
     if (!this.aktiv() || !Number.isFinite(n)) return 0; const vor = this.stufe, alt = this.xp; this.xp = Math.max(AB[vor - 1], alt + Math.trunc(n)); if (this.xp === alt) return 0;
     this.probe = 0; this.sichern(); this.malen(); if (this.stufe > vor && !this.gold) this.X.feier(this.stufe); return this.xp - alt;

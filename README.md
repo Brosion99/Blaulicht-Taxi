@@ -8,7 +8,7 @@
 
 **Einzelspieler:** In der Kampagne sammelst du Punkte und XP, der Stand wird gespeichert, Hilfe und Unfälle kosten Punkte. Im Freien Lernen fährst du nur Einsätze, ohne Punkte, mit freier Hilfe, Teleport und Überspringen.
 
-**Steuerung am PC:** W A S D fahren, Leertaste Handbremse, H Martinshorn, T Hilfe, F Funk wiederholen, M Karte, C Kamera, R zurück auf die Straße, B Rückblick, X neuer Einsatz (nur im Freien Lernen), Esc Menü. Auf dem Handy gibt es Touch-Knöpfe.
+**Steuerung am PC:** W A S D fahren, Leertaste Handbremse, H Martinshorn, T Hilfe, F Funk wiederholen, M Karte, C Kamera, R zurück auf die Straße, B Rückblick, X neuer Einsatz (Freies Lernen) oder halten für Pause (Kampagne), Esc Menü. Auf dem Handy gibt es Touch-Knöpfe.
 
 ## Daten und Lizenzen
 
