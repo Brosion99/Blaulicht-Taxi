@@ -150,7 +150,7 @@ export const AUSRUESTER = {
     const l = g && Array.isArray(g.frei) ? g.frei : []; this.frei = new Set(['hemd', ...l.filter(i => KLEIDER.some(k => k.id === i))]); this.kleid = g && KLEIDER.some(k => k.id === g.kleid && !k.kopf && !k.dazu) && this.frei.has(g.kleid) ? g.kleid : 'hemd'; this.weste = !!(g && g.weste && this.frei.has('weste')); const k = g && (g.kopf === true ? 'muetze' : g.kopf); this.kopf = KLEIDER.some(q => q.kopf && q.id === k) && this.frei.has(k) ? k : ''; },
   sichern() { try { localStorage.setItem(KEY, JSON.stringify({ frei: [...this.frei], kleid: this.kleid, weste: this.weste, kopf: this.kopf, v: 2 })); } catch (e) { } },
   // Debug-Modus: alles offen, die Auswahl gilt nur dort und wird nicht gespeichert
-  get wahl() { if (!DEBUG.an) { this.probe = null; return this; } return this.probe || (this.probe = { kleid: this.kleid, weste: this.weste, kopf: this.kopf }); },
+  get wahl() { if (this.fest) return this.fest; if (!DEBUG.an) { this.probe = null; return this; } return this.probe || (this.probe = { kleid: this.kleid, weste: this.weste, kopf: this.kopf }); },
   hat(id) { return DEBUG.an ? !DEBUG.zu.has(id) : this.frei.has(id); },
   traegt(id) { const w = this.wahl; return id === 'weste' ? w.weste : w.kopf === id || w.kleid === id; },
   tracht() { const w = this.wahl; return { kleid: w.kleid, weste: w.weste, muetze: w.kopf === 'muetze', helm: w.kopf === 'helm' }; },   // Angaben für makeFigure
