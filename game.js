@@ -2314,11 +2314,11 @@ function npcContacts(dt) {
     const a = Math.max(-CAR_HL, Math.min(CAR_HL, rx * fx + rz * fz)), b = Math.max(-CAR_HW, Math.min(CAR_HW, rx * fz - rz * fx));
     const qx = st.x + fx * a + fz * b, qz = st.z + fz * a - fx * b, dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
     if (d >= R) continue;
-    const nx = d > 1e-4 ? dx / d : (b >= 0 ? fz : -fz), nz = d > 1e-4 ? dz / d : (b >= 0 ? -fx : fx);
-    const [vx, vz] = polVel(), vn = vx * nx + vz * nz;
+    const [vx, vz] = polVel(), vb = Math.hypot(vx, vz), tief = d <= 1e-4 && vb > 2.2;   // tief: in einem Bild unter den Wagen geraten -> in Fahrtrichtung umstossen
+    const nx = tief ? vx / vb : d > 1e-4 ? dx / d : (b >= 0 ? fz : -fz), nz = tief ? vz / vb : d > 1e-4 ? dz / d : (b >= 0 ? -fx : fx), vn = vx * nx + vz * nz;
     p.kx = (p.kx || 0) + nx * (R - d); p.kz = (p.kz || 0) + nz * (R - d);
     if (vn > 2.2) {   // umfallen: Schwung aus dem Stoss, faellt in Stossrichtung
-      const kv = Math.min(5.5, vn * 0.7); p.kvx = nx * kv + vx * 0.1; p.kvz = nz * kv + vz * 0.1; p.down = 0.001; p.fdx = p.kvx / Math.hypot(p.kvx, p.kvz); p.fdz = p.kvz / Math.hypot(p.kvx, p.kvz);
+      const kv = Math.min(5.5, vn * 0.7); p.kvx = nx * kv + vx * 0.1; p.kvz = nz * kv + vz * 0.1; p.down = 0.001; aua(p, list === BIKES.list); p.fdx = p.kvx / Math.hypot(p.kvx, p.kvz); p.fdz = p.kvz / Math.hypot(p.kvx, p.kvz);
       const j = m * kv; setPolVel(vx - j / M_POL * nx, vz - j / M_POL * nz); if (worst < vn) { worst = vn; if (wk !== 'car') wk = 'soft'; }
     } else if (vn > 0) { p.kvx = (p.kvx || 0) + nx * vn; p.kvz = (p.kvz || 0) + nz * vn; }
   }
@@ -2434,7 +2434,7 @@ function updateCam(dt, snap) {
 
 // ------------------------------------------------------------ Audio
 let ac = null, sirenNode = null;
-function audio() { if (!ac) { try { ac = new AudioContext(); setTimeout(loadCrash, 0); } catch (e) { } } return ac; }
+function audio() { if (!ac) { try { ac = new AudioContext(); setTimeout(loadCrash, 0); setTimeout(loadAua, 0); } catch (e) { } } return ac; }
 function beep(f = 1200, d = 0.12, t0 = 0) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = 0.05; o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + d); }
 // v9z16 (Nutzer 21.12. 23:04: Kollisionssound verbessern): Aufprall aus drei Teilen statt Saegezahn: dumpfer Schlag (Sinus mit
 // fallender Tonhoehe), Knautschen (gefiltertes Rauschen) und bei Blech kurzes metallisches Nachklingen; Staerke nach Aufprallgeschwindigkeit.
@@ -2462,6 +2462,23 @@ function crashRec(a, t, s, kind) {
   if (kind === 'wall') { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600 + 3000 * s; src.connect(f); node = f; }   // Mauer/Bande etwas dumpfer
   node.connect(g).connect(a.destination); src.start(t); src.stop(t + (light ? 0.5 : buf.duration / src.playbackRate.value + 0.05));
   return true;
+}
+// Nutzer 27.12.: umgefahrene Fussgaenger und Radfahrer rufen "Aua", beim Rad dazu "Ring ring". sound/aua.txt (erst zwei Maenner-,
+// dann zwei Frauenstimmen) und sound/rad.txt (drei Klingeln): je Zeile eine WAV 24 kHz mono als Base64.
+const AUA = { aua: [], rad: [], loading: null, letzte: [] };
+function loadAua() {
+  if (AUA.loading) return; const a = audio(); if (!a) return;
+  AUA.loading = Promise.all(['aua', 'rad'].map(n => fetch(`sound/${n}.txt`).then(r => { if (!r.ok) throw new Error(n); return r.text(); })
+    .then(t => Promise.all(t.trim().split('\n').map(z => new Promise((res, rej) => a.decodeAudioData(Uint8Array.from(atob(z), c => c.charCodeAt(0)).buffer, res, rej)))))
+    .then(b => { AUA[n] = b; }))).catch(e => { console.warn('Aua-Klaenge nicht geladen', e); AUA.loading = null; });
+}
+function auaPlay(a, buf, t, vol, rate) { const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(a.destination); s.start(t); }
+function aua(p, rad) {   // p faellt gerade um; jede Person behaelt ihre Stimme, hoechstens drei Rufe gleichzeitig
+  const a = audio(); if (!a || REVP.open) return; if (!AUA.loading) loadAua(); const t = a.currentTime;
+  AUA.letzte = AUA.letzte.filter(x => t - x < 0.8); if (AUA.letzte.length >= 3) return; AUA.letzte.push(t);
+  if (rad && AUA.rad.length) auaPlay(a, AUA.rad[Math.floor(Math.random() * AUA.rad.length)], t, 0.3, 0.94 + Math.random() * 0.12);
+  if (!p.ruf) p.ruf = [Math.floor(Math.random() * 2) + ((rad ? Math.random() < 0.5 : p.long) ? 2 : 0), 0.95 + Math.random() * 0.12];
+  const b = AUA.aua[p.ruf[0]]; if (b) auaPlay(a, b, t + (rad ? 0.2 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
 }
 function bump(sp = 8, kind = 'wall') {
   const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t - BUMP.t < 0.12) return; BUMP.t = t;
