@@ -4,7 +4,8 @@ import { SP } from './schiess.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
 import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze, abzeichen as uniAbz, bein as uniBein, helm as uniHelm } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
-import { neigung } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
+import { KLEIDER } from './uniformen.js';   // Kleidung der Mitspieler auf dem Motorrad (Nutzer 28.12.)
+import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { DEBUG } from './debug.js';         // Debug-Modus hinter Passwort (Nutzer 27.12.)
 import { START } from './startbild.js';     // 3D-Startbildschirm am Prinzipalmarkt (Nutzer 24.12.)
@@ -2177,8 +2178,14 @@ function setWagen(id) {
   const w = WAGEN.find(q => q.id === id) || WAGEN[0]; if (w.id === WB.id) return;
   WB.da[WB.id] = { k: [...car.children], ud: car.userData }; car.clear(); let n = WB.da[w.id];
   if (!n) { const c = w.bau(); n = WB.da[w.id] = { k: [...c.children], ud: c.userData }; }
-  car.add(...n.k); car.userData = n.ud; WB.id = w.id; CAR_HL = w.hl; CAR_HW = w.hb;
+  car.add(...n.k); car.userData = n.ud; aufsitzen(car.userData); WB.id = w.id; CAR_HL = w.hl; CAR_HW = w.hb;
   car.traverse(o => { if (o.material) for (const q of [].concat(o.material)) q.needsUpdate = true; });   // Schatten oder Grafikstufe können sich inzwischen geändert haben
+}
+// Fahrer und Kollege auf dem Motorrad in der Kleidung vom Ausrüster (Nutzer 28.12.); beim Fahren immer mit Helm, ohne den gekauften in schlichtem Silber
+function aufsitzen(ud, t = AUSRUESTER.tracht()) {
+  if (!ud.anziehen) return; const HAUT = ['#f1c9a5', '#e0ac85'];
+  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', ...t, muetze: false });
+    if (!t.helm) f.userData.head.add(new THREE.Mesh(merge(uniHelm({ colored, merge }, '#b9c0c7')), figMat)); return f; });
 }
 const st = { x: 0, z: 0, h: 0, v: 0, steer: 0, y: 0, vy: 0, pitch: 0, th: 0, drift: 0, slip: 0, dmode: false, dmArm: false }; // h: Wagenrichtung (0 = -z = Norden); y: Hoehe (v9t); th: Bewegungsrichtung (v9z15, Driften)
 const angD = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -3183,7 +3190,7 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
   setTimeout(() => {
     if (START.an) return;   // inzwischen im Hauptmenue
     sceneClear(); prepClear(); clearPickup(); mission = null; chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); rewarm();
-    crew = 4; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true); saveGame();
+    crew = plaetze(); sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true); saveGame();
     $('msg').textContent = restart ? `${callsign}: Neustart. Dienstbeginn an der ${WACHE.label}.` : `${callsign}: Zurück an der ${WACHE.label}. ${allein() ? 'Ein neuer Kollege fährt mit' : 'Neue Kollegen an Bord'}.`;
     setTimeout(() => { f.style.opacity = 0; toast(restart ? `Neustart an der ${WACHE.label}` : WACHE.label); schedule(2500); }, 900);
   }, 900);
@@ -3206,14 +3213,14 @@ function zumHauptmenue() {
   WR.schluss(true);
   if (MP.on) { MP.verlassen(); return; }
   if (REVP.open) { REVP.pend = null; closeReview(); }
-  saveGame(); toggleDrift(false); score = 0; done = 0; crew = CREW_FULL; sinceWache = 0; callsign = CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)];
+  saveGame(); toggleDrift(false); score = 0; done = 0; crew = plaetze(); sinceWache = 0; callsign = CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)];
   DEBUG.ende(); G.mpEnde(); $('fade').style.opacity = 0; updateCrew();
 }
 function continueGame() { const g = loadSave(); if (!g) { $('go').click(); return; } applySave(g, false); }
 function applySave(g, live) {
   if (MP.on) return;   // live: Code im Menue waehrend der Fahrt geladen, laufenden Einsatz beenden
   if (live) { WR.schluss(true); clearTimeout(nextT); sceneClear(); prepClear(); clearPickup(); mission = null; }
-  score = g.score | 0; done = g.done | 0; crew = Math.max(0, Math.min(CREW_FULL, g.crew | 0)); sinceWache = g.sinceWache | 0; wacheAt = g.wacheAt || wacheAt;
+  score = g.score | 0; done = g.done | 0; crew = Math.max(0, Math.min(plaetze(), g.crew | 0)); sinceWache = g.sinceWache | 0; wacheAt = g.wacheAt || wacheAt;
   if (g.callsign) callsign = g.callsign;
   $('score').textContent = score; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`;
   if (!live) startPlay();
@@ -3264,21 +3271,21 @@ function initImport() {   // Startbildschirm: Code eines anderen Geraets ueberne
   $('sin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
 }
 initImport();
-// v9z9 (Nutzer 20.12. 17:22): immer 4 Kollegen abholen, dann 2 Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus
-const CREW_FULL = 4, CREW_PER_CALL = 2;
-const plaetze = () => WAGEN[HAENDLER.nummer].plaetze || CREW_FULL, allein = () => plaetze() === 1;   // Motorrad: nur ein Kollege (Nutzer 28.12.)
+// v9z9 (Nutzer 20.12. 17:22): Kollegen abholen, dann Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus. Wie viele mitfahren, haengt vom Fahrzeug ab (Nutzer 28.12.)
+const CREW_PER_CALL = 2;
+const plaetze = () => WAGEN[HAENDLER.nummer].plaetze, allein = () => plaetze() === 1;   // Motorrad: nur ein Kollege (Nutzer 28.12.)
 let sozT = 0;
 function sozius() {   // Kollege auf dem Rücksitz: nach dem Abholen erst zu sehen, wenn er am Motorrad ist
-  clearTimeout(sozT); const s = car.userData.sozius; if (!s) return; const an = () => crew > 0 && !MP.on, zeig = () => { for (const k of s) k.visible = an(); };
+  clearTimeout(sozT); const s = car.userData.sozius; if (!s) return; const an = () => crew > 0 && !(MP.on && mission && mission.ok), zeig = () => { for (const k of s) k.visible = an(); };
   if (an() && !s[0].visible && mission && mission.kind === 'pickup' && mission.ok) sozT = setTimeout(zeig, 1800); else zeig();
 }
 function updateCrew() { crew = Math.min(crew, plaetze()); $('crew').textContent = allein() ? (crew > 0 ? 'Kollege auf dem Rücksitz' : 'Rücksitz frei') : crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; sozius(); }
 function crewWechsel() {   // anderes Fahrzeug gewählt: wer schon an Bord ist, steigt um; eine laufende Abholung passt sich an
   if (crew > 0) crew = plaetze(); updateCrew(); const m = mission; if (!m || m.ok || m.kind !== 'pickup') return;
-  clearPickup(); spawnPickup(m); const a = /Vier Kollegen abholen|Einen Kollegen abholen/, b = holText();
+  clearPickup(); spawnPickup(m); const a = /(Einen|Zwei|Vier|Sechs) Kollegen abholen/, b = holText();
   for (const k of $('msg').childNodes) if (k.nodeType === 3) k.data = k.data.replace(a, b); if (m.spoken) m.spoken = m.spoken.replace(a, b);
 }
-const holText = () => allein() ? 'Einen Kollegen abholen' : 'Vier Kollegen abholen';
+const wieViele = () => { const z = ZAHLWORT[plaetze()]; return z[0].toUpperCase() + z.slice(1); }, holText = () => `${wieViele()} Kollegen abholen`;
 function schedule(ms) { clearTimeout(nextT); if (START.an) return;   // im Hauptmenue keine Einsaetze
   nextT = setTimeout(newMission, ms); }
 function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspielermodus
@@ -3334,7 +3341,7 @@ function checkMission() {
   if (MP.on) {   // Mehrspielermodus: Zeit, Platz und Punkte vergibt der Raum-Server
     learnNote(W.streets[m.si].n, el <= m.par * 1.25); MP.angekommen(); done++;
     if (m.trk && m.trk.length > 3) ROUTE.last = { trk: m.trk, route: m.route, goal: m.S, driven: m.driven, viol: m.viol || 0, name: full, res: 'Am Einsatzort' };
-    $('msg').textContent = `Am Einsatzort ${full} eingetroffen.`; if (ACT.ring) ACT.ring.visible = false; startScene(m); updateHint(true); return;
+    $('msg').textContent = `Am Einsatzort ${full} eingetroffen.`; if (ACT.ring) ACT.ring.visible = false; startScene(m); sozius(); updateHint(true); return;
   }
   let pts = m.kind === 'pickup' ? Math.max(10, Math.round(50 + (m.par - el))) : Math.max(20, Math.round(100 + (m.par - el) * 2));
   if (!m.wache && !m.tele) learnNote(W.streets[m.si].n, !m.help && el <= m.par * 1.25);
@@ -3345,7 +3352,7 @@ function checkMission() {
     res: `${m.kind === 'pickup' ? (allein() ? 'Kollege aufgestiegen' : 'Kollegen eingestiegen') : 'Am Einsatzort'} +${pts} Punkte${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe, halbe Punkte)' : ''}` }; showReview(ROUTE.last); }
   if (m.kind === 'pickup') {
     boardPickup(); crew = plaetze();
-    toast(`${allein() ? 'Kollege aufgestiegen' : `${CREW_FULL} Kollegen eingestiegen`} +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: ${allein() ? 'Einen' : 'Vier'} Kollegen an der ${full} aufgenommen.`;
+    toast(`${allein() ? 'Kollege aufgestiegen' : `${plaetze()} Kollegen eingestiegen`} +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: ${wieViele()} Kollegen an der ${full} aufgenommen.`;
     const egg = m.egg != null ? EGGS[m.egg] : null; if (egg) WR.abgeholt(m.egg);
     setTimeout(() => egg ? sayEgg(egg) : sayCol(rnd(BOARD)), 600);
     if (EGG.test >= 0) {   // v9z14 Testlauf: gleich den naechsten abholen
@@ -3354,7 +3361,7 @@ function checkMission() {
     schedule(4200);
   } else {
     done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = Math.max(0, crew - CREW_PER_CALL);
-    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt, ein zweiter ist schon vor Ort' : 'zwei Kollegen übernehmen'}${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
+    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt' : 'zwei Kollegen übernehmen'}${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
     if (!m.tele) ERFOLGE.einsatz(viertelVon(m), !m.riss);
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
@@ -3488,9 +3495,9 @@ function umziehen() {   // Auswahl beim Ausrüster geändert: auch wer schon auf
 function figWeg(g) { scene.remove(g); g.traverse(o => { if (o.geometry && (o.material === figMat || o.userData.kleid)) o.geometry.dispose(); }); }
 function addActor(o, p, h, mode) { if (o.officer) o = { ...o, ...AUSRUESTER.tracht() }; const a = { o, g: o === 'dog' ? makeDog() : makeFigure(o), dog: o === 'dog', x: p[0], z: p[1], h: h || 0, mode: mode || 'idle', tgt: null, spd: 1.4, then: 'idle', faceP: null, ph: Math.random() * 6 }; ACT.list.push(a); pose(a); return a; }
 function removeActor(a) { figWeg(a.g); ACT.list = ACT.list.filter(b => b !== a); }
-function walkTo(a, p, spd, then, faceP, onArrive) { a.tgt = p; a.spd = spd; a.then = then || 'idle'; a.faceP = faceP || null; a.onArrive = onArrive || null; }
+function walkTo(a, p, spd, then, faceP, onArrive) { if (!a) return; a.tgt = p; a.spd = spd; a.then = then || 'idle'; a.faceP = faceP || null; a.onArrive = onArrive || null; }
 function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertuer, Schiebetuer)
-  const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
+  const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55, -1.6, -0.2][k] ?? -0.9;
   const ab = CAR_HW + 0.38; return [st.x + rx * ab + fx * al, st.z + rz * ab + fz * al];
 }
 // v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 3. bis 5. Abholung (seit 21.12., vorher 4–6, davor etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
@@ -3569,12 +3576,12 @@ function sayEgg(e, name) {
     });
   } catch (x) { }
 }
-// Abholpunkt: vier Kollegen winken (v9z9, vorher zwei), blauer Kreis
+// Abholpunkt: so viele Kollegen winken, wie ins Fahrzeug passen, blauer Kreis
 function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
   if (m.egg == null && !m.eggC) { m.eggC = true; m.egg = EGG.test >= 0 ? EGG.test : eggDue() ? eggNext() : null; }
   if (m.egg != null) eggRec(EGGS[m.egg]);   // Aufnahme schon vorladen
-  const pl = allein() ? [0] : [-1.5, -0.5, 0.5, 1.5], ek = m.egg != null ? Math.floor(Math.random() * pl.length) : -1;
+  const pl = Array.from({ length: plaetze() }, (_, i) => i - (plaetze() - 1) / 2), ek = m.egg != null ? Math.floor(Math.random() * pl.length) : -1;
   pl.forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
   showRing(m.S);
 }
@@ -3729,7 +3736,7 @@ function startScene(m) {
   ACT.scene = ACT.prep; ACT.prep = newBox();
   const S = ACT.scene, R = S.ref, G = sceneGeo(m, R.a0, R.sg);
   const { P, LA, PA, D, dx, dz, ux, uz, hLane } = G;
-  const offs = [0, 1].map(k => { const a = addActor(OFFICER(), k && allein() && !MP.on ? PA(9, 0.2) : carSide(k), st.h - Math.PI / 2, 'idle'); S.actors.push(a); return a; });   // Motorrad: der zweite Kollege ist schon vor Ort
+  const offs = (allein() ? [0] : [0, 1]).map(k => { const a = addActor(OFFICER(), carSide(k), st.h - Math.PI / 2, 'idle'); S.actors.push(a); return a; });   // Motorrad: nur einer, dann ist B leer und walkTo(B) tut nichts
   const [A, B] = offs, Fa = a => ({ get 0() { return a.x; }, get 1() { return a.z; } });
   const later = (ms, f) => setTimeout(() => { if (S === ACT.scene) f(); }, ms);
   switch (m.call.sc) {
@@ -3738,7 +3745,7 @@ function startScene(m) {
       walkTo(B, LA(-12), 1.7, 'idle', null, b => { propTriangle(LA(-12), hLane + Math.PI); later(900, () => walkTo(b, PA(R.k2 - 1.5, -0.75), 1.6, 'notes', Fa(R.c2))); });
       break;
     case 'rangelei':
-      walkTo(A, P(1.3, -0.6), 4.3, 'talk', Fa(R.c1), () => walkTo(R.c1, P(2.3, 0.45), 1.3, 'idle', Fa(A)));
+      walkTo(A, P(1.3, -0.6), 4.3, 'talk', Fa(R.c1), () => { walkTo(R.c1, P(2.3, 0.45), 1.3, 'idle', Fa(A)); if (!B) walkTo(R.c2, P(-2.4, 0.45), 1.3, 'idle', Fa(A)); });
       walkTo(B, P(-1.3, -0.6), 4.0, 'talk', Fa(R.c2), () => walkTo(R.c2, P(-2.4, 0.45), 1.3, 'idle', Fa(B)));
       break;
     case 'tuer': case 'einbruch': {
@@ -3768,7 +3775,7 @@ function startScene(m) {
     case 'oel': {
       const pts = [4.5, 7.5, 10.5].map(k => LA(k, -0.3 + k * 0.03));
       const next = (b, i) => { if (i >= pts.length) { walkTo(b, PA(9, -0.5), 1.4, 'idle', LA(20)); return; } walkTo(b, pts[i], 1.6, 'idle', null, () => { propCone(pts[i]); later(500, () => next(b, i + 1)); }); };
-      next(B, 0); walkTo(A, PA(3, -0.5), 1.4, 'radio', LA(20));
+      next(B || A, 0); if (B) walkTo(A, PA(3, -0.5), 1.4, 'radio', LA(20));
       break;
     }
     // v9s: neue Einsatzanlaesse
@@ -3812,7 +3819,7 @@ function startScene(m) {
       break;
     }
     case 'streit2':
-      walkTo(A, P(1.6, -0.5), 1.6, 'talk', Fa(R.c1), () => walkTo(R.c1, P(2.7, 0.45), 1.0, 'talk', Fa(A)));
+      walkTo(A, P(1.6, -0.5), 1.6, 'talk', Fa(R.c1), () => { walkTo(R.c1, P(2.7, 0.45), 1.0, 'talk', Fa(A)); if (!B) walkTo(R.c2, P(-2.8, 0.45), 1.0, 'idle', Fa(A)); });
       walkTo(B, P(-1.6, -0.5), 1.6, 'talk', Fa(R.c2), () => walkTo(R.c2, P(-2.8, 0.45), 1.0, 'idle', Fa(B)));
       break;
     case 'hgewalt': {
@@ -3836,6 +3843,7 @@ function startScene(m) {
       break;
     case 'radsturz': walkTo(A, PA(9, -1.15), 3.0, 'kneel', Fa(R.c)); walkTo(B, PA(6.5, -0.9), 1.5, 'radio', Fa(R.c)); break;
   }
+  if (!B && R.say) R.say = R.rtw ? 'Rettungsdienst ist schon da. Ich nehme den Unfall auf.' : 'Leitstelle, eine Person verletzt, bitte einen RTW.';   // Unfall mit Verletzten, allein vor Ort
   later(400, () => sayCol(R.say || m.call.a));
 }
 function turnTo(a, h, k) { let d = h - a.h; d = Math.atan2(Math.sin(d), Math.cos(d)); a.h += d * Math.min(1, k); }
@@ -4755,7 +4763,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { WR, HAENDLER, AUSRUESTER, ERFOLGE, viertelVon, WAGEN, setWagen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { WR, HAENDLER, AUSRUESTER, ERFOLGE, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4814,7 +4822,9 @@ const G = {
   welt: () => W, hoehe: (x, z, y = -1e3) => LEVG.size ? surfAt(x, z, y) : 0, kacheln: () => updateTiles(st.x, st.z), kachelBereit: (x, z) => { for (const [i, j] of W.tiles) { const [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) <= W.tile / 2 && Math.abs(cz - z) <= W.tile / 2) { const t = tiles.get(`t_${i}_${j}`); return !!(t && t.obj); } } return true; },
   punkte: n => { $('score').textContent = n; }, kamera: () => camMode, horn_an: () => siren, hornAus: () => setSiren(false), ton: () => { audio(); loadHorn(); },
   horn: () => { if (!ac) return null; if (!HORN.buf) { loadHorn(); return null; } return { a: ac, buf: HORN.buf, bus: sirenBus(ac), start: HORN.loopStart, ende: HORN.loopEnd }; },
-  polizeiInstanzen: (n, nr = 0) => { const l = []; parkedPoliceInit(n, l, WAGEN[nr].bau && WAGEN[nr].bau()); return l; }, wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
+  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { const k = KLEIDER[parseInt(tr)] || {}; aufsitzen(c.userData, { kleid: SCHNITTE.includes(k.id) ? k.id : 'hemd', helm: /h/.test(tr), weste: /w/.test(tr) }); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
+  trachtCode: () => { const t = AUSRUESTER.tracht(); return KLEIDER.findIndex(k => k.id === t.kleid) + (t.helm ? 'h' : '') + (t.weste ? 'w' : ''); },   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
+  wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
   kurve: glTempo, punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
@@ -4824,7 +4834,7 @@ const G = {
   sprung: () => { updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); if (MP.on) MP.verkehr.leeren(); else rewarm(); },
   aufloesung: p => { if (p && RES.mode !== 'auto') return; setPR(p ? Math.min(p, RES.pr) : resTarget()); }, pr: () => RES.pr,
   startSeite: s => START.zeige(s), entfernung: d => { if (d !== undefined) setDiff(d); return diff; }, stadtteile: () => openDistMenu(true),
-  mpStart: rufname => { const z = { score, done, hintMode, callsign, WACHE }; clearTimeout(nextT); sceneClear(); prepClear(); clearPickup(); mission = null; hintMode = 0; score = done = 0; crew = 4; callsign = rufname; G.dienstBeginn(true); $('done').textContent = ''; $('crew').textContent = ''; $('msg').textContent = 'Warte auf den ersten Einsatz …'; updateHint(true); return z; },
+  mpStart: rufname => { const z = { score, done, hintMode, callsign, WACHE }; clearTimeout(nextT); sceneClear(); prepClear(); clearPickup(); mission = null; hintMode = 0; score = done = 0; crew = plaetze(); sozius(); callsign = rufname; G.dienstBeginn(true); $('done').textContent = ''; $('crew').textContent = ''; $('msg').textContent = 'Warte auf den ersten Einsatz …'; updateHint(true); return z; },
   mpEnde: z => { clearTimeout(nextT); if (siren) setSiren(false); if (mapOpen) openMap(false); closeReview(); sceneClear(); prepClear(); clearPickup(); mission = null; if (z) { score = z.score; done = z.done; hintMode = z.hintMode; callsign = z.callsign; WACHE = z.WACHE; }
     $('score').textContent = score; $('done').textContent = `${done} Einsätze`; $('timer').textContent = ''; $('msg').textContent = 'Warte auf Einsatz …'; updateHint(true); document.body.classList.remove('playing'); $('start').style.display = ''; rewarm(); if (ac) ac.suspend(); setWagen('vito'); START.beginnen(); initContinue(); START.zeige('start'); },
   zielWaehlen: von => { const a = { ...st }, w = WACHEN[0]; if (von) { st.x = von[0]; st.z = von[1]; } else if (w) { st.x = w.S[0]; st.z = w.S[1]; } const t = pickTarget(); Object.assign(st, a); return t && { str: W.streets[t.si].n, nr: t.adr[0], x: t.S[0], z: t.S[1], ruf: CALLS.indexOf(pickCall(true)) }; },
@@ -4839,7 +4849,7 @@ const G = {
     G.mpHin(von);
     let best = null; W.streets.forEach((q, si) => { if (q.n !== ziel.str) return; for (const a of (W.addr || {})[q.n] || []) if (String(a[0]) === ziel.nr) { const t = spotFor(si, a), d = Math.hypot(t.S[0] - ziel.x, t.S[1] - ziel.z); if (!best || d < best.d) best = { d, t }; } });
     if (!best) { toast('Diese Adresse fehlt in deiner Karte. Bitte neu laden.'); return null; }
-    crew = 4; newMission({ tg: best.t, ruf: ziel.ruf }); if (mission) mission.t0 = performance.now() + rest; $('crew').textContent = ''; $('done').textContent = ''; return mission;
+    crew = plaetze(); newMission({ tg: best.t, ruf: ziel.ruf }); if (mission) mission.t0 = performance.now() + rest; $('crew').textContent = ''; $('done').textContent = ''; return mission;
   },
   aufgegeben: () => { mission = null; prepClear(); if (ACT.ring) ACT.ring.visible = false; $('timer').textContent = ''; $('msg').textContent = 'Einsatz aufgegeben.'; updateHint(true); }
 };
@@ -4860,6 +4870,7 @@ AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').tex
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
 SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !DEBUG.an && !START.an, ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
+{ const w = AUSRUESTER.X.wechsel; AUSRUESTER.X.wechsel = () => { w(); aufsitzen(car.userData); }; }   // Umziehen auch auf dem Motorrad
 
 (async () => {
   try {
