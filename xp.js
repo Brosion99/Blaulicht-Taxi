@@ -1,0 +1,35 @@
+// XP und Sterne (Nutzer 28.12.2026): Jeder Einsatz gibt neben den Punkten auch XP. Punkte werden im Wachraum ausgegeben, XP bleiben und bringen Sterne auf die Schulterklappen.
+// Die XP liegen wie die Errungenschaften außerhalb des Spielstands: „Dienst beginnen“ und „Spielstand zurücksetzen“ lassen sie stehen. Gezählt wird nur im Einzelspieler.
+import { DEBUG } from './debug.js';
+import { sterneSetzen, klappeSvg } from './uniformen.js';
+export const AB = [0, 1000, 3000, 7000, 15000];   // XP für 1 bis 5 Sterne, also 0, 10, 30, 70 und 150 Einsätze ohne Hilfe
+const KEY = 'sm_xp', RANG = ['Polizeikommissar', 'Polizeioberkommissar', 'Polizeihauptkommissar', 'Polizeihauptkommissar (A 12)', 'Erster Polizeihauptkommissar', 'Gehobener Dienst'];   // 6 = goldener Stern: alle Errungenschaften auf Gold (Nutzer 28.12.)
+const $ = id => document.getElementById(id), zahl = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), ganz = x => Number.isFinite(x) && x > 0 ? Math.floor(x) : 0;
+export const XP = {
+  xp: 0, je: 100, an: true, gold: false, probe: 0, echt: null, X: null,   // je = XP für einen Einsatz ohne Hilfe; an = false schaltet XP samt Anzeige ab; gold setzt erfolge.js
+  init(X) {   // X: { zaehlt(), alt(), feier(sterne) } aus game.js
+    this.X = X; let g = null; try { g = localStorage.getItem(KEY); } catch (e) { }
+    if (g === null) { this.xp = this.alt(); this.sichern(); } else this.xp = ganz(+g);
+    $('dbst').querySelectorAll('button').forEach((b, i) => { b.onclick = () => { this.probe = i + 1; this.malen(); }; }); this.malen();
+  },
+  alt() { let n = 0; try { for (const v of Object.values(JSON.parse(localStorage.getItem('sm_erfolge') || '{}').v || {})) n += ganz(v); } catch (e) { } return Math.max(n, ganz(this.X.alt())) * 100; },   // Spielstand von vor den XP: bisherige Einsätze zählen nachträglich
+  sichern() { if (DEBUG.an) return; try { localStorage.setItem(KEY, String(this.xp)); } catch (e) { } },
+  debug(an) {   // Debug-Modus rechnet mit eigenen Werten, danach gilt wieder der echte Stand
+    if (an === !!this.echt) return; if (an) { this.echt = [this.xp]; this.xp = AB[4]; } else { [this.xp] = this.echt; this.echt = null; } this.probe = 0; this.malen();
+  },
+  aktiv() { return this.an && this.X.zaehlt(); },
+  get stufe() { return AB.filter(a => this.xp >= a).length; },   // 1 bis 5 nach XP
+  get sterne() { return DEBUG.an && this.probe || (this.gold ? 6 : this.stufe); },   // was auf der Schulter liegt; probe = im Debug-Menü nur zum Ansehen gewählt
+  einsatz(hilfe, teleport) { return teleport ? 0 : this.geben(hilfe ? Math.round(this.je / 2) : this.je); },   // wie bei den Punkten: mit Hilfe die Hälfte, nach Teleport nichts
+  geben(n) {   // n < 0 zieht ab, höchstens bis zur Schwelle des erreichten Sterns: Sterne gehen nie verloren. Liefert die tatsächliche Änderung.
+    if (!this.aktiv() || !Number.isFinite(n)) return 0; const vor = this.stufe, alt = this.xp; this.xp = Math.max(AB[vor - 1], alt + Math.trunc(n)); if (this.xp === alt) return 0;
+    this.probe = 0; this.sichern(); this.malen(); if (this.stufe > vor && !this.gold) this.X.feier(this.stufe); return this.xp - alt;
+  },
+  dazu(xp, einsaetze) { this.xp = Math.max(this.xp, Number.isFinite(xp) ? ganz(xp) : ganz(einsaetze) * 100); this.sichern(); this.malen(); },   // aus einem Spielstand-Code: das Höhere gilt; alte Codes kennen nur die Einsätze
+  rang: n => RANG[n - 1],
+  rest() { const n = this.stufe; return this.gold ? 'Alle Errungenschaften auf Gold' : n > 4 ? 'Goldener Stern: alle Errungenschaften auf Gold' : `Noch ${zahl(AB[n] - this.xp)} XP bis zum ${n + 1}. Stern`; },
+  malen() {
+    const n = this.sterne, g = n > 5; sterneSetzen(n); $('xpb').style.display = this.an ? '' : 'none'; $('xpz').textContent = `${zahl(this.xp)} XP`; $('xps').textContent = '★'.repeat(g ? 1 : n); $('xps').classList.toggle('gold', g); $('xps').setAttribute('aria-label', g ? 'Goldener Stern' : `${n} ${n === 1 ? 'Stern' : 'Sterne'}`);
+    $('xpk').innerHTML = klappeSvg(n); $('xpr').textContent = RANG[n - 1]; $('xpt').textContent = `${zahl(this.xp)} XP. ${this.rest()}.`; $('dbst').querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i + 1 === n));
+  }
+};

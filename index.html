@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '726b6f68718c';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '908489c7713d';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -294,6 +294,7 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 body.hm #gmenu .nurspiel{display:none}
 #smusik svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#smusik[aria-pressed=true] .aus,#smusik[aria-pressed=false] .an{display:none}
 .cred{color:#b4c1d8}.cred a{color:inherit}#gmenu .cred{margin:0;font-size:12px}
+#xps{color:#dfe5ec;letter-spacing:1px}#xps.gold{color:var(--acc)}#xpf{display:flex;align-items:center;gap:12px;flex:1}#xpk{width:30px;flex:none}#xpk svg{display:block;width:100%}body.touch #stat #xpz{display:none}
 #spanel #cont{margin:0;min-height:48px}
 #spanel #impb{margin:0;min-height:40px;font-size:16px;background:rgba(12,21,38,.55)}#spanel #improw{margin:0}#spanel #sin{flex:1;min-width:0}
 </style>
@@ -302,7 +303,7 @@ body.hm #gmenu .nurspiel{display:none}
 <body>
 <canvas id="c"></canvas>
 <div id="radio" class="hud"><div class="lbl"><span>Funk · Leitstelle Münster</span><span id="rsum"></span><span id="timer"></span></div><div class="msg" id="msg">Warte auf Einsatz …</div></div>
-<div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
+<div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="xpb" class="solo"><span id="xps" role="img"></span> <span id="xpz"></span></div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
 <div id="dash" class="hud"><div id="dnow"></div><div id="dmode">DRIFT</div><div id="spdrow"><div id="lim" title="Tempolimit laut Karte"></div><div id="spd">0 <small>km/h</small></div></div><label id="tempof" title="Höchsttempo in km/h eintippen (bis 200), leer = aus">Tempomat<input id="tempo" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="aus" aria-label="Höchsttempo in km/h, bis 200, leer = aus"><small>km/h, leer = aus</small></label></div>
 <div id="street" class="hud"></div>
 <div id="keys" class="hud"><kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus · <kbd>H</kbd> Martinshorn · <span class="solo"><kbd>T</kbd> Hilfe · </span><kbd>F</kbd> Funk wiederholen · <kbd>M</kbd> Karte · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf Straße · <kbd>B</kbd> Rückblick · <kbd>X</kbd> <span class="solo">neuer Einsatz</span><span class="nurmp">aufgeben</span> · <kbd>Esc</kbd> Menü</div>
@@ -329,8 +330,11 @@ body.hm #gmenu .nurspiel{display:none}
 <section id="dbmenu" class="nurspiel" style="display:none"><h3>Debug-Modus</h3>
 <div class="opt"><span>Wachraum <small>(alle Kollegen da)</small></span><div class="seg"><button id="dbraum">Direkt hinein</button></div></div>
 <div class="opt"><span>Errungenschaft <small>(jeder Klick zeigt die nächste)</small></span><div class="seg"><button id="dberf" type="button">Einblendung zeigen</button></div></div>
+<div class="opt"><span>Errungenschaften <small>(Stand je Reihe einstellen, dein Spielstand bleibt)</small></span><div class="seg"><button id="dbfort" type="button">Fortschritt einstellen</button></div></div>
+<div class="opt"><span>Sterne ansehen</span><div class="seg" id="dbst"><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button><button type="button">Gold</button></div></div>
 </section>
 <section><h3>Einsätze</h3>
+<div class="opt solo"><span>Dienstgrad</span><div id="xpf"><div id="xpk"></div><div><b id="xpr"></b><br><small id="xpt"></small></div></div></div>
 <div class="opt"><span>Errungenschaften</span><div class="seg"><button id="gerf" type="button">Board ansehen</button></div></div>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
@@ -440,6 +444,7 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./fahrzeuge.js'] = './fahrzeuge.js' + v;
   m['./uniformen.js'] = './uniformen.js' + v;
   m['./erfolge.js'] = './erfolge.js' + v;
+  m['./xp.js'] = './xp.js' + v;
   m['./fahrzeuge.js'] = './fahrzeuge.js' + v;
   var i = d.createElement('script'); i.type = 'importmap'; i.textContent = JSON.stringify({ imports: m }); d.body.appendChild(i);
   var los = function () { if (los.an) return; los.an = 1; var g = d.createElement('script'); g.type = 'module'; g.src = 'game.js' + v; d.body.appendChild(g); };

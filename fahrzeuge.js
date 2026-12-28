@@ -2,6 +2,7 @@
 // der sie gegen Punkte freischaltet. Formen und Beklebung sind an den Seitenfotos vermessen: die Maler unten arbeiten in Bildpunkten
 // dieser Fotos (referenzen/streifenwagen-*/simon_seite.png), q() rechnet sie in Meter um (x = Abstand vom Heck, y = Höhe).
 import * as THREE from 'three';
+import { DEBUG } from './debug.js';
 const SILBER = '#c4c9cf', BLAU = '#1f4f9e', NEON = '#d4f51c', GLAS = '#17212b', SCHWARZ = '#111519', WEISS = '#ffffff', KARO = '#dfe7f3', CHROM = '#dde2e7';
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -649,13 +650,13 @@ export const HAENDLER = {
   sichern() { if (this._debug) return; try { localStorage.setItem(KEY, JSON.stringify({ frei: [...this.frei], wahl: this.gewaehlt })); } catch (e) { } },
   // Debug-Modus: alles offen, die Auswahl gilt nur dort und wird nicht gespeichert
   get debug() { return this._debug; }, set debug(an) { this._debug = !!an; this.probe = null; if (this.offen) this.schliessen(); },
-  hat(id) { return this._debug || this.frei.has(id); },
+  hat(id) { return this._debug ? !DEBUG.zu.has(id) : this.frei.has(id); },
   get wahl() { return this._debug && this.probe || this.gewaehlt; },
   get nummer() { return Math.max(0, WAGEN.findIndex(w => w.id === this.wahl)); },
   maske() { return WAGEN.reduce((m, w, i) => m | (i && this.frei.has(w.id) ? 1 << i : 0), 0); },
   dazu(m) { WAGEN.forEach((w, i) => { if (i && m >> i & 1) this.frei.add(w.id); }); this.sichern(); },   // aus einem Spielstand-Code: nur ergänzen
   waehlen(id) { if (!this.hat(id)) return false; if (this._debug) this.probe = id; else this.gewaehlt = id; this.sichern(); this.X.wechsel(id); return true; },
-  kaufen(id) { const w = WAGEN.find(q => q.id === id); if (!w || this.hat(id) || this.X.punkte() < w.preis) return false; this.frei.add(id); this.sichern(); this.X.zahlen(w.preis); return true; },
+  kaufen(id) { const w = WAGEN.find(q => q.id === id); if (!w || this.hat(id)) return false; if (this._debug) { DEBUG.zu.delete(id); return true; } if (this.X.punkte() < w.preis) return false; this.frei.add(id); this.sichern(); this.X.zahlen(w.preis); return true; },
   oeffnen() {
     if (this.offen) return; this.offen = true; this.seit = performance.now();
     if (!this.ui) {
@@ -667,12 +668,12 @@ export const HAENDLER = {
       this.taste = e => { if (!this.offen) return; e.stopImmediatePropagation(); if ((e.code === 'Escape' || e.code === 'KeyF') && !e.repeat) { e.preventDefault(); this.schliessen(); }
         if (e.code === 'Tab') { const l = [...u.querySelectorAll('button:not(:disabled),input')], i = l.indexOf(document.activeElement), n = i + (e.shiftKey ? -1 : 1); e.preventDefault(); l[(i < 0 ? 0 : n + l.length) % l.length].focus(); } };
     }
-    addEventListener('keydown', this.taste, true); this.meld.textContent = this._debug ? 'Debug-Modus: Alle Wagen sind offen, deine Auswahl wird nicht gespeichert.' : 'Setze den Haken bei dem Wagen, mit dem du fahren möchtest.';
+    addEventListener('keydown', this.taste, true); this.meld.textContent = this._debug ? 'Debug-Modus: Freischalten kostet nichts, deine Auswahl wird nicht gespeichert.' : 'Setze den Haken bei dem Wagen, mit dem du fahren möchtest.';
     this.malen(); this.ui.style.display = 'flex'; this.liste.scrollTop = this.liste.scrollLeft = 0; { const k = this.liste.querySelector('.an'); if (k) k.scrollIntoView({ block: 'nearest', inline: 'center' }); } this.zuB.focus({ preventScroll: true });
   },
   schliessen() { if (!this.offen) return; this.offen = false; removeEventListener('keydown', this.taste, true); this.ui.style.display = 'none'; if (this.ui.contains(document.activeElement)) document.activeElement.blur(); },
   malen(fokus) {
-    const P = this.X.punkte(); this.pkt.textContent = `${zahl(P)} Punkte`; const { scrollTop, scrollLeft } = this.liste; this.liste.textContent = '';
+    const P = this._debug ? Infinity : this.X.punkte(); this.pkt.textContent = this._debug ? 'Alles kostenlos' : `${zahl(P)} Punkte`; const { scrollTop, scrollLeft } = this.liste; this.liste.textContent = '';
     for (const w of [...WAGEN].sort((a, b) => a.preis - b.preis)) {   // im Menü nach Preis
       const hat = this.hat(w.id), an = this.wahl === w.id, k = el('div', 'hw' + (an ? ' an' : '') + (hat ? '' : ' zu')), b = el('img'); b.src = BILD[w.id]; b.alt = ''; let f;
       k.append(b, el('h3', '', w.name), el('div', 'hpreis', hat ? (w.preis ? 'Freigeschaltet' : 'Dein Dienstwagen von Anfang an') : `${zahl(w.preis)} Punkte`)); k.lastChild.append(el('br'), `Platz für ${w.plaetze > 1 ? `${ZAHLWORT[w.plaetze]} Kollegen` : 'einen Kollegen'}`); if (w.info) k.lastChild.append(el('br'), w.info);

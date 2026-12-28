@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
+import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
+import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
 import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze, abzeichen as uniAbz, bein as uniBein, helm as uniHelm } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
@@ -3243,7 +3245,7 @@ function b64u(s) { let t = ''; for (const c of new TextEncoder().encode(s)) t +=
 function unb64u(s) { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0))); }
 function saveCode(g = curSave()) {
   const J = l => JSON.stringify([...l, HAENDLER.maske()]), b = b64u(J([g.score | 0, g.done | 0, g.crew | 0, g.sinceWache | 0, g.wacheAt | 0, g.x, g.z, Math.round((g.h || 0) * 1000), g.wsel || '', g.callsign || '', WR.maske()]));
-  const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code()]));   // dreizehntes Feld: Errungenschaften
+  const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code(), XP.xp]));   // dreizehntes Feld: Errungenschaften, vierzehntes: XP
   return `BT1.${c}.${saveHash(c)}`;
 }
 function parseCode(s) {
@@ -3252,10 +3254,10 @@ function parseCode(s) {
     const a = JSON.parse(unb64u(m[1])); if (!Array.isArray(a) || a.length < 10) return null;
     const [score, done, crew, sinceWache, wacheAt, x, z, h, wsel, cs] = a;
     if (![score, done, crew, sinceWache, wacheAt, x, z, h].every(Number.isFinite) || done < 0 || Math.abs(x) > 3e4 || Math.abs(z) > 3e4) return null;
-    return { v: 1, erf: a[12], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', koll: a[10] | 0 };
+    return { v: 1, erf: a[12], xp: a[13], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', koll: a[10] | 0 };
   } catch (e) { return null; }
 }
-function storeSave(g) { WR.dazu(g.koll | 0); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); ERFOLGE.dazu(g.erf); }
+function storeSave(g) { WR.dazu(g.koll | 0); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done); ERFOLGE.dazu(g.erf); }
 const BAD_CODE = 'Der Code ist unvollständig oder hat einen Tippfehler.';
 function initImport() {   // Startbildschirm: Code eines anderen Geraets uebernehmen
   const b = $('impb'); if (!b) return;
@@ -3347,9 +3349,9 @@ function checkMission() {
   if (!m.wache && !m.tele) learnNote(W.streets[m.si].n, !m.help && el <= m.par * 1.25);
   if (m.help) pts = Math.ceil(pts / 2);
   if (m.tele) pts = 0;   // v9w2: nach Teleport ohne Punkte
-  score += pts; $('score').textContent = score;
+  score += pts; $('score').textContent = score; const xp = m.kind === 'deliver' ? XP.einsatz(m.help, m.tele) : 0;
   if (m.trk && m.trk.length > 3) { ROUTE.last = { trk: m.trk, route: m.route, goal: m.S, driven: m.driven, viol: m.viol || 0, name: `${W.streets[m.si].n} ${m.adr[0]}`,
-    res: `${m.kind === 'pickup' ? (allein() ? 'Kollege aufgestiegen' : 'Kollegen eingestiegen') : 'Am Einsatzort'} +${pts} Punkte${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe, halbe Punkte)' : ''}` }; showReview(ROUTE.last); }
+    res: `${m.kind === 'pickup' ? (allein() ? 'Kollege aufgestiegen' : 'Kollegen eingestiegen') : 'Am Einsatzort'} +${pts} Punkte${xp ? `, +${xp} XP` : ''}${m.tele ? ' (Teleport)' : m.help ? ` (mit Hilfe, halbe Punkte${xp ? ' und XP' : ''})` : ''}` }; showReview(ROUTE.last); }
   if (m.kind === 'pickup') {
     boardPickup(); crew = plaetze();
     toast(`${allein() ? 'Kollege aufgestiegen' : `${plaetze()} Kollegen eingestiegen`} +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: ${wieViele()} Kollegen an der ${full} aufgenommen.`;
@@ -3361,7 +3363,7 @@ function checkMission() {
     schedule(4200);
   } else {
     done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = Math.max(0, crew - CREW_PER_CALL);
-    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt' : 'zwei Kollegen übernehmen'}${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
+    toast(`Am Einsatzort! +${pts}${xp ? `, +${xp} XP` : ''}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt' : 'zwei Kollegen übernehmen'}${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
     if (!m.tele) ERFOLGE.einsatz(viertelVon(m), !m.riss);
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
@@ -3419,6 +3421,7 @@ function makeFigure(o) {   // Blickrichtung -z
   if (o.muetze) hp.push(...uniMuetze(UX, head)); else if (o.helm) hp.push(...uniHelm(UX));
   if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
+  if (o.officer && !uni) schulterklappen(o, g, UX, figMat);
   if (o.officer && !uni) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
     if (!polMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = UNI.vest; x.fillRect(0, 0, 128, 32); x.fillStyle = '#d9dee6'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; polMat = new THREE.MeshLambertMaterial({ map: t }); }
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.095), polMat); pl.position.set(0, 1.33, 0.142); g.add(pl);
@@ -3503,7 +3506,7 @@ function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertue
 // v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 3. bis 5. Abholung (seit 21.12., vorher 4–6, davor etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
 // und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
 // Nutzer 21:05: Blonde 70 %, die beiden anderen Kolleginnen 80 % (vorher 50/60 %).
-const EGG_UNI = { top: UNI.top, pants: UNI.pants, officer: true, cap: false };
+const EGG_UNI = { top: UNI.top, pants: UNI.pants, officer: true, cap: false, sterne: 1 };   // Special Kollegen: vorerst alle ein Stern (Nutzer 28.12.)
 const EGGS = [
   { ...EGG_UNI, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
     t: 'Hallo, du Süßmaus. Danke fürs Abholen!' },
@@ -3524,10 +3527,11 @@ const EGG = { p: 0.25, test: -1 };   // v9z18 (Nutzer 21.12. 23:53): bei jeder A
 // Vorher: Nutzer 20.12. 21:54 fester Abstand 4–6, 21.12. 11:28 3–5 (localStorage sm_eggn, entfaellt).
 function eggDue() {
   try { localStorage.removeItem('sm_eggn'); } catch (e) { }
+  if (DEBUG.an && EGGS.some((_, i) => DEBUG.zu.has('k' + i))) return true;   // im Debug-Modus gesperrte Special Kollegen kommen sofort
   return Math.random() < EGG.p;
 }
 function eggNext() {   // Beutel: alle sieben kommen einmal dran, bevor sich einer wiederholt
-  if (DEBUG.an) return Math.floor(Math.random() * EGGS.length);
+  if (DEBUG.an) { const l = EGGS.map((_, i) => i), z = l.filter(i => DEBUG.zu.has('k' + i)); return rnd(z.length ? z : l); }
   let bag = []; try { bag = JSON.parse(localStorage.getItem('sm_egg') || '[]'); } catch (e) { }
   if (!Array.isArray(bag) || !bag.length) { bag = EGGS.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
   const i = bag.shift(); try { localStorage.setItem('sm_egg', JSON.stringify(bag)); } catch (e) { } return i;
@@ -4349,7 +4353,7 @@ function menuUI() {
   };
   $('gmenu').addEventListener('pointerdown', e => { if (e.target === $('gmenu')) openMenu(false); });
   $('gdist').onclick = () => openDistMenu(true);
-  $('gerf').onclick = () => ERFOLGE.oeffnen(); $('dberf').onclick = () => { openMenu(false); ERFOLGE.probe(); };
+  $('gerf').onclick = $('dbfort').onclick = () => ERFOLGE.oeffnen(); $('dberf').onclick = () => { openMenu(false); ERFOLGE.probe(); };
   $('gdiff').onclick = e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); };
   $('ghint').onclick = e => { const b = e.target.closest('button'); if (b) setHint(+b.dataset.h); };
   $('gcam').onclick = e => { const b = e.target.closest('button'); if (!b) return; camMode = +b.dataset.c; try { localStorage.setItem('sm_cam', camMode); } catch (e) { } syncMenu(); updateCam(0, true); };
@@ -4763,7 +4767,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { WR, HAENDLER, AUSRUESTER, ERFOLGE, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4822,8 +4826,8 @@ const G = {
   welt: () => W, hoehe: (x, z, y = -1e3) => LEVG.size ? surfAt(x, z, y) : 0, kacheln: () => updateTiles(st.x, st.z), kachelBereit: (x, z) => { for (const [i, j] of W.tiles) { const [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) <= W.tile / 2 && Math.abs(cz - z) <= W.tile / 2) { const t = tiles.get(`t_${i}_${j}`); return !!(t && t.obj); } } return true; },
   punkte: n => { $('score').textContent = n; }, kamera: () => camMode, horn_an: () => siren, hornAus: () => setSiren(false), ton: () => { audio(); loadHorn(); },
   horn: () => { if (!ac) return null; if (!HORN.buf) { loadHorn(); return null; } return { a: ac, buf: HORN.buf, bus: sirenBus(ac), start: HORN.loopStart, ende: HORN.loopEnd }; },
-  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { const k = KLEIDER[parseInt(tr)] || {}; aufsitzen(c.userData, { kleid: SCHNITTE.includes(k.id) ? k.id : 'hemd', helm: /h/.test(tr), weste: /w/.test(tr) }); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
-  trachtCode: () => { const t = AUSRUESTER.tracht(); return KLEIDER.findIndex(k => k.id === t.kleid) + (t.helm ? 'h' : '') + (t.weste ? 'w' : ''); },   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
+  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { const k = KLEIDER[parseInt(tr)] || {}; aufsitzen(c.userData, { kleid: SCHNITTE.includes(k.id) ? k.id : 'hemd', helm: /h/.test(tr), weste: /w/.test(tr), sterne: 'abcdef'.indexOf((/[a-f]/.exec(tr) || 'a')[0]) + 1 }); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
+  trachtCode: () => { const t = AUSRUESTER.tracht(); return KLEIDER.findIndex(k => k.id === t.kleid) + (t.helm ? 'h' : '') + (t.weste ? 'w' : '') + 'abcdef'[XP.sterne - 1]; },   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
   wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
@@ -4869,7 +4873,8 @@ WR.ausruester = AUSRUESTER;
 AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
-SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !DEBUG.an && !START.an, ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
+XP.init({ zaehlt: () => !MP.on && !START.an, alt: () => (loadSave() || {}).done, feier: n => ERFOLGE.melden(null, n) });
+SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !START.an, viertel: () => mission && mission.kind === 'deliver' ? viertelVon(mission) : '', ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
 { const w = AUSRUESTER.X.wechsel; AUSRUESTER.X.wechsel = () => { w(); aufsitzen(car.userData); }; }   // Umziehen auch auf dem Motorrad
 
 (async () => {
@@ -4929,7 +4934,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !DEBUG.an && !START.an, ruhe:
   function dienstBeginn(mp) { startPlay();
     if (WACHE) { if (mp) WACHE = WACHEN[0]; else chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); rewarm(); toast(mp ? `Start an der ${WACHE.label}` : `Dienstbeginn an der ${WACHE.label}`); } if (!mp) schedule(1800); }
   G.dienstBeginn = dienstBeginn;
-  DEBUG.init({ start: () => dienstBeginn(), wechsel: an => { if (WR.haendler) WR.haendler.debug = an; $('eggrow').style.display = an || !window.SM_PUBLIC ? '' : 'none'; if (!an) EGG.test = -1; },
+  DEBUG.init({ start: () => dienstBeginn(), wechsel: an => { if (WR.haendler) WR.haendler.debug = an; ERFOLGE.debug(an); $('eggrow').style.display = an || !window.SM_PUBLIC ? '' : 'none'; if (!an) EGG.test = -1; },
     wachraum: () => { openMenu(false); WR.hin(); } });
   initContinue();
   requestAnimationFrame(loop);
