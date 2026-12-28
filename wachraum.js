@@ -11,7 +11,7 @@ const H = 3.3, AUS = [0, 6.25], START = [0, 3.7];
 const dreh = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), sanft = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 
-const EINGANG = [['Friesenring', -776, -1361], ['Innenstadt', 200.9, 27.5], ['Moltke', -323.7, 747.4], ['Patronat', 683, 6411.4], ['Hammer', -246.5, 2698.5]];   // Teil des Namens, x, z: vom Nutzer im Luftbild markiert
+const EINGANG = [['Friesenring', -776, -1361], ['Innenstadt', 204.3, 25.2], ['Moltke', -323.7, 747.4], ['Patronat', 683, 6411.4], ['Hammer', -246.5, 2698.5]];   // Teil des Namens, x, z: vom Nutzer im Luftbild markiert
 export const WR = {
   an: false, wechsel: false, orte: [], gruppe: null, raum: null, pend: null, scharf: true, steht: 0, geholt: new Set(), haendler: null,   // haendler: Autohändler aus fahrzeuge.js, { name, figur, spruch, v, offen, oeffnen(), debug }
  
