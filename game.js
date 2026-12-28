@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
+import { neigung } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { DEBUG } from './debug.js';         // Debug-Modus hinter Passwort (Nutzer 27.12.)
 import { START } from './startbild.js';     // 3D-Startbildschirm am Prinzipalmarkt (Nutzer 24.12.)
@@ -2319,6 +2320,7 @@ function physics(dt) {
   car.rotation.order = 'YXZ'; car.position.set(st.x, st.y + 0.08, st.z); car.rotation.y = st.h; car.rotation.x = st.pitch;
   const ud = car.userData; ud.wheels[0].rotation.y = ud.wheels[1].rotation.y = st.steer;
   for (const w of ud.wheels) w.rotation.x -= st.v * dt / 0.34;
+  if (ud.fahrt) ud.fahrt(st, dt, yaw);   // Motorrad: Schräglage, Gabel, Lenker
 }
 
 // ------------------------------------------------------------ v9z15 (Nutzer 21.12. 22:10): Zusammenstoesse mit Autos, Radfahrern und Fussgaengern
@@ -2423,8 +2425,10 @@ function updateSkid(dt) {
   const rear = Math.max(drift, brk || hbk ? 0.85 : 0) * sp, front = (brk ? 0.7 : 0) * sp * (SKID.bt < 1.2 ? 1 : 0.5);
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), P = SKID.geo.attributes.position.array;
   const yRoad = Math.abs(st.y) < 0.02 ? 0.095 : st.y + 0.045;   // ebene Welt: Fahrbahn liegt 8 cm hoch, Markierungen 9 cm
+  const sp2 = car.userData.spur;   // Motorrad: eine Spur
   for (let w = 0; w < 4; w++) {
-    const fr = w >= 2, amt = fr ? front : rear, lx = w % 2 ? 0.86 : -0.86, ax = fr ? 1.63 : -1.57;
+    if (sp2 && w % 2) { SKID.last[w] = null; continue; }
+    const fr = w >= 2, amt = fr ? front : rear, lx = sp2 ? sp2[0] : w % 2 ? 0.86 : -0.86, ax = sp2 ? sp2[fr ? 1 : 2] : fr ? 1.63 : -1.57;
     const x = st.x - fz * lx + fx * ax, z = st.z + fx * lx + fz * ax, y = yRoad, L = SKID.last[w];
     if (amt > 0.05 && L && Math.hypot(x - L[0], z - L[1]) > 0.3) {
       const dx = x - L[0], dz = z - L[1], l = Math.hypot(dx, dz), hw = 0.115, ox = -dz / l * hw, oz = dx / l * hw, o = (SKID.i % SKID.n) * 18;
@@ -2480,11 +2484,11 @@ function updateCam(dt, snap) {
   }
   const sr = camRev * camRev * (3 - 2 * camRev), ha = st.h - 0.5 * st.slip + Math.PI * sr + CAMO.yaw, el = CAMO.el;   // v9z15: im Drift halb in Fahrtrichtung
   const fx = -Math.sin(ha), fz = -Math.cos(ha);
-  let p, l;
+  let p, l; const kam = car.userData.kam || 1;   // Motorrad: Kamera näher dran
   const cy = st.y, tg = Math.tan(st.pitch) * Math.cos(Math.PI * sr);   // v9t: Kamera folgt der Hoehe und Neigung
-  if (camMode === 0) { p = new THREE.Vector3(st.x - fx * 9, 3.8 + el * 8 + cy - tg * 9, st.z - fz * 9); l = new THREE.Vector3(st.x + fx * 6, 1.2 + cy + tg * 6, st.z + fz * 6); }
-  else if (camMode === 1) { p = new THREE.Vector3(st.x + fx * 0.1, 1.35 + cy, st.z + fz * 0.1); l = new THREE.Vector3(st.x + fx * 20, 1.2 - el * 14 + cy + tg * 20, st.z + fz * 20); }
-  else { p = new THREE.Vector3(st.x - fx * 18, 12 + el * 12 + cy, st.z - fz * 18); l = new THREE.Vector3(st.x + fx * 4, cy, st.z + fz * 4); }
+  if (camMode === 0) { p = new THREE.Vector3(st.x - fx * 9 * kam, 3.8 * kam + el * 8 + cy - tg * 9 * kam, st.z - fz * 9 * kam); l = new THREE.Vector3(st.x + fx * 6, 1.2 + cy + tg * 6, st.z + fz * 6); }
+  else if (camMode === 1) { p = new THREE.Vector3(st.x + fx * 0.1, (car.userData.auge || 1.35) + cy, st.z + fz * 0.1); l = new THREE.Vector3(st.x + fx * 20, 1.2 - el * 14 + cy + tg * 20, st.z + fz * 20); }
+  else { p = new THREE.Vector3(st.x - fx * 18 * kam, 12 * kam + el * 12 + cy, st.z - fz * 18 * kam); l = new THREE.Vector3(st.x + fx * 4, cy, st.z + fz * 4); }
   if (LEVG.size && camMode !== 1) p.y = Math.max(p.y, surfAt(p.x, p.z, p.y) + 1.6);
   const k = snap || camMode === 1 ? 1 : 1 - Math.exp(-dt * 5);
   camPos.lerp(p, k); camLook.lerp(l, k); camera.position.copy(camPos); camera.lookAt(camLook);
@@ -2774,7 +2778,7 @@ function updateEngine(dt) {
   target = Math.min(4400, target);
   ENG.rpm += (target - ENG.rpm) * Math.min(1, dt * (ENG.shiftCd > 0.45 ? 14 : 6));
   const load = ENG.thr * (ENG.shiftCd > 0.5 ? 0.4 : 1);   // kurze Zugkraftunterbrechung beim Schalten
-  setEngine(ENG.node, a, ENG.rpm, load, v, camMode === 1, REVP.open || WR.an ? 0 : mapOpen ? ENG.vol * 0.4 : ENG.vol, REVP.open ? 0.12 : 0.04);   // v9z13: Rueckblick = Pause, Motor still
+  setEngine(ENG.node, a, ENG.rpm * (car.userData.klang || 1), load, v, camMode === 1, REVP.open || WR.an ? 0 : mapOpen ? ENG.vol * 0.4 : ENG.vol, REVP.open ? 0.12 : 0.04);   // v9z13: Rueckblick = Pause, Motor still
 }
 function engineVolume(dir) {   // Tasten , und .: Motor leiser/lauter
   ENG.vol = Math.min(2, Math.max(0, dir > 0 ? (ENG.vol || 0.06) * 1.26 : ENG.vol / 1.26)); if (ENG.vol < 0.06) ENG.vol = 0;
@@ -3176,7 +3180,7 @@ function toWache(restart) {   // Abblende, neue Schicht an der Wache, Kollegen s
     if (START.an) return;   // inzwischen im Hauptmenue
     sceneClear(); prepClear(); clearPickup(); mission = null; chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateCam(0, true); rewarm();
     crew = 4; sinceWache = 0; wacheAt = 5 + Math.floor(Math.random() * 6); updateCrew(); updateHint(true); saveGame();
-    $('msg').textContent = restart ? `${callsign}: Neustart. Dienstbeginn an der ${WACHE.label}.` : `${callsign}: Zurück an der ${WACHE.label}. Neue Kollegen an Bord.`;
+    $('msg').textContent = restart ? `${callsign}: Neustart. Dienstbeginn an der ${WACHE.label}.` : `${callsign}: Zurück an der ${WACHE.label}. ${allein() ? 'Ein neuer Kollege fährt mit' : 'Neue Kollegen an Bord'}.`;
     setTimeout(() => { f.style.opacity = 0; toast(restart ? `Neustart an der ${WACHE.label}` : WACHE.label); schedule(2500); }, 900);
   }, 900);
 }
@@ -3257,7 +3261,19 @@ function initImport() {   // Startbildschirm: Code eines anderen Geraets ueberne
 initImport();
 // v9z9 (Nutzer 20.12. 17:22): immer 4 Kollegen abholen, dann 2 Einsaetze ohne Abholen dazwischen, je Einsatz steigen 2 aus
 const CREW_FULL = 4, CREW_PER_CALL = 2;
-function updateCrew() { $('crew').textContent = crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; }
+const plaetze = () => WAGEN[HAENDLER.nummer].plaetze || CREW_FULL, allein = () => plaetze() === 1;   // Motorrad: nur ein Kollege (Nutzer 28.12.)
+let sozT = 0;
+function sozius() {   // Kollege auf dem Rücksitz: nach dem Abholen erst zu sehen, wenn er am Motorrad ist
+  clearTimeout(sozT); const s = car.userData.sozius; if (!s) return; const an = () => crew > 0 && !MP.on, zeig = () => { for (const k of s) k.visible = an(); };
+  if (an() && !s[0].visible && mission && mission.kind === 'pickup' && mission.ok) sozT = setTimeout(zeig, 1800); else zeig();
+}
+function updateCrew() { crew = Math.min(crew, plaetze()); $('crew').textContent = allein() ? (crew > 0 ? 'Kollege auf dem Rücksitz' : 'Rücksitz frei') : crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; sozius(); }
+function crewWechsel() {   // anderes Fahrzeug gewählt: wer schon an Bord ist, steigt um; eine laufende Abholung passt sich an
+  if (crew > 0) crew = plaetze(); updateCrew(); const m = mission; if (!m || m.ok || m.kind !== 'pickup') return;
+  clearPickup(); spawnPickup(m); const a = /Vier Kollegen abholen|Einen Kollegen abholen/, b = holText();
+  for (const k of $('msg').childNodes) if (k.nodeType === 3) k.data = k.data.replace(a, b); if (m.spoken) m.spoken = m.spoken.replace(a, b);
+}
+const holText = () => allein() ? 'Einen Kollegen abholen' : 'Vier Kollegen abholen';
 function schedule(ms) { clearTimeout(nextT); if (START.an) return;   // im Hauptmenue keine Einsaetze
   nextT = setTimeout(newMission, ms); }
 function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspielermodus
@@ -3280,8 +3296,8 @@ function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspie
   // v9w9 (Nutzer 23:50): "Peter 11/31 für den Peter, kommen. Einsatz XY an der XYZ-Straße 123 in Münster-Stadtviertel." ohne "Kommen" am Ende
   if (!(crew > 0)) {
     spawnPickup(mission);
-    msg.append(head + `Vier Kollegen abholen${ap}`, B(full), dpT + '.');
-    mission.spoken = `Vier Kollegen abholen${ap}${an} ${spokenNr(tg.adr[0])}${dpS}.`;
+    msg.append(head + `${holText()}${ap}`, B(full), dpT + '.');
+    mission.spoken = `${holText()}${ap}${an} ${spokenNr(tg.adr[0])}${dpS}.`;
   } else {
     showRing(mission.S); prepScene(mission);
     const t = call.t + (call.t.includes(',') && ap !== ', ' ? ',' : '');
@@ -3302,7 +3318,7 @@ function checkMission() {
   const dS = Math.hypot(m.S[0] - st.x, m.S[1] - st.z);
   if (!m.onStreet && dS > 40 && distToStreet(m.si, st.x, st.z) < 4) { m.onStreet = true; toast(m.wache ? `${WACHE.street} – die Wache ist Hausnummer ${WACHE.nr}` : 'Richtige Straße – jetzt Hausnummer ' + m.adr[0] + ' suchen'); }
   if (dS > m.hw + 7) return;
-  if (Math.abs(st.v) > 2.8) { if (!m.slow) { m.slow = true; toast(m.kind === 'pickup' ? 'Anhalten zum Einsteigen' : 'Anhalten zum Aussteigen'); } return; }
+  if (Math.abs(st.v) > 2.8) { if (!m.slow) { m.slow = true; toast(m.kind === 'pickup' ? (allein() ? 'Anhalten zum Aufsteigen' : 'Anhalten zum Einsteigen') : allein() ? 'Anhalten zum Absteigen' : 'Anhalten zum Aussteigen'); } return; }
   m.ok = true;
   const full = m.wache ? WACHE.label : `${W.streets[m.si].n} ${m.adr[0]}`;
   if (MP.on) {   // Mehrspielermodus: Zeit, Platz und Punkte vergibt der Raum-Server
@@ -3316,10 +3332,10 @@ function checkMission() {
   if (m.tele) pts = 0;   // v9w2: nach Teleport ohne Punkte
   score += pts; $('score').textContent = score;
   if (m.trk && m.trk.length > 3) { ROUTE.last = { trk: m.trk, route: m.route, goal: m.S, driven: m.driven, viol: m.viol || 0, name: `${W.streets[m.si].n} ${m.adr[0]}`,
-    res: `${m.kind === 'pickup' ? 'Kollegen eingestiegen' : 'Am Einsatzort'} +${pts} Punkte${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe, halbe Punkte)' : ''}` }; showReview(ROUTE.last); }
+    res: `${m.kind === 'pickup' ? (allein() ? 'Kollege aufgestiegen' : 'Kollegen eingestiegen') : 'Am Einsatzort'} +${pts} Punkte${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe, halbe Punkte)' : ''}` }; showReview(ROUTE.last); }
   if (m.kind === 'pickup') {
-    boardPickup(); crew = CREW_FULL;
-    toast(`${CREW_FULL} Kollegen eingestiegen +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Vier Kollegen an der ${full} aufgenommen.`;
+    boardPickup(); crew = plaetze();
+    toast(`${allein() ? 'Kollege aufgestiegen' : `${CREW_FULL} Kollegen eingestiegen`} +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: ${allein() ? 'Einen' : 'Vier'} Kollegen an der ${full} aufgenommen.`;
     const egg = m.egg != null ? EGGS[m.egg] : null; if (egg) WR.abgeholt(m.egg);
     setTimeout(() => egg ? sayEgg(egg) : sayCol(rnd(BOARD)), 600);
     if (EGG.test >= 0) {   // v9z14 Testlauf: gleich den naechsten abholen
@@ -3328,7 +3344,7 @@ function checkMission() {
     schedule(4200);
   } else {
     done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = Math.max(0, crew - CREW_PER_CALL);
-    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, zwei Kollegen übernehmen${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
+    toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt, ein zweiter ist schon vor Ort' : 'zwei Kollegen übernehmen'}${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
     if (WACHE && sinceWache >= wacheAt) { clearTimeout(nextT); nextT = setTimeout(toWache, 9000); } else schedule(10000);
@@ -3466,7 +3482,7 @@ function removeActor(a) { figWeg(a.g); ACT.list = ACT.list.filter(b => b !== a);
 function walkTo(a, p, spd, then, faceP, onArrive) { a.tgt = p; a.spd = spd; a.then = then || 'idle'; a.faceP = faceP || null; a.onArrive = onArrive || null; }
 function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertuer, Schiebetuer)
   const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = -fz, rz = fx, al = [0.6, -0.9, -1.25, -0.55][k] ?? -0.9;
-  return [st.x + rx * 1.35 + fx * al, st.z + rz * 1.35 + fz * al];
+  const ab = CAR_HW + 0.38; return [st.x + rx * ab + fx * al, st.z + rz * ab + fz * al];
 }
 // v9z14 (Nutzer 20.12. 20:47): Easter Egg – bei jeder 3. bis 5. Abholung (seit 21.12., vorher 4–6, davor etwa jedes 7.) steht einer von sieben besonderen Kollegen bei den vier Kollegen
 // und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
@@ -3549,8 +3565,8 @@ function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
   if (m.egg == null && !m.eggC) { m.eggC = true; m.egg = EGG.test >= 0 ? EGG.test : eggDue() ? eggNext() : null; }
   if (m.egg != null) eggRec(EGGS[m.egg]);   // Aufnahme schon vorladen
-  const ek = m.egg != null ? Math.floor(Math.random() * 4) : -1;
-  [-1.5, -0.5, 0.5, 1.5].forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
+  const pl = allein() ? [0] : [-1.5, -0.5, 0.5, 1.5], ek = m.egg != null ? Math.floor(Math.random() * pl.length) : -1;
+  pl.forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
   showRing(m.S);
 }
 // Testlauf (nur in der Testfassung im Menue): alle sieben nacheinander, Abholorte in der Naehe
@@ -3704,7 +3720,7 @@ function startScene(m) {
   ACT.scene = ACT.prep; ACT.prep = newBox();
   const S = ACT.scene, R = S.ref, G = sceneGeo(m, R.a0, R.sg);
   const { P, LA, PA, D, dx, dz, ux, uz, hLane } = G;
-  const offs = [0, 1].map(k => { const a = addActor(OFFICER(), carSide(k), st.h - Math.PI / 2, 'idle'); S.actors.push(a); return a; });
+  const offs = [0, 1].map(k => { const a = addActor(OFFICER(), k && allein() && !MP.on ? PA(9, 0.2) : carSide(k), st.h - Math.PI / 2, 'idle'); S.actors.push(a); return a; });   // Motorrad: der zweite Kollege ist schon vor Ort
   const [A, B] = offs, Fa = a => ({ get 0() { return a.x; }, get 1() { return a.z; } });
   const later = (ms, f) => setTimeout(() => { if (S === ACT.scene) f(); }, ms);
   switch (m.call.sc) {
@@ -4787,7 +4803,7 @@ const G = {
   welt: () => W, hoehe: (x, z, y = -1e3) => LEVG.size ? surfAt(x, z, y) : 0, kacheln: () => updateTiles(st.x, st.z), kachelBereit: (x, z) => { for (const [i, j] of W.tiles) { const [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) <= W.tile / 2 && Math.abs(cz - z) <= W.tile / 2) { const t = tiles.get(`t_${i}_${j}`); return !!(t && t.obj); } } return true; },
   punkte: n => { $('score').textContent = n; }, kamera: () => camMode, horn_an: () => siren, hornAus: () => setSiren(false), ton: () => { audio(); loadHorn(); },
   horn: () => { if (!ac) return null; if (!HORN.buf) { loadHorn(); return null; } return { a: ac, buf: HORN.buf, bus: sirenBus(ac), start: HORN.loopStart, ende: HORN.loopEnd }; },
-  polizeiInstanzen: (n, nr = 0) => { const l = []; parkedPoliceInit(n, l, WAGEN[nr].bau && WAGEN[nr].bau()); return l; }, wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer,
+  polizeiInstanzen: (n, nr = 0) => { const l = []; parkedPoliceInit(n, l, WAGEN[nr].bau && WAGEN[nr].bau()); return l; }, wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
   kurve: glTempo, punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
@@ -4831,6 +4847,7 @@ WR.haendler = HAENDLER;
 WR.ausruester = AUSRUESTER;
 AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
+{ const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
 
 (async () => {
   try {
