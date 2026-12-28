@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
+import { SP } from './schiess.js';
+import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
 import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
 import { neigung } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
@@ -2309,6 +2311,7 @@ function physics(dt) {
         const ht = Math.atan2(-tx * sg, -tz * sg); let dh = Math.atan2(Math.sin(ht - st.th), Math.cos(ht - st.th)); st.h += dh * 0.6; st.th += dh * 0.6; }
     }
     if (v0 * hitC > 6) bump(v0 * hitC, 'wall');
+    if (v0 * hitC > 6) ERFOLGE.unfall();
   }
   npcContacts(dt); updateSkid(dt);
   if (LEVG.size) {   // Neigung aus Vorder- und Hinterachse (Radstand 3,2 m)
@@ -2385,6 +2388,7 @@ function npcContacts(dt) {
   }
   { const pw = parkedContacts(); if (pw > worst) { worst = pw; wk = 'car'; } }   // v9z32: geparkte Autos
   if (worst > (wk === 'soft' ? 2.2 : 3)) { bump(worst, wk); if (MP.on) MP.unfall(v0); }   // kein Abzug, wenn man im Stand angefahren wird
+  if (worst > (wk === 'soft' ? 2.2 : 3) && v0 > 2) ERFOLGE.unfall();   // verursacht: der eigene Wagen fuhr
 }
 // Knuff-Zustand eines Fussgaengers/Radfahrers: Rutschen, Liegen (down 0..3,2 s), Aufstehen, dann zurueck auf den Weg
 function knockStep(p, dt) {
@@ -3232,7 +3236,8 @@ function b64u(s) { let t = ''; for (const c of new TextEncoder().encode(s)) t +=
 function unb64u(s) { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0))); }
 function saveCode(g = curSave()) {
   const J = l => JSON.stringify([...l, HAENDLER.maske()]), b = b64u(J([g.score | 0, g.done | 0, g.crew | 0, g.sinceWache | 0, g.wacheAt | 0, g.x, g.z, Math.round((g.h || 0) * 1000), g.wsel || '', g.callsign || '', WR.maske()]));
-  return `BT1.${b}.${saveHash(b)}`;
+  const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code()]));   // dreizehntes Feld: Errungenschaften
+  return `BT1.${c}.${saveHash(c)}`;
 }
 function parseCode(s) {
   const m = String(s || '').replace(/\s+/g, '').match(/^(?:BT1\.)?([A-Za-z0-9_-]+)\.([0-9a-z]{4})$/i); if (!m || saveHash(m[1]) !== m[2].toLowerCase()) return null;
@@ -3240,10 +3245,10 @@ function parseCode(s) {
     const a = JSON.parse(unb64u(m[1])); if (!Array.isArray(a) || a.length < 10) return null;
     const [score, done, crew, sinceWache, wacheAt, x, z, h, wsel, cs] = a;
     if (![score, done, crew, sinceWache, wacheAt, x, z, h].every(Number.isFinite) || done < 0 || Math.abs(x) > 3e4 || Math.abs(z) > 3e4) return null;
-    return { v: 1, t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', koll: a[10] | 0 };
+    return { v: 1, erf: a[12], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', koll: a[10] | 0 };
   } catch (e) { return null; }
 }
-function storeSave(g) { WR.dazu(g.koll | 0); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); }
+function storeSave(g) { WR.dazu(g.koll | 0); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); ERFOLGE.dazu(g.erf); }
 const BAD_CODE = 'Der Code ist unvollständig oder hat einen Tippfehler.';
 function initImport() {   // Startbildschirm: Code eines anderen Geraets uebernehmen
   const b = $('impb'); if (!b) return;
@@ -3308,9 +3313,14 @@ function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspie
   $('radio').classList.remove('live'); void $('radio').offsetWidth; $('radio').classList.add('live');
   updateCrew(); updateHint(true);
 }
+function serieRiss() {   // Errungenschaft Ortskenntnisse: Karte, Hilfe, Teleport oder Überspringen auf dem Weg zum Einsatz beendet die Serie
+  const m = mission; if (!m || m.ok || m.riss || m.kind !== 'deliver') return; m.riss = true; ERFOLGE.riss();
+}
+function viertelVon(m) { const [sp, v] = distPhrase(m.adr[1], m.adr[2]); return v && sp === 'in Münster-Mitte' ? v : sp.replace(/^(in Münster-|auf der )/, ''); }   // Name wie im Funkspruch
 function checkMission() {
   if (!mission || mission.ok) return;
   const m = mission; if (hintMode > 0) m.help = true;
+  if (m.help || m.tele || m.mapPaid || mapOpen) serieRiss();
   const el = (performance.now() - m.t0) / 1000;
   if (MP.on && !MP.gestartet()) { $('timer').textContent = ''; return; }
   if (m.trk) { const [lx, lz] = m.trk[m.trk.length - 1], dd = Math.hypot(st.x - lx, st.z - lz); if (dd > 4) { if (dd < 60) m.driven += dd; m.trk.push([st.x, st.z]); } }
@@ -3345,6 +3355,7 @@ function checkMission() {
   } else {
     done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = Math.max(0, crew - CREW_PER_CALL);
     toast(`Am Einsatzort! +${pts}${m.tele ? ' (Teleport)' : m.help ? ' (mit Hilfe)' : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt, ein zweiter ist schon vor Ort' : 'zwei Kollegen übernehmen'}${crew > 0 ? `, ${crew} weiter an Bord` : ''}.`;
+    if (!m.tele) ERFOLGE.einsatz(viertelVon(m), !m.riss);
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
     if (WACHE && sinceWache >= wacheAt) { clearTimeout(nextT); nextT = setTimeout(toWache, 9000); } else schedule(10000);
@@ -4192,7 +4203,7 @@ function onKey(e) {
   if (e.code === 'KeyR' && !(MP.on && MP.steht())) resetToRoad();
   if (e.code === 'KeyM') openMap(!mapOpen);
   if (e.code === 'KeyX' && MP.on) { MP.aufgeben(); return; }
-  if (e.code === 'KeyX' && mission) { toast('Neuer Einsatz'); newMission(); }   // Nutzer 19.12.: neuen Funkspruch holen (wie Menue "Einsatz ueberspringen")
+  if (e.code === 'KeyX' && mission) { serieRiss(); toast('Neuer Einsatz'); newMission(); }   // Nutzer 19.12.: neuen Funkspruch holen (wie Menue "Einsatz ueberspringen")
 }
 // ------------------------------------------------------------ Menue (v9w5, Nutzer 18.12. 21:16): Stadtteile, Hilfe, Funkstimme, Ton, Anzeige, Neustart
 let menuOpen = false, menuT0 = 0;
@@ -4332,6 +4343,7 @@ function menuUI() {
   };
   $('gmenu').addEventListener('pointerdown', e => { if (e.target === $('gmenu')) openMenu(false); });
   $('gdist').onclick = () => openDistMenu(true);
+  $('gerf').onclick = () => ERFOLGE.oeffnen(); $('dberf').onclick = () => { openMenu(false); ERFOLGE.probe(); };
   $('gdiff').onclick = e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); };
   $('ghint').onclick = e => { const b = e.target.closest('button'); if (b) setHint(+b.dataset.h); };
   $('gcam').onclick = e => { const b = e.target.closest('button'); if (!b) return; camMode = +b.dataset.c; try { localStorage.setItem('sm_cam', camMode); } catch (e) { } syncMenu(); updateCam(0, true); };
@@ -4347,7 +4359,7 @@ function menuUI() {
   $('gres').onclick = e => { const b = e.target.closest('button'); if (b) setRes(b.dataset.r); };
   $('gwache').onchange = e => setWacheSel(e.target.value);
   $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; spielwerte(() => applyGfx(b.dataset.g === 'lite', true)); syncMenu(); };
-  $('gskip').onclick = () => { openMenu(false); newMission(); };
+  $('gskip').onclick = () => { openMenu(false); serieRiss(); newMission(); };
   $('geggtest').onclick = eggTest; if (!window.SM_PUBLIC) $('eggrow').style.display = '';   // v9z14: Testlauf nur in der Testfassung
   $('grestart').onclick = e => {   // zur Sicherheit zweimal klicken
     const b = e.currentTarget;
@@ -4745,7 +4757,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { WR, HAENDLER, AUSRUESTER, WAGEN, setWagen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { WR, HAENDLER, AUSRUESTER, ERFOLGE, viertelVon, WAGEN, setWagen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? CREW_FULL : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4753,6 +4765,7 @@ function loop(t) {
   if (WR.an) { WR.bild(halt && !WR.wechsel ? 0 : dt, t, halt); updateEngine(dt); squeal(0); loop.frozen = false; requestAnimationFrame(loop); return; }
   if (START.an) START.bild(dt, t); else if (!halt && !(MP.on && MP.steht())) physics(dt); else { squeal(0); if (MP.on && halt) st.v = 0; }
   if (MP.on) MP.bild(dt, t);
+  if (siren && !paused && !START.an && Math.abs(st.v) > 1) ERFOLGE.blaulicht(Math.min(0.25, rawDt));
   if (TEMPO.mp !== MP.on && !TEMPO.tippt) tempoUI();
   updateCarLights();
   if (TOUCH_UI) { $('tH').classList.toggle('on', !!siren); $('tT').classList.toggle('on', hintMode > 0); }
@@ -4848,6 +4861,7 @@ WR.ausruester = AUSRUESTER;
 AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
+SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !DEBUG.an && !START.an, ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
 
 (async () => {
   try {

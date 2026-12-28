@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { DEBUG } from './debug.js';
 import { AUSRUESTER, SCHNITTE, arm as uniArm, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
+import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 // Reihenfolge wie EGGS in game.js. '\x53': build_site.py ersetzt den Vornamen sonst durch „Nutzer“, hier ist er aber ein Name im Spiel.
 const LEUTE = [['Malin', 'am Wasserspender'], ['Richard', 'auf der Schießbahn'], ['Julia', 'in der Asservatenecke'], ['Ron', 'schreibt eine Anzeige'], ['Maik', 'am Boxsack'], ['Ceyda', 'an der Stadtkarte'], ['\x53imon', 'am Laptop']];
@@ -140,9 +141,10 @@ export const WR = {
     B(0.6, 0.88, 1.9, -9.7, 0, -3.35, '#e8e6df', { hart: 1 }); B(0.64, 0.05, 1.95, -9.68, 0.88, -3.35, '#5f646a'); B(0.36, 0.4, 0.34, -9.72, 0.93, -3.0, '#1d2025'); B(0.05, 0.1, 0.14, -9.52, 1.0, -3.0, '#b9372f'); for (let i = 0; i < 4; i++) Z(0.042, 0.036, 0.09, -9.6, 0.93, -3.6 - i * 0.13, ['#fff', '#1f4fa0', '#ffd23f', '#dfe4ea'][i]);
     B(0.36, 0.98, 0.36, -9.78, 0, -1.75, '#eceff1', { hart: 1 }); B(0.03, 0.34, 0.28, -9.59, 0.6, -1.75, '#4a525b'); B(0.09, 0.03, 0.05, -9.55, 0.9, -1.75, '#2f7de0'); B(0.1, 0.02, 0.24, -9.55, 0.6, -1.75, '#7e868e'); this.flasche = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.36, 20), new THREE.MeshLambertMaterial({ color: '#7fc4f5', transparent: true, opacity: 0.55 })); this.flasche.position.set(-9.78, 1.2, -1.75); S.add(this.flasche); Z(0.05, 0.13, 0.05, -9.78, 0.98, -1.75, '#9bd0f7');
     this.blasen = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.018 + i * 0.006, 8, 6), new THREE.MeshBasicMaterial({ color: '#e6f6ff' })); S.add(m); return m; });
-    // Stadtkarte aus dem echten Straßennetz und Tafel der Errungenschaften an der Nordwand
+    // Stadtkarte aus dem echten Straßennetz und Board der Errungenschaften an der Nordwand
     B(4.15, 2.25, 0.05, -6.4, 0.8, -6.99, '#6b5236'); bild(this.karte(), 4, 2.1, -6.4, 1.925, -6.955, 0, false); this.nadeln = [[-7.15, 1.2], [-6.5, 1.42], [-5.85, 1.1], [-6.95, 1.5], [-5.6, 1.45], [-6.2, 1.05]]; for (const [x, y] of this.nadeln) { const g = new THREE.SphereGeometry(0.022, 8, 6); g.translate(x, y, -6.94); teile.push(colored(g, '#d8262c')); }
-    B(5.9, 2.35, 0.06, 0.2, 0.72, -6.99, '#2b3646'); this.tafel = bild(tafel(1024, 400, () => { }), 5.7, 2.23, 0.2, 1.895, -6.95);
+    B(5.9, 2.35, 0.06, 0.2, 0.72, -6.99, '#2b3646'); this.erfolge = bild(tafel(1536, 601, () => { }), 5.7, 2.23, 0.2, 1.895, -6.95);
+    B(0.06, 1.72, 4.22, 9.99, 0.99, -4.35, '#2b3646'); this.tafel = bild(tafel(1024, 400, () => { }), 4.1, 1.6, 9.95, 1.85, -4.35, -PI / 2);
     // Asservatenecke: Regal mit Kartons, Tisch mit Waage
     for (const y of [0.1, 0.75, 1.4, 2.05]) B(3.4, 0.04, 0.5, 7, y, -6.72, '#8b929a'); for (const x of [5.32, 7, 8.68]) for (const z of [-6.95, -6.5]) B(0.05, 2.5, 0.05, x, 0, z, '#6d747c'); fest.push([5.3, 8.7, -7, -6.45, 0, 2.5]);
     for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) { if ((r * 5 + i * 3) % 7 === 2) continue; const w = 0.36 + (i * 7 + r * 3) % 3 * 0.05, a = 0.28 + (i + r) % 3 * 0.09, x = 5.62 + i * 0.55; B(w, a, 0.36, x, 0.14 + r * 0.65, -6.72, ['#b98d5a', '#c79c69', '#a87f50'][(i + r) % 3]); B(0.14, 0.08, 0.004, x, 0.22 + r * 0.65, -6.535, '#f7f4ea'); }
@@ -171,8 +173,11 @@ export const WR = {
       for (const [min, br, col] of [[0, 1.5, '#8d969e'], [8, 3, '#dd9230'], [12, 4.2, '#c9631f']]) { c.strokeStyle = col; c.lineWidth = br; for (const s of W.streets) for (const l of s.l) if (l[0] >= min) zug(l); }
       c.fillStyle = 'rgba(31,79,160,.92)'; c.fillRect(0, 0, 232, 44); schrift(c, 'Münster', 116, 23, 32, '#fff'); c.fillStyle = '#1f4fa0'; for (const o of this.orte) { c.beginPath(); c.arc(w / 2 + o.x * k, h / 2 + o.z * k, 8, 0, 7); c.fill(); } }, 4);
   },
+  malErfolge() { neu(this.erfolge, (c, w, h) => ERFOLGE.tafel(c, w, h, schrift)); },
+  vorBoard() { return this.x > -2 && this.x < 2.4 && this.z < -4.9; },
+  belegt() { return this.zu() || ERFOLGE.offen; },   // irgendein Menü offen
   malTafel() {
-    neu(this.tafel, (c, w, h) => { c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Errungenschaften', 34, 42, 44, '#ffd23f', 'left'); schrift(c, `Special Kollegen ${this.alle().size}/${LEUTE.length}`, w - 34, 42, 32, '#fff', 'right');
+    neu(this.tafel, (c, w, h) => { c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Special Kollegen', 34, 42, 44, '#ffd23f', 'left'); schrift(c, `${this.alle().size} von ${LEUTE.length}`, w - 34, 42, 32, '#fff', 'right');
       LEUTE.forEach(([n, wo], i) => { const x = 24 + i * 140, da = this.alle().has(i), e = this.X.EGGS[i], m = x + 66; c.fillStyle = da ? '#24508f' : '#1a2c4a'; c.fillRect(x, 84, 132, 292); c.strokeStyle = da ? '#ffd23f' : '#33486c'; c.lineWidth = 3; c.strokeRect(x, 84, 132, 292);
         c.fillStyle = da ? (e.vest || e.top) : '#33486c'; c.beginPath(); c.arc(m, 268, 48, PI, 0); c.fill(); if (da && e.hs !== 'short') { c.fillStyle = e.hair; c.fillRect(m - 34, 168, 68, 74); } c.fillStyle = da ? e.skin : '#33486c'; c.beginPath(); c.arc(m, 184, 31, 0, 7); c.fill();
         if (da) { c.fillStyle = e.hair; c.beginPath(); c.arc(m, 178, 34, PI, 0); c.fill(); if (e.beard) { c.fillStyle = e.bc; c.globalAlpha = e.beard === 'full' ? 1 : 0.45; c.beginPath(); c.arc(m, 190, 27, 0.25, PI - 0.25); c.fill(); c.globalAlpha = 1; } if (e.glasses) { c.strokeStyle = '#111'; c.lineWidth = 3; c.strokeRect(m - 24, 180, 19, 13); c.strokeRect(m + 5, 180, 19, 13); } } else schrift(c, '?', m, 186, 44, '#8fa3c4');
@@ -198,7 +203,7 @@ export const WR = {
   },
   // ---------------------------------------------------------- Kollegen und ihre Beschäftigungen
   besetzen() {
-    if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); const S = this.raum, { colored, merge } = this.X;
+    if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); ERFOLGE.pruefe(); this.malErfolge(); const S = this.raum, { colored, merge } = this.X;
     const ding = (p, l) => { const m = new THREE.Mesh(merge(l.map(([w, h, d, x, y, z, c]) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return colored(e, c); })), this.mat); m.castShadow = true; S.add(m); p.req.push(m); return m; };
     const hd = this.haendler, wer = [...this.alle()].map(i => [i, this.X.EGGS[i], LEUTE[i][0]]); if (hd) wer.push([7, { v: { g: 'm', p: 0.95, r: 1.05 }, ...hd.figur, ...(hd.v ? { v: hd.v } : {}), t: hd.spruch || '' }, hd.name]);
     wer.push([8, { ...AUSRUESTER.figur, v: AUSRUESTER.v, t: AUSRUESTER.spruch }, AUSRUESTER.name]); this.umziehen();
@@ -213,7 +218,7 @@ export const WR = {
   },
   kollege(p, dt, t) {
     const g = p.g, u = g.userData, redet = this.redet === p; p.ph += dt; let will = p.h0; const s = p.akt === 'sitz', welt = (x, y, z) => g.worldToLocal(new THREE.Vector3(x, y, z)), ruhe = i => new THREE.Vector3((i ? 1 : -1) * 0.32, 0.92, -0.07 + Math.sin(p.ph * 1.3 + i) * 0.01), Z = [ruhe(0), ruhe(1)];
-    if (redet) { p.rt += dt; if ((p.rt > 2.4 && !this.X.spricht()) || (p.rt > 16 && !this.zu()) || Math.hypot(p.x - this.x, p.z - this.z) > 5) { this.redet = null; } will = Math.atan2(-(this.x - p.x), -(this.z - p.z)); }
+    if (redet) { p.rt += dt; if ((p.rt > 2.4 && !this.X.spricht()) || (p.rt > 16 && !this.belegt()) || Math.hypot(p.x - this.x, p.z - this.z) > 5) { this.redet = null; } will = Math.atan2(-(this.x - p.x), -(this.z - p.z)); }
     const frei = !redet && Math.abs(dreh(p.h, p.ho)) < 0.3; if (frei) p.t += dt; const T = p.t;
     if (s) { p.k += ((redet || !frei ? 1 : 0) - p.k) * Math.min(1, dt * 3.5); p.x = p.x0 + Math.sin(p.h0) * 0.42 * p.k; p.z = p.z0 + Math.cos(p.h0) * 0.42 * p.k; if (redet && p.k < 0.5) will = p.h0; }   // erst mit dem Stuhl zurückrollen, dann drehen
     let gang = 0, kopf = [0, 0], y = 0, v = 11;
@@ -258,7 +263,7 @@ export const WR = {
   },
   zu() { return !!(this.haendler && this.haendler.offen) || AUSRUESTER.offen; },   // Menü des Autohändlers offen
   ansprechen() {
-    if (!this.an || this.wechsel || this.zu() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
+    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
@@ -268,7 +273,7 @@ export const WR = {
       for (const p of this.da) { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz), R = 0.55; if (d < R && d > 1e-5) { this.x = p.x + dx / d * R; this.z = p.z + dz / d * R; } } }
   },
   bild(dt, t, halt) {
-    const { G } = this, k = G.keys, touch = this.X.touch(); let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (this.stick) { ix = this.stick.dx; iz = -this.stick.dy; } if (this.wechsel || halt || this.zu() || SP.an) ix = iz = 0;
+    const { G } = this, k = G.keys, touch = this.X.touch(); let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (this.stick) { ix = this.stick.dx; iz = -this.stick.dy; } if (this.wechsel || halt || this.belegt() || SP.an) ix = iz = 0;
     const l = Math.hypot(ix, iz), tempo = (k.ShiftLeft || k.ShiftRight ? 4.6 : this.stick ? 1.2 + 2.6 * Math.min(1, l) : 2.9), f = l > 0.05 ? tempo / Math.max(1, l) / (this.stick ? Math.min(1, l) || 1 : 1) * (this.stick ? Math.min(1, l) : 1) : 0;
     if (dt > 0) {
       const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), wx = (cy * ix - sy * iz) * f, wz = (-sy * ix - cy * iz) * f, q = 1 - Math.exp(-dt * 12); this.vx += (wx - this.vx) * q; this.vz += (wz - this.vz) * q; const ax = this.x, az = this.z; this.x += this.vx * dt; this.z += this.vz * dt; this.schieben();
@@ -284,16 +289,16 @@ export const WR = {
     const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55;
     if (SP.an) { SP.bild(dt, c); this.ich.visible = false; }
     else if (this.augen) { c.position.set(this.x, 1.66, this.z); c.lookAt(this.x - bx, 1.66 - sp, this.z - bz); this.ich.visible = false; }
-    else { this.nah = (this.nah || 0) + ((this.redet || this.zu() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q, rz = -Math.sin(this.yaw) * q, ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
+    else { this.nah = (this.nah || 0) + ((this.redet || this.belegt() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q, rz = -Math.sin(this.yaw) * q, ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
       let d = 0; for (; d < max; d += 0.1) if (!this.frei(...ort(d))) break; d = Math.max(0, d - 0.1); this.weit = d < this.weit ? d : this.weit + (d - this.weit) * Math.min(1, dt * 4); const o = ort(this.weit); c.position.set(...o); c.lookAt(o[0] - bx * 2, o[1] - sp * 2, o[2] - bz * 2); this.ich.visible = this.weit > 0.75; }
     this.licht.castShadow = G.sun.castShadow; c.updateMatrixWorld(); G.renderer.render(this.raum, c); this.anzeige(touch);
   },
   anzeige(touch) {
     const n = $('wrname'), b = $('wrf'), p = this.redet, w = this.wer; if (p) { _a.set(p.x, (p.akt === 'sitz' ? 1.42 : 1.95 * p.g.scale.y + (p.g.scale.y > 1.2 ? -0.25 : 0.06)), p.z).project(this.cam); n.style.display = _a.z < 1 ? 'block' : 'none'; n.style.left = klemm((_a.x + 1) / 2 * innerWidth, 70, innerWidth - 70) + 'px'; n.style.top = klemm((1 - _a.y) / 2 * innerHeight, 70, innerHeight * 0.7) + 'px'; } else n.style.display = 'none';
-    const sp = SP.zone(this.x, this.z), zeig = (w || sp) && (!p || sp) && !this.zu() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
+    const sp = SP.zone(this.x, this.z), bo = !w && this.vorBoard(), zeig = (w || sp || bo) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
-  taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.zu()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
+  taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
   eingabe() {
     const d = this.ui; $('wrf').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.G.ton(); this.ansprechen(); }); $('wrraus').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.raus(); });
     for (const id of ['wrf', 'wrraus']) $(id).tabIndex = -1;
