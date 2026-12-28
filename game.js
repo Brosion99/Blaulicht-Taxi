@@ -3551,7 +3551,7 @@ function eggTest() {
   if (!W || $('start').style.display !== 'none') return;
   WR.schluss(true); openMenu(false); EGG.test = 0; crew = 0; updateCrew(); clearTimeout(nextT);
   if (mission && !mission.ok) mission = null;
-  toast('Test: sieben besondere Kollegen nacheinander abholen'); nextT = setTimeout(newMission, 600);
+  toast('Test: sieben Special Kollegen nacheinander abholen'); nextT = setTimeout(newMission, 600);
 }
 function showRing(S) {   // blauer Kreis am Abhol- und am Einsatzort (Nutzer)
   if (!ACT.ring) {
