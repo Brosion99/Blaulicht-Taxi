@@ -1,6 +1,6 @@
 # Blaulicht-Taxi
 
-3D-Polizeistreife durch ganz Münster, zum Lernen der Straßennamen. Die Leitstelle nennt per Funk eine Adresse, du fährst ohne Navi hin. Du holst vier Kollegen ab und bringst sie zu zwei Einsätzen. Läuft im Browser am PC und auf dem Handy.
+3D-Polizeistreife durch ganz Münster, zum Lernen der Straßennamen. Die Leitstelle nennt per Funk eine Adresse, du fährst ohne Navi hin. Du holst Kollegen ab und bringst sie zu ihren Einsätzen. Läuft im Browser am PC und auf dem Handy.
 
 **Spielen:** über die GitHub-Pages-Seite dieses Repositorys. Auf dem Handy im Browser-Menü „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen, dann startet das Spiel mit eigenem Symbol im Vollbild und quer.
 

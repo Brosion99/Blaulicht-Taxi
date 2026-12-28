@@ -40,7 +40,7 @@ function verbinde(c, neu, n = 0) {
   w.onopen = () => {
     gehoert = performance.now();
     w.send(JSON.stringify({ t: 'zeit', c: performance.now() }));
-    w.send(JSON.stringify({ t: 'hallo', sid: sid(), name: lies('sm_name', ''), farbe: +lies('sm_farbe', -1), neu: !!neu, ver: (window.SM_VER || '') + '~' + G.wagenNr() }));
+    w.send(JSON.stringify({ t: 'hallo', sid: sid(), name: lies('sm_name', ''), farbe: +lies('sm_farbe', -1), neu: !!neu, ver: (window.SM_VER || '') + '~' + G.wagenNr() + '~' + G.trachtCode() }));
   };
   w.onmessage = e => { if (w !== ws) return; gehoert = performance.now(); if (typeof e.data === 'string') { if (e.data[0] === 'p') position(e.data); else { const m = JSON.parse(e.data); if (m.t === 'willkommen') { begruesst = true; versuche = 0; clearTimeout(frist); } nachricht(m); } } };
   w.onclose = e => {
@@ -114,7 +114,7 @@ function ankunftText(m) { G.toast(m.platz === 1 ? `Erster! ${zeit(m.ms)}` : `Pla
 
 // ------------------------------------------------------------ Die anderen Streifenwagen: Position alle ~140 ms, dazwischen interpoliert (200 ms Verzug)
 const ANDERE = new Map(), KAP = 8, LICHT = { geo: null };
-let INST = null; const TYP = [];   // TYP[Nummer] = { im, n }: Sammelgeometrien je Wagenart (Nutzer 27.12.), 0 = Vito
+let INST = null; const TYP = [];   // { k, im, n }: Sammelgeometrien je Wagenart (Nutzer 27.12.), das erste ist der Vito
 const wagenNr = p => { const n = +String(p.ver || '').split('~')[1]; return G.wagenListe[n] ? n : 0; };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new THREE.Vector3(), _1 = new THREE.Vector3(1, 1, 1);
 function position(t) {
@@ -157,6 +157,10 @@ function schraege(a, dt) {   // Schräglage eines fremden Motorrads aus Tempo un
   const d = a.hAlt === undefined ? 0 : Math.atan2(Math.sin(a.h - a.hAlt), Math.cos(a.h - a.hAlt)); a.hAlt = a.h; const z = dt > 0 && Math.abs(d) < 0.5 ? G.neigung(a.v, d / dt) : 0;
   return a.nei = (a.nei || 0) + (z - (a.nei || 0)) * Math.min(1, dt * 4);
 }
+function typ(nr, p) {   // Motorrad je nach Kleidung des Fahrers und mit Kollege auf dem Rücksitz, bis er am Ziel abgestiegen ist
+  const tr = G.wagenListe[nr].plaetze === 1 ? String(p.ver).split('~')[2] || '' : '', soz = G.wagenListe[nr].plaetze === 1 && !p.fertig, k = `${nr}~${tr}~${soz}`;
+  let T = nr ? TYP.find(q => q.k === k) : TYP[0]; if (!T) TYP.push(T = { k, im: G.polizeiInstanzen(KAP, nr, tr, soz), n: 0 }); return T;
+}
 function andere(dt, t) {
   if (!INST) INST = G.polInst = G.polInst || G.polizeiInstanzen(KAP);   // dieselben Wagen wie im Startbild
   TYP[0] = TYP[0] || { im: INST }; for (const T of TYP) if (T) T.n = 0;
@@ -166,7 +170,7 @@ function andere(dt, t) {
     const d = Math.hypot(a.x - cam.position.x, a.z - cam.position.z), innen = AN.frei === a.id && G.kamera() === 1, sicht = !zu && a.p.length && p.da && jetzt - a.zuletzt < 8000;
     a.sicht = sicht; schildMalen(a, p); const nr = wagenNr(p); if (!a.licht || a.nr !== nr) lichtBauen(a, nr);
     a.schild.visible = sicht && !innen && d < 1400; const k = Math.max(0.75, Math.min(22, d * 0.047)); a.schild.scale.set(k * 4.57, k, 1); a.schild.position.set(a.x, a.y + 2.5, a.z);
-    if (sicht && !innen && d < 900 && n < KAP) { _e.set(0, a.h, G.wagenListe[nr].plaetze === 1 ? schraege(a, dt) : 0); _q.setFromEuler(_e); _m.compose(_v.set(a.x, a.y + 0.08, a.z), _q, _1); const T = TYP[nr] || (TYP[nr] = { im: G.polizeiInstanzen(KAP, nr), n: 0 }); for (const im of T.im) im.setMatrixAt(T.n, _m); T.n++; n++; }
+    if (sicht && !innen && d < 900 && n < KAP) { _e.set(0, a.h, G.wagenListe[nr].plaetze === 1 ? schraege(a, dt) : 0); _q.setFromEuler(_e); _m.compose(_v.set(a.x, a.y + 0.08, a.z), _q, _1); const T = typ(nr, p); for (const im of T.im) im.setMatrixAt(T.n, _m); T.n++; n++; }
     const ph = t % 600, an = a.fl & 1; a.licht.visible = sicht && !innen && !!an && d < 900;
     if (a.licht.visible) { a.licht.position.set(a.x, a.y + 0.08, a.z); a.licht.rotation.y = a.h; a.licht.children[0].visible = ph < 70 || (ph > 140 && ph < 210); a.licht.children[1].visible = ph > 300 && (ph < 370 || (ph > 440 && ph < 510)); }
     if (sicht && an) horn = Math.min(horn, Math.hypot(a.x - st.x, a.z - st.z));
