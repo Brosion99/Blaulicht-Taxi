@@ -151,7 +151,7 @@ function lichtBauen(a, nr) {
   if (!LICHT.geo) LICHT.geo = new THREE.BoxGeometry(0.62, 0.09, 0.3);
   const g = new THREE.Group(); for (const s of [-1, 1]) { const m = new THREE.Mesh(LICHT.geo, new THREE.MeshBasicMaterial({ color: '#5b86ff', transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(s * 0.43, y, z); g.add(m); }
   G.scene.add(g); a.licht = g;
-  const lw = G.wagenListe[nr].leuchte; if (lw) for (const q of g.children) { q.scale.set(lw[0], lw[1], lw[2]); q.position.x *= lw[3]; }
+  const lw = G.wagenListe[nr].leuchte; if (lw) for (const q of g.children) { q.scale.set(lw[0], lw[1], lw[2]); q.position.x = q.position.x * lw[3] + (lw[4] || 0); }
 }
 function schraege(a, dt) {   // Schräglage eines fremden Motorrads aus Tempo und Drehrate, geglättet
   const d = a.hAlt === undefined ? 0 : Math.atan2(Math.sin(a.h - a.hAlt), Math.cos(a.h - a.hAlt)); a.hAlt = a.h; const z = dt > 0 && Math.abs(d) < 0.5 ? G.neigung(a.v, d / dt) : 0;
