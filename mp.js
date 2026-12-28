@@ -217,16 +217,16 @@ const VK = {
     let i = -1, e = null; const rad = art === 'rad';
     for (let k = 0; k < 12; k++) { const j = l[Math.floor(rnd() * l.length)], q = E[j]; if (q.lg) continue; if (rad ? q.v > 16 || G.keinRad(j) : (q.v < 3 && rnd() < 0.8) || (q.v < 9 && q.lanes < 2 && rnd() < 0.5)) continue; i = j; e = q; break; }
     if (!e) return null;
-    let d = e.ow ? 1 : rnd() < 0.5 ? 1 : -1, s = rnd() * e.L; const s0 = s, look = rad ? G.radAussehen(rnd) : G.autoAussehen(rnd), vf = 0.85 + rnd() * 0.25, pe = [i], pr = [d], pd = [-s0]; let D = 0, Ds = null;
+    let d = e.ow ? 1 : rnd() < 0.5 ? 1 : -1, s = rnd() * e.L; const s0 = s, look = rad ? G.radAussehen(rnd) : G.autoAussehen(rnd), vf = 0.85 + rnd() * 0.25, pe = [i], pr = [d], pd = [-s0]; let D = 0, Ds = null, w = 0; const weg = { pe, pr };
     const weiter = () => { const end = d > 0 ? e.t : e.f; let nx = (out.get(end) || []).filter(([j, dj]) => !(j === i && dj === -d) && !E[j].lg && (rad ? E[j].v <= 16 && !G.keinRad(j) : G.abbiegen(i, j))); if (!nx.length) nx = [[i, -d]]; pd.push(pd[pd.length - 1] + e.L); const p = nx[Math.floor(rnd() * nx.length)]; i = p[0]; d = p[1]; e = E[i]; pe.push(i); pr.push(d); };
     if (rad) { const soll = look.v * (DAUER + NACH); while (pd[pd.length - 1] + e.L < soll && pe.length < 900) weiter(); }
     else {
-      const n = (DAUER + NACH) / TAKT; Ds = new Float32Array(n + 1); let v = e.v * 0.6;
+      const n = (DAUER + NACH) / TAKT; Ds = new Float32Array(n + 1); let v = e.v * 0.6, q = e, L = e.L; const voraus = () => { while (L - s < 45 && pe.length < 900) { weiter(); L += e.L; } }; voraus();
       for (let k = 1; k <= n; k++) {
-        let vt = e.v * vf; const sl = G.haltelinien(i, d), T = beginn + k * TAKT * 1000;
+        let vt = Math.min(q.v * vf, G.kurve(weg, w, s)); const sl = G.haltelinien(pe[w], pr[w]), T = beginn + k * TAKT * 1000;
         if (sl) for (const [sa, J, p] of sl) { const ds = sa - s; if (ds < -0.3 || ds > 45) continue; const ph = G.ampel(J, p, T); if (ph === 2 || (ph === 1 && ds > 6)) vt = Math.min(vt, Math.max(0, (ds - 1.5) * 0.9)); }
         v += Math.max(-7 * TAKT, Math.min(2.2 * TAKT, vt - v)); s += v * TAKT; D += v * TAKT; Ds[k] = D;
-        let g = 0; while (s > e.L && g++ < 50) { s -= e.L; weiter(); }
+        while (s > q.L && w < pe.length - 1) { s -= q.L; L -= q.L; q = E[pe[++w]]; } voraus();
       }
     }
     return { art, beginn, pe, pr, pd, Ds, look, vf };
@@ -282,12 +282,13 @@ const VK = {
       if (d > weit || c.ende || (c.f && (u > DAUER + NACH || (u > DAUER && d > 140))) || (c.l && !G.linien(art).has(k.slice(2).split('_').slice(0, 3).join('_')))) { A.delete(k); continue; }
       c.dist = d; L.push(c);
     }
-    if (L.length > max) { L.sort((a, b) => a.dist - b.dist); if (nu === this.t[art]) for (const c of L.slice(max)) if (c.f) { const [D, v] = this.soll(c.f, jetzt); c.D = D; if (art === 'auto') c.v = v; this.setzen(c); const q = G.punkt(c.e, c.s, c.dir); c.x = q.x; c.z = q.z; }   // gerade nicht gezeichnet: auf der gemeinsamen Bahn mitführen
+    if (L.length > max) { L.sort((a, b) => a.dist - (a.gez ? 25 : 0) - b.dist + (b.gez ? 25 : 0)); L.forEach((c, i) => { c.gez = i < max; });   // wer schon zu sehen ist, bleibt es: sonst flackern Leute an der Grenze
+       if (nu === this.t[art]) for (const c of L.slice(max)) if (c.f) { const [D, v] = this.soll(c.f, jetzt); c.D = D; if (art === 'auto') c.v = v; this.setzen(c); const q = G.punkt(c.e, c.s, c.dir); c.x = q.x; c.z = q.z; }   // gerade nicht gezeichnet: auf der gemeinsamen Bahn mitführen
       L.length = max; } return L;
   },
   schritt(c, dt, vt, brems) {   // Auto auf seiner Fahrt weiterschieben: vt = was die Lage bei diesem Spieler erlaubt
     const [Ds, vs] = this.soll(c.f, uhr()); let gap = Ds - c.D;
-    if (c.dist > 200 && Math.abs(gap) > 4) { c.D = Ds; c.v = vs; return this.setzen(c); }   // weit weg: ohne Umweg zurück auf die gemeinsame Bahn
+    if (c.dist > 200) { if (Math.abs(gap) > 60) { c.D = Ds; c.v = vs; return this.setzen(c); } vt = 99; }   // weit weg: ungehindert und ohne Sprung zurück auf die gemeinsame Bahn
     if (this.fehlt > 0 && gap > 0 && c.v > 0.5 && c.dist > 30) { const n = Math.min(gap, c.v * this.fehlt); c.D += n; gap -= n; }   // nach einem Ruckler die verlorene Zeit nachholen
     const frei = vt >= G.netz().E[c.e].v * c.vf * 0.97;
     const ziel = Math.min(Math.max(0, vs + Math.max(-4, Math.min(4, gap * 0.5))), frei ? vt * 1.3 : vt);
@@ -295,8 +296,8 @@ const VK = {
     this.setzen(c);
   },
   setzen(c) { const [i, s] = this.ort(c.f, c.D, c.i); c.i = i; c.s = s; c.e = c.f.pe[i]; c.dir = c.f.pr[i]; if (i === c.f.pe.length - 1 && c.D > c.f.pd[i] + G.netz().E[c.e].L) c.ende = true; },
-  gehen(p, dt, halt) {   // Fußgänger und Radfahrer
-    const D = p.f ? this.soll(p.f, uhr())[0] : p.ph0 + p.v * uhr() / 1000, gap = D - p.D, v = halt ? 0 : p.v * Math.max(0.5, Math.min(2, 1 + gap * 0.3));
+  gehen(p, dt, halt, sofort) {   // Fußgänger und Radfahrer; bremsen und anlaufen, nur bei einem Stoß sofort stehen
+    const D = p.f ? this.soll(p.f, uhr())[0] : p.ph0 + p.v * uhr() / 1000, gap = D - p.D, ziel = halt ? 0 : p.v * Math.max(0.5, Math.min(2, 1 + gap * 0.3)), v0 = p.gv === undefined ? p.v : p.gv, v = p.gv = sofort ? 0 : v0 + Math.max(-4 * dt, Math.min(2 * dt, ziel - v0));
     p.D += v * dt; if (!halt && Math.abs(gap) < 0.6) p.D += gap * Math.min(1, dt); if (p.f) this.setzen(p); else this.linienOrt(p); return v;
   }
 };

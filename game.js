@@ -1023,6 +1023,77 @@ function spawnCar(px, pz, rmin, rmax) {
   }
   return null;
 }
+// ------------------------------------------------------------ Gleitende Bewegung der NPCs (Nutzer 27.12.: Bewegungen hakelig, sie springen oft ein Stueck)
+// Ursache: An jeder Strassenecke wechselt die eigene Spur (rechts der Strassenmitte) sprunghaft auf die Spur der naechsten Strasse, bis zu 6 m weit,
+// ebenso die Gehseite beim Umdrehen. Jetzt gilt der Mittelwert der Spur ueber ein Stueck Weg vor und hinter dem NPC (genau aufsummiert, daher ohne Stufen);
+// Autos und Raeder ziehen ihr Heck hinter der Vorderachse her und fahren die Kurve so aus.
+const _gl = {};
+function glNeu(o) { o.x = o.z = o.y = o.dx = o.dz = o.n = 0; return o; }
+function glTeil(p, b0, cum, eh, dir, a, b, off, o) {   // Spur auf dem Linienzug p (Punkte ab b0) von a bis b (in Fahrtrichtung) aufsummieren
+  const n = cum.length, L = cum[n - 1];
+  for (let k = 1; k < n; k++) {
+    const i = dir > 0 ? k : n - k, t0 = dir > 0 ? cum[i - 1] : L - cum[i], t1 = dir > 0 ? cum[i] : L - cum[i - 1], l = t1 - t0;
+    if (t1 <= a || l < 1e-6) continue; if (t0 >= b) break;
+    const u = Math.max(a, t0), v = Math.min(b, t1), w = v - u, m = ((u + v) / 2 - t0) / l, f = dir > 0 ? m : 1 - m, j = b0 + 2 * i - 2;
+    const x0 = p[j], z0 = p[j + 1], ex = p[j + 2] - x0, ez = p[j + 3] - z0, dx = ex * dir / l, dz = ez * dir / l;
+    o.x += (x0 + ex * f - dz * off) * w; o.z += (z0 + ez * f + dx * off) * w; if (eh) o.y += (eh[i - 1] + (eh[i] - eh[i - 1]) * f) * w;
+    o.dx += dx * w; o.dz += dz * w; o.n += w;
+  }
+}
+function glFertig(o) { const n = o.n || 1; o.x /= n; o.z /= n; o.y /= n; const l = Math.hypot(o.dx, o.dz); if (l > 1e-6) { o.dx /= l; o.dz /= l; } return o; }
+function glBahn(tr, i, s, w, spur, o) {   // Fahrt ueber Kanten tr.pe/tr.pr, gerade auf Nummer i bei s
+  const { E } = TRAFFIC.net; let a = s - w, r = 2 * w; glNeu(o);
+  while (a < 0 && i > 0) a += E[tr.pe[--i]].L; if (a < 0) { r += a; a = 0; }
+  for (; r > 1e-6 && i < tr.pe.length; i++) { const e = E[tr.pe[i]]; if (a < e.L) { const b = Math.min(e.L, a + r); glTeil(e.p, 0, e.cum, e.eh, tr.pr[i], a, b, spur(e), o); r -= b - a; a = 0; } else a -= e.L; }
+  return glFertig(o);
+}
+function glLinie(l, s, dir, w, off, o) {   // Linie, auf der jemand hin und her geht
+  const L = l.len; let a = (dir > 0 ? s : 2 * L - s) - w, r = 2 * w, k = Math.floor(a / L); a -= k * L; glNeu(o);
+  for (let g = 0; r > 1e-6 && g < 60; g++, k++) { const b = Math.min(L, a + r); glTeil(l, 1, l.cum, null, k % 2 ? -1 : 1, a, b, off, o); r -= b - a; a = 0; }
+  return glFertig(o);
+}
+function glZiehen(c, o, len, vorn, dt) {   // o = Ort der Vorderachse; Richtung aus dem nachgezogenen Heck, Mitte liegt "vorn" dahinter
+  const hz = Math.atan2(-o.dx, -o.dz); let h = c.gh, neu = h === undefined || Math.hypot(o.x - c.gx, o.z - c.gz) > 6;   // neu eingesetzt
+  if (neu) h = hz;
+  else {
+    const qx = o.x - (c.gx + Math.sin(h) * len), qz = o.z - (c.gz + Math.cos(h) * len);
+    let d = Math.hypot(qx, qz) > 0.05 ? angD(Math.atan2(-qx, -qz), h) : 0; const m = Math.hypot(o.x - c.gx, o.z - c.gz);
+    d += angD(hz, h + d) * Math.min(1, m * 0.12);   // Wenden in der Sackgasse: nicht rueckwaerts weiterfahren
+    const g = Math.min(3.2 * dt, m * 1.2); h += Math.max(-g, Math.min(g, d));
+  }
+  h = Math.atan2(Math.sin(h), Math.cos(h)); c.gx = o.x; c.gz = o.z; c.gh = h; o.x += Math.sin(h) * vorn; o.z += Math.cos(h) * vorn; o.dx = -Math.sin(h); o.dz = -Math.cos(h);
+  return neu;
+}
+function glVoraus(c, weit, wahl) {   // Einzelspieler: naechste Strassen im Voraus waehlen, damit die Kurve bekannt ist
+  const { E, out } = TRAFFIC.net; if (!c.pe) { c.pe = [c.e]; c.pr = [c.dir]; c.i = 0; }
+  while (c.s > E[c.pe[c.i]].L) { c.s -= E[c.pe[c.i]].L; c.i++; if (c.i === c.pe.length) glWeiter(c, wahl, E, out); }
+  let L = -c.s; for (let k = c.i; k < c.pe.length; k++) L += E[c.pe[k]].L; for (let g = 0; L < weit && g < 60; g++) L += glWeiter(c, wahl, E, out);
+  while (c.i > 24) { c.pe.shift(); c.pr.shift(); c.i--; }
+  c.e = c.pe[c.i]; c.dir = c.pr[c.i];
+}
+function glWeiter(c, wahl, E, out) {
+  const n = c.pe.length - 1, i = c.pe[n], d = c.pr[n], e = E[i]; let nx = (out.get(d > 0 ? e.t : e.f) || []).filter(([j, dj]) => !(j === i && dj === -d) && wahl(i, j)); if (!nx.length) nx = [[i, -d]];
+  const q = nx[Math.floor(Math.random() * nx.length)]; c.pe.push(q[0]); c.pr.push(q[1]); return E[q[0]].L;
+}
+// Tempo vor engen Kurven und beim Abbiegen; nur Grundrechenarten und Wurzel, weil der gemeinsame Verkehr des Mehrspielers damit ueberall gleich rechnet
+function glPunkt(e, d) { const c = e.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++; const f = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1), p = e.p; return [p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * f, p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * f]; }
+function glEng(ax, az, bx, bz) { const n = Math.sqrt((ax * ax + az * az) * (bx * bx + bz * bz)); if (!n) return 0; const c = (ax * bx + az * bz) / n; return c > 0.82 ? 0 : c > 0.5 ? 8 : c > -0.5 ? 5.5 : 3; }
+function glKnicke(e) {   // Engstellen innerhalb der Kante: [Strecke, Tempo]; dazu Richtung an Anfang und Ende
+  const D = Math.min(6, e.L), a = glPunkt(e, 0), b = glPunkt(e, D), c = glPunkt(e, e.L - D), d = glPunkt(e, e.L); e.r0 = [b[0] - a[0], b[1] - a[1]]; e.r1 = [d[0] - c[0], d[1] - c[1]]; e.kn = [];
+  for (let i = 1; i < e.cum.length - 1; i++) { const s = e.cum[i]; if (s < 4 || e.L - s < 4) continue; const u = glPunkt(e, Math.max(0, s - 6)), v = glPunkt(e, Math.min(e.L, s + 6)), x = e.p[2 * i], z = e.p[2 * i + 1], t = glEng(x - u[0], z - u[1], v[0] - x, v[1] - z); if (t) e.kn.push([s, t]); }
+}
+function glTempo(tr, i, s) {
+  const { E } = TRAFFIC.net; let v2 = 1e6, d0 = -s;
+  for (; i < tr.pe.length && d0 < 40; i++) {
+    const e = E[tr.pe[i]], r = tr.pr[i]; if (!e.kn) glKnicke(e);
+    for (const [k, t] of e.kn) { const ds = d0 + (r > 0 ? k : e.L - k); if (ds > -4 && ds < 40) v2 = Math.min(v2, t * t + 5 * Math.max(0, ds - 4)); }
+    d0 += e.L; if (i + 1 >= tr.pe.length || d0 > 40) break;
+    const f = E[tr.pe[i + 1]], q = tr.pr[i + 1]; if (!f.kn) glKnicke(f); const A = r > 0 ? e.r1 : [-e.r0[0], -e.r0[1]], B = q > 0 ? f.r0 : [-f.r1[0], -f.r1[1]], t = glEng(A[0], A[1], B[0], B[1]);
+    if (t) v2 = Math.min(v2, t * t + 5 * Math.max(0, d0 - 4));
+  }
+  return Math.sqrt(v2);
+}
+const glSpurAuto = e => e.ow ? (e.lanes > 1 ? e.cw / 2 - e.cw / e.lanes / 2 : 0) : Math.min(e.cw / 4, 2.2);
 const _ep = {}; const _m0 = new THREE.Matrix4().makeScale(0, 0, 0), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v3 = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _ay = new THREE.Vector3(0, 1, 0);
 function updateTraffic(dt, px, pz) {
   const T = TRAFFIC; if (!T.net) return; const { E, out } = T.net;
@@ -1049,7 +1120,8 @@ function updateTraffic(dt, px, pz) {
     // v9m: an roter (und spaet an gelber) Ampel vor der Haltelinie halten
     const sl = SIGL.edge.get(c.e * 2 + (c.dir > 0 ? 1 : 0));
     if (sl) for (const [sAl, J, p] of sl) { const ds = sAl - c.s; if (ds < -0.3 || ds > 45) continue; const ph = sigPhase(J, p, NOW); if (ph === 2 || (ph === 1 && ds > 6)) vt = Math.min(vt, Math.max(0, (ds - 1.5) * 0.9)); else if (ph === 3 && ds < 30) vt = Math.min(vt, 3.5); }
-    if (yl) vt = Math.min(vt, !YLD.on ? 2 : Math.hypot(c.x - px, c.z - pz) < 70 ? 0 : 4);
+    if (!MP.on) { glVoraus(c, 45 + c.v, (a, b) => turnOk(a, b) && !E[b].lg); vt = Math.min(vt, glTempo(c, c.i, c.s)); }   // vor Kurven langsamer
+    if (yl) vt = Math.min(vt, !YLD.on ? 2 : Math.hypot(c.x - px, c.z - pz) < 70 ? (e.cw / 2 - 0.6 - glSpurAuto(e) - (c.yo || 0) > 0.3 && lead > 9 ? 2.5 : 0) : 4);   // erst an den Rand rollen, dann halten
     if (c.stun > 0) { c.stun -= dt; vt = 0; }   // v9z15: nach einem Stoss kurz stehen bleiben
     if (c.kvx || c.kvz || c.kw || c.kx || c.kz || c.kh) {   // weggerutscht: ausrollen, dann langsam zurueck in die Spur
       c.kx = (c.kx || 0) + (c.kvx || 0) * dt; c.kz = (c.kz || 0) + (c.kvz || 0) * dt; c.kh = (c.kh || 0) + (c.kw || 0) * dt;
@@ -1065,20 +1137,14 @@ function updateTraffic(dt, px, pz) {
     }
     if (MP.on) { MP.verkehr.schritt(c, dt, vt, yl ? 5 : 7); e = E[c.e]; }
     else { c.v += Math.max(-(yl ? 5 : 7) * dt, Math.min(2.2 * dt, vt - c.v)); c.s += c.v * dt; }
-    while (!MP.on && c.s > e.L) {
-      c.s -= e.L; const end = c.dir > 0 ? e.t : e.f;
-      let nx = (out.get(end) || []).filter(([i, d]) => !(i === c.e && d === -c.dir) && turnOk(c.e, i) && !E[i].lg);   // v9l: Abbiegeverbote auch fuer NPCs
-      if (!nx.length) nx = [[c.e, -c.dir]];
-      const pick = nx[Math.floor(Math.random() * nx.length)]; c.e = pick[0]; c.dir = pick[1]; e = E[c.e];
-    }
-    const off = e.ow ? (e.lanes > 1 ? e.cw / 2 - e.cw / e.lanes / 2 : 0) : Math.min(e.cw / 4, 2.2);
-    const yoT = yl ? Math.max(0, e.cw / 2 - 0.6 - off) : 0, yo0 = c.yo || 0;   // an den rechten Rand
+    if (!MP.on) { glVoraus(c, 45 + c.v, (a, b) => turnOk(a, b) && !E[b].lg); e = E[c.e]; }   // v9l: Abbiegeverbote auch fuer NPCs
+    const yoT = yl ? Math.max(0, e.cw / 2 - 0.6 - glSpurAuto(e)) : 0, yo0 = c.yo || 0;   // an den rechten Rand
     c.yo = yo0 + Math.max(-1.0 * dt, Math.min(1.0 * dt, yoT - yo0));
     c.po = po0 + Math.max(-1.3 * dt, Math.min(1.3 * dt, poT - po0));
-    edgePos(e, c.s, c.dir, off + c.yo + c.po, _ep);
-    const yaw = dt > 0 ? Math.max(-0.35, Math.min(0.35, Math.atan2((c.yo + c.po - yo0 - po0) / dt, Math.max(c.v, 1.5)))) : 0;
-    const h = Math.atan2(-_ep.dx, -_ep.dz) - yaw; let dh = h - c.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    c.h += c.x === 0 ? dh : dh * Math.min(1, dt * 7); c.x = _ep.x; c.z = _ep.z; c.dx = _ep.dx; c.dz = _ep.dz;
+    glZiehen(c, glBahn(c.f || c, c.i, c.s + 1.3, 6 + Math.max(0, c.v - 8) * 0.8, glSpurAuto, _ep), 2.6, 1.3, dt);
+    const seit = c.yo + c.po, yaw = dt > 0 ? Math.max(-0.35, Math.min(0.35, Math.atan2((seit - yo0 - po0) / dt, Math.max(c.v, 1.5)))) : 0;
+    c.yaw = (c.yaw || 0) + (yaw - (c.yaw || 0)) * Math.min(1, dt * 5);   // beim Ausweichen weich ein- und zuruecklenken
+    c.h = c.gh - c.yaw; c.dx = _ep.dx; c.dz = _ep.dz; c.x = _ep.x - c.dz * seit; c.z = _ep.z + c.dx * seit;
     const [b, d] = T.mesh[c.model], k = counts[c.model]++;
     _q.setFromAxisAngle(_ay, c.h + (c.kh || 0)); _m4.compose(_v3.set(c.x + (c.kx || 0), 0.08 + (_ep.y || 0), c.z + (c.kz || 0)), _q, _one);
     b.setMatrixAt(k, _m4); d.setMatrixAt(k, _m4); b.setColorAt(k, c.col);
@@ -1285,21 +1351,19 @@ function updatePeds(dt, px, pz, t) {
   for (const p of P.list) {
     const y = mustYield(p.x, p.z, 70); if (y) p.yt = 1.5 + Math.random() * 2; else if (p.yt > 0) p.yt -= dt;   // v9k: frueher (vorher 45 m); v9z34: Befehle standen hinter dem Kommentar
     const yl = y || p.yt > 0, kn = knockStep(p, dt);
-    if (MP.on) p.ph += dt * 5.2 * MP.verkehr.gehen(p, dt, yl || kn); else if (yl || kn) { } else if (p.wait > 0) p.wait -= dt; else { p.s += p.v * dt * p.dir; p.ph += dt * p.v * 5.2; }
+    if (MP.on) MP.verkehr.gehen(p, dt, yl || kn, kn); else { p.gv = kn ? 0 : (p.gv === undefined ? p.v : p.gv) + Math.max(-4 * dt, Math.min(2.5 * dt, (yl || p.wait > 0 ? 0 : p.v) - (p.gv === undefined ? p.v : p.gv))); if (p.wait > 0 && !yl && !kn) p.wait -= dt; p.s += p.gv * dt * p.dir; }
     if (p.s > p.l.len || p.s < 0) { p.dir *= -1; p.s = Math.max(0, Math.min(p.l.len, p.s)); if (Math.random() < 0.3) p.wait = 1 + Math.random() * 4; }
-    const l = p.l, c = l.cum; let i = 1; while (i < c.length - 1 && c[i] < p.s) i++;
-    const f = (p.s - c[i - 1]) / ((c[i] - c[i - 1]) || 1);
-    const x0 = l[2 * i - 1], z0 = l[2 * i], x1 = l[2 * i + 1], z1 = l[2 * i + 2];
-    let dx = (x1 - x0) * p.dir, dz = (z1 - z0) * p.dir; const ll = Math.hypot(dx, dz) || 1; dx /= ll; dz /= ll;
-    const bx = x0 + (x1 - x0) * f, bz = z0 + (z1 - z0) * f;
-    if (yl && !p.ys) p.ys = ((bx - st.x) * -dz + (bz - st.z) * dx) >= 0 ? 1 : -1;   // weg vom Streifenwagen
+    const l = p.l, neu = p.gx === undefined, ax = p.x, az = p.z;
+    if (yl && !p.ys) { glLinie(l, p.s, p.dir, 1.2, 0, _gl); p.ys = ((_gl.x - st.x) * -_gl.dz + (_gl.z - st.z) * _gl.dx) >= 0 ? 1 : -1; }   // weg vom Streifenwagen
     const yo0 = p.yo || 0, yoT = yl ? p.ys * 0.9 : 0; p.yo = yo0 + Math.max(-1.2 * dt, Math.min(1.2 * dt, yoT - yo0)); if (!yl && !p.yo) p.ys = 0;
-    p.x = bx - dz * (p.off + p.yo) + (p.kx || 0); p.z = bz + dx * (p.off + p.yo) + (p.kz || 0);
-    const h = yl ? Math.atan2(-(st.x - p.x), -(st.z - p.z)) : Math.atan2(-dx, -dz);   // beim Ausweichen zum Wagen schauen
-    let dh = Math.atan2(Math.sin(h - p.h), Math.cos(h - p.h)); if (!kn) p.h += Math.abs(dh) > 2.5 && !yl ? dh : dh * Math.min(1, dt * 6);
-    const still = p.wait > 0 || yl || kn, sw = still ? 0 : Math.sin(p.ph) * 0.45, bob = still ? 0 : Math.abs(Math.cos(p.ph)) * 0.03;
+    glLinie(l, p.s, p.dir, 1.2, p.off + p.yo, _gl); p.gx = _gl.x; p.x = _gl.x + (p.kx || 0); p.z = _gl.z + (p.kz || 0);   // Bogen statt Sprung an Ecken und beim Umdrehen
+    const h = yl ? Math.atan2(-(st.x - p.x), -(st.z - p.z)) : Math.atan2(-_gl.dx, -_gl.dz);   // beim Ausweichen zum Wagen schauen
+    if (neu) p.h = h; else if (!kn) p.h += Math.max(-5 * dt, Math.min(5 * dt, angD(h, p.h) * Math.min(1, dt * 7)));
+    const weg = neu || kn ? 0 : Math.min(Math.hypot(p.x - ax, p.z - az), 3 * dt), am0 = p.am === undefined ? 1 : p.am;   // Beine nach dem wirklich zurueckgelegten Weg
+    p.ph += weg * 5.2; p.am = am0 + (Math.min(1, dt > 0 ? weg / dt / 0.9 : am0) - am0) * Math.min(1, dt * 8);
+    const sw = Math.sin(p.ph) * 0.45 * p.am, bob = Math.abs(Math.cos(p.ph)) * 0.03 * p.am;
     q.setFromAxisAngle(_ay, p.h); sc.set(p.sc, p.sc, p.sc);
-    const py = LEVG.size ? surfAt(p.x, p.z, l[0] < 0 ? 1e3 : -1e3) : 0, yb = 0.13 + bob + (Math.abs(py) > 0.05 ? py + 0.07 : 0);   // v9t
+    const py = LEVG.size ? surfAt(p.x, p.z, l[0] < 0 ? 1e3 : -1e3) : 0, ty = Math.abs(py) > 0.05 ? py + 0.07 : 0; p.gy = neu || Math.abs(ty - p.gy) > 2 ? ty : p.gy + (ty - p.gy) * Math.min(1, dt * 8); const yb = 0.13 + bob + p.gy;   // v9t; Bordsteine und Stufen ohne Hoehensprung
     m.compose(v.set(p.x, yb, p.z), q, sc); fallMat(m, p, p.x, yb, p.z, false); M.torso.setMatrixAt(k, m); M.head.setMatrixAt(k, m); M.hip.setMatrixAt(k, m);
     if (p.long) { M.hairL.setMatrixAt(k, m); M.hairS.setMatrixAt(k, _m0); } else { M.hairS.setMatrixAt(k, m); M.hairL.setMatrixAt(k, _m0); }
     M.torso.setColorAt(k, p.top); M.head.setColorAt(k, p.skin); M.hip.setColorAt(k, p.pants); M.legL.setColorAt(k, p.pants); M.legR.setColorAt(k, p.pants);
@@ -1552,29 +1616,23 @@ function updateBikes(dt, px, pz) {
   for (const b of B.list) {
     const y = mustYield(b.x, b.z, 100); if (y) b.yt = 1 + Math.random() * 1.5; else if (b.yt > 0) b.yt -= dt;   // v9k: frueher (vorher 55 m); v9z34: Befehle standen hinter dem Kommentar
     const yl = y || b.yt > 0, kn = knockStep(b, dt); if (b.cv === undefined) b.cv = b.v;
-    b.cv += Math.max(-3.5 * dt, Math.min(1.2 * dt, (yl ? 0 : b.v) - b.cv)); if (kn) b.cv = 0;
-    b.ph += dt * b.cv * 1.6;
-    let x, z, dx, dz, by = 0;
+    if (MP.on) b.cv = MP.verkehr.gehen(b, dt, yl || kn, kn); else { b.cv += Math.max(-3.5 * dt, Math.min(1.2 * dt, (yl ? 0 : b.v) - b.cv)); if (kn) b.cv = 0; }
+    b.ph += dt * b.cv * 1.6; const neu = b.gh === undefined;
+    let by = 0;
     if (b.l) {
-      if (MP.on) MP.verkehr.gehen(b, dt, yl || kn); else b.s += b.cv * dt * b.dir;
+      if (!MP.on) b.s += b.cv * dt * b.dir;
       if (b.s > b.l.len || b.s < 0) { b.dir *= -1; b.s = Math.max(0, Math.min(b.l.len, b.s)); }
-      const l = b.l, c = l.cum; let i = 1; while (i < c.length - 1 && c[i] < b.s) i++;
-      const f = (b.s - c[i - 1]) / ((c[i] - c[i - 1]) || 1), x0 = l[2 * i - 1], z0 = l[2 * i], x1 = l[2 * i + 1], z1 = l[2 * i + 2];
-      dx = (x1 - x0) * b.dir; dz = (z1 - z0) * b.dir; const ll = Math.hypot(dx, dz) || 1; dx /= ll; dz /= ll;
-      x = x0 + (x1 - x0) * f - dz * 0.55; z = z0 + (z1 - z0) * f + dx * 0.55;   // rechts fahren
-      if (LEVG.size) by = surfAt(x, z, l[0] < 0 ? 1e3 : -1e3);
+      const l = b.l, a = b.s + 0.5 * b.dir, um = a > l.len || a < 0;   // Vorderrad ist an der Wende schon auf dem Rueckweg
+      glLinie(l, um ? (a < 0 ? -a : 2 * l.len - a) : a, um ? -b.dir : b.dir, Math.min(2.2, l.len / 2), 0.55, _ep);   // rechts fahren
+      if (LEVG.size) by = surfAt(_ep.x, _ep.z, l[0] < 0 ? 1e3 : -1e3);
     } else {
-      const { E, out } = TRAFFIC.net; if (MP.on) MP.verkehr.gehen(b, dt, yl || kn); else b.s += b.cv * dt; let ed = E[b.e];
-      while (b.s > ed.L) {
-        b.s -= ed.L; const end = b.dir > 0 ? ed.t : ed.f;
-        let nx = (out.get(end) || []).filter(([i, d]) => !(i === b.e && d === -b.dir) && E[i].v <= 16 && !BIKES.nb.has(i) && !E[i].lg); if (!nx.length) nx = [[b.e, -b.dir]];
-        const pk = nx[Math.floor(Math.random() * nx.length)]; b.e = pk[0]; b.dir = pk[1]; ed = E[b.e];
-      }
+      const { E } = TRAFFIC.net; if (!MP.on) { b.s += b.cv * dt; glVoraus(b, 20, (i, j) => E[j].v <= 16 && !BIKES.nb.has(j) && !E[j].lg); }
       const yo0 = b.yo || 0; b.yo = yo0 + Math.max(-0.6 * dt, Math.min(0.6 * dt, (yl ? 0.35 : 0) - yo0));
-      edgePos(ed, b.s, b.dir, (ed.ow ? ed.cw / 2 - 0.8 : ed.cw / 2 - 0.7) + b.yo, _ep); x = _ep.x; z = _ep.z; dx = _ep.dx; dz = _ep.dz; by = _ep.y || 0;
+      glBahn(b.f || b, b.i, b.s + 0.5, 6, e => (e.ow ? e.cw / 2 - 0.8 : e.cw / 2 - 0.7) + b.yo, _ep); by = _ep.y;
     }
-    const h = Math.atan2(-dx, -dz); let dh = Math.atan2(Math.sin(h - b.h), Math.cos(h - b.h)); if (!kn) b.h += (b.x === 0 || Math.abs(dh) > 2.5) ? dh : dh * Math.min(1, dt * 5);
-    b.x = x + (b.kx || 0); b.z = z + (b.kz || 0);
+    glZiehen(b, _ep, 1.05, 0.5, dt); if (!kn) b.h = b.gh;
+    b.gy = neu || Math.abs(by - b.gy) > 2 ? by : b.gy + (by - b.gy) * Math.min(1, dt * 10); by = b.gy;
+    b.x = _ep.x + (b.kx || 0); b.z = _ep.z + (b.kz || 0);
     q.setFromAxisAngle(_ay, b.h); m.compose(v.set(b.x, 0.1 + by, b.z), q, _one); fallMat(m, b, b.x, by, b.z, true);
     M.wheels.setMatrixAt(k, m); M.frame.setMatrixAt(k, m); M.top.setMatrixAt(k, m); M.head.setMatrixAt(k, m); M.hair.setMatrixAt(k, m);
     M.frame.setColorAt(k, b.frame); M.top.setColorAt(k, b.top); M.head.setColorAt(k, b.skin); M.hair.setColorAt(k, b.hair); M.legL.setColorAt(k, b.pants); M.legR.setColorAt(k, b.pants);
@@ -4725,7 +4783,7 @@ const G = {
   polizeiInstanzen: (n, nr = 0) => { const l = []; parkedPoliceInit(n, l, WAGEN[nr].bau && WAGEN[nr].bau()); return l; }, wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
-  punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
+  kurve: glTempo, punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
   autoAussehen: r => { let pk = r() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } } const rm = r(); return { col: new THREE.Color(col), model: rm < 0.07 ? 3 : rm < 0.27 ? 2 : rm < 0.47 ? 1 : rm < 0.70 ? 0 : rm < 0.84 ? 5 : 4, lane: 0 }; },
   fussAussehen: r => ({ v: 1.15 + r() * 0.45, off: (r() - 0.5) * 1.2, ph: r() * 6, top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), sc: 0.9 + r() * 0.2, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)), long: r() < 0.38 }),
   radAussehen: r => ({ top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), frame: new THREE.Color(_pk(r, FRAMECOL)), v: 4.0 + r() * 2.2, ph: r() * 6, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)) }),
