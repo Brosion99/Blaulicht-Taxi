@@ -33,8 +33,8 @@ export const WR = {
     this.geholt = new Set(l.filter(i => LEUTE[i]));
   },
   sichern() { try { localStorage.setItem('sm_kollegen', JSON.stringify([...this.geholt])); } catch (e) { } },
-  alle() { return DEBUG.an ? new Set(LEUTE.keys()) : this.geholt; },   // im Debug-Modus sind alle freigeschaltet, ohne es zu speichern
-  abgeholt(i) { if (DEBUG.an || !LEUTE[i] || this.geholt.has(i)) return; this.geholt.add(i); this.sichern(); setTimeout(() => { if (!this.an) this.G.toast(`Neu im Wachraum: ${LEUTE[i][0]}`); }, 2600); },
+  alle() { return DEBUG.an ? new Set([...LEUTE.keys()].filter(i => !DEBUG.zu.has('k' + i))) : this.geholt; },   // im Debug-Modus sind alle freigeschaltet, ohne es zu speichern
+  abgeholt(i) { if (!LEUTE[i] || this.alle().has(i)) return; if (DEBUG.an) DEBUG.zu.delete('k' + i); else { this.geholt.add(i); this.sichern(); } setTimeout(() => { if (!this.an) this.G.toast(`Neu im Wachraum: ${LEUTE[i][0]}`); }, 2600); },
   maske() { let m = 0; for (const i of this.geholt) m |= 1 << i; return m | AUSRUESTER.maske() << 8; },
   dazu(m) { for (let i = 0; i < LEUTE.length; i++) if (m >> i & 1) this.geholt.add(i); this.sichern(); AUSRUESTER.dazu(m >> 8); },   // aus einem Spielstand-Code
   // ---------------------------------------------------------- Kreise vor den Wachen

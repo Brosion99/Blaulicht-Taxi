@@ -3,7 +3,7 @@
 // Neues Freispielbares fragt DEBUG.an ab. Hier steht nur ein Hash; die Sperre hält Mitspieler ab, ein Schutz für Geheimes ist sie nicht.
 const SALZ = '291172d8a9be358419c6b2094e181b4b', HASH = '0ea372ef4c585bb60a8b259b2455a1e42995e3380639f9f4c46f131136f74da3', RUNDEN = 600000, $ = id => document.getElementById(id);
 export const DEBUG = {
-  an: false, offen: false,
+  an: false, offen: false, zu: new Set(),   // zu: Wagen, Kleidung und Special Kollegen ('k0' bis 'k6'), die in erfolge.js zum Testen wieder gesperrt wurden
   async pruefe(wort) {
     const b = Uint8Array.from(SALZ.match(/../g), h => parseInt(h, 16)), k = await crypto.subtle.importKey('raw', new TextEncoder().encode(wort.trim()), 'PBKDF2', false, ['deriveBits']);
     const r = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b, iterations: RUNDEN }, k, 256)); return Array.from(r, x => x.toString(16).padStart(2, '0')).join('') === HASH;
@@ -18,7 +18,7 @@ export const DEBUG = {
     b.onclick = los; f.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); los(); } }); f.addEventListener('keyup', e => e.stopPropagation());
     $('dbraum').onclick = () => X.wachraum();
   },
-  setzen(an) { if (this.an === an) return; this.an = an; document.body.classList.toggle('debug', an); $('dbmenu').style.display = an ? '' : 'none'; $('gscode').closest('section').style.display = an ? 'none' : ''; this.X.wechsel(an); },
+  setzen(an) { if (this.an === an) return; this.an = an; this.zu.clear(); document.body.classList.toggle('debug', an); $('dbmenu').style.display = an ? '' : 'none'; $('gscode').closest('section').style.display = an ? 'none' : ''; this.X.wechsel(an); },
   beginnen() { this.setzen(true); this.X.start(); },
   ende() { this.setzen(false); }
 };
