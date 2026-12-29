@@ -128,18 +128,19 @@ export const FAHND = {
   },
   // ---------------------------------------------------------- Kontrolle: aussteigen, hingehen, abgleichen
   starten() {
-    const o = this.ziel; if (!o || this.k || !this.aktiv()) return; const f = o.fahnd, k = this.k = { o, f, t: 0, x: X.st.x, z: X.st.z, zeit: X.halteZeit(), da: null }; this.zeig(null); X.ruhig(); const a = k.a = X.beamter(), w = this.weg0(k, [a.x, a.z]);
-    this.gehen(a, w, () => { k.da = k.t; a.mode = 'notes'; a.faceP = [o.x, o.z]; X.sag(f.art === 'w' ? 'Guten Tag, Verkehrskontrolle. Führerschein und Fahrzeugschein bitte.' : 'Guten Tag, Polizei. Ihren Ausweis bitte.'); });
+    const o = this.ziel; if (!o || this.k || !this.aktiv()) return; const f = o.fahnd, k = this.k = { o, f, t: 0, x: X.st.x, z: X.st.z, zeit: X.halteZeit(), da: null }; this.zeig(null); X.ruhig(); const a = k.a = X.beamter(), w = this.weg0(k, [a.x, a.z]); k.lage = lage(o);
+    this.gehen(a, w, k.an = () => { k.da = k.t; a.mode = 'notes'; a.faceP = [o.x, o.z]; X.sag(f.art === 'w' ? 'Guten Tag, Verkehrskontrolle. Führerschein und Fahrzeugschein bitte.' : 'Guten Tag, Polizei. Ihren Ausweis bitte.'); });
   },
-  weg0(k, von) {
+  weg0(k, von, neu) {
     const { o, f } = k, eigen = [X.st.x, X.st.z, X.st.h, ...X.masse().map(q => q + 0.3)]; if (f.art === 'p') { if (Math.hypot(von[0] - o.x, von[1] - o.z) <= 1.15) return [von]; const w0 = Math.atan2(von[1] - o.z, von[0] - o.x);   // Standplatz rund um die Person, nie im eigenen Wagen
       return Array.from({ length: 16 }, (_, i) => [o.x + Math.cos(w0 + i * Math.PI / 8) * 1.15, o.z + Math.sin(w0 + i * Math.PI / 8) * 1.15]).filter(q => !schneidet(q, q, eigen)).map(q => umweg(von, q, [eigen])).sort((a, b) => laenge(von, a) - laenge(von, b))[0] || [von]; }
-    const md = X.modelle()[o.model], W = netzVon(md).W / 2, h = o.h + (o.kh || 0), x = o.x + (o.kx || 0), z = o.z + (o.kz || 0), kisten = [eigen, [x, z, h, md.L / 2 + 0.3, W + 0.3]];   // an das nähere vordere Seitenfenster
+    const md = X.modelle()[o.model], W = netzVon(md).W / 2, h = o.h + (o.kh || 0), x = o.x + (o.kx || 0), z = o.z + (o.kz || 0), kisten = [eigen, [x, z, h, md.L / 2 + 0.3, W + 0.3]]; if (neu && kisten.some(q => schneidet(von, von, q))) return null;   // an das nähere vordere Seitenfenster
     return [-1, 1].map(s => umweg(von, [x + Math.cos(h) * s * (W + 0.5) - Math.sin(h) * 0.3, z - Math.sin(h) * s * (W + 0.5) - Math.cos(h) * 0.3], kisten)).sort((a, b) => laenge(von, a) - laenge(von, b))[0];
   },
   gehen(a, w, fertig) { const p = w.shift(); X.geh(a, p, 2.4, () => w.length ? this.gehen(a, w, fertig) : fertig()); },
   ablauf(dt) {
     const k = this.k, st = X.st; k.t += dt; if (Math.abs(st.v) > 2 || Math.hypot(st.x - k.x, st.z - k.z) > 3.5) { this.abbruch(); return; }   // weggefahren
+    if (k.da === null && !k.fertig && X.gibt(k.a)) { const n = lage(k.o), a = k.a, l = k.lage; if (Math.hypot(n[0] - l[0], n[1] - l[1]) + Math.abs(n[2] - l[2]) > 0.08) { const w = this.weg0(k, [a.x, a.z], true); if (w) { k.lage = n; this.gehen(a, w, k.an); } } }   // Wagen dreht oder rollt noch aus: Weg neu suchen
     if (k.fertig) return; if (k.da === null ? k.t < 14 : k.t < k.da + 2.6) return; k.fertig = true; this.erledigt(k);
   },
   heim(k) {   // zurück zum Wagen und einsteigen
@@ -180,7 +181,7 @@ export const FAHND = {
   oeffnen() {
     if (this.offen) return; this.offen = true; this.seit = performance.now(); this.vorher = document.activeElement;
     if (!this.ui) {
-      const u = this.ui = el('div'); u.id = 'fmenu'; u.setAttribute('role', 'dialog'); u.setAttribute('aria-modal', 'true'); u.setAttribute('aria-label', 'Fahndungen'); const c = el('div', 'card'), k = el('div', 'fkopf'); this.zuB = el('button', '', 'Schließen'); this.zuB.type = 'button'; this.zuB.onclick = () => this.schliessen(); k.append(el('h2', '', 'Fahndungen'), this.zuB);
+      const u = this.ui = el('div'); u.id = 'fahmenu'; u.setAttribute('role', 'dialog'); u.setAttribute('aria-modal', 'true'); u.setAttribute('aria-label', 'Fahndungen'); const c = el('div', 'card'), k = el('div', 'fkopf'); this.zuB = el('button', '', 'Schließen'); this.zuB.type = 'button'; this.zuB.onclick = () => this.schliessen(); k.append(el('h2', '', 'Fahndungen'), this.zuB);
       this.liste = el('div', 'fliste'); this.liste.tabIndex = 0; c.append(k, el('p', 'fh', 'Merk dir die Merkmale. Hältst du draußen direkt neben einer gesuchten Person oder einem gesuchten Fahrzeug, kannst du kontrollieren.'), this.liste); u.append(c); document.body.append(u);
       for (const a of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) u.addEventListener(a, e => { e.stopPropagation(); if (a === 'pointerdown' && e.target === u) this.schliessen(); });
       u.addEventListener('click', e => { if (performance.now() - this.seit < 450) { e.stopPropagation(); e.preventDefault(); } }, true);   // Handy: der Fingertipp, der die Ansicht öffnet, soll darin nichts auslösen
@@ -191,6 +192,7 @@ export const FAHND = {
   },
   schliessen() { if (!this.offen) return; this.offen = false; removeEventListener('keydown', this.taste, true); this.ui.style.display = 'none'; if (this.ui.contains(document.activeElement)) document.activeElement.blur(); const v = this.vorher; if (v && v !== document.body && v.offsetParent) v.focus(); }
 };
+const lage = o => [o.x + (o.kx || 0), o.z + (o.kz || 0), o.h + (o.kh || 0)];
 function halten(o, art) { if (art === 'w') o.stun = Math.max(o.stun || 0, 0.3); else { o.wait = Math.max(o.wait || 0, 0.5); o.yt = Math.max(o.yt || 0, 0.3); } }
 function passt(m, k) { const md = X.modelle()[m]; return !!md && !(WAGEN[k].hoch && netzVon(md).H > WAGEN[k].hoch) && !!geo(k, md, m); }
 function gueltig(f) { return !!f && (f.art === 'w' ? !!(X.modelle()[f.model] && LACK[f.col] && Array.isArray(f.mk) && f.mk.length && f.mk.every(k => WAGEN[k] && passt(f.model, k))) : f.art === 'p' && !!(OBEN[f.top] && HOSE[f.pants] && f.skin && f.hair && f.sc && Array.isArray(f.mk) && f.mk.length && f.mk.every(k => PERSON[k]))) && !!f.grund && !!f.ort; }
@@ -212,8 +214,8 @@ function umweg(von, nach, kisten) {
 const STIL = `#fkontr{position:fixed;left:50%;top:70%;transform:translate(-50%,-50%);z-index:4;display:none;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;min-height:52px;padding:8px 24px;border:2px solid var(--acc);border-radius:10px;background:rgba(10,18,32,.92);color:#fff;font:700 24px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}#fkontr:hover{background:#1f4fa0}#fkontr kbd{margin-right:6px}
 #fpop{position:fixed;left:50%;top:104px;transform:translate(-50%,-16px);z-index:9;pointer-events:none;display:flex;align-items:center;gap:14px;background:rgba(10,18,32,.95);border:2px solid var(--acc);border-radius:8px;padding:8px 20px 8px 8px;opacity:0;visibility:hidden;transition:opacity .35s,transform .35s,visibility .35s;max-width:calc(100vw - 32px);box-sizing:border-box}#fpop.an{opacity:1;visibility:visible;transform:translate(-50%,0)}
 #fpop canvas{width:112px;border-radius:4px;display:block;flex:none}#fpop b,#fpop span,#fpop strong{display:block;font-family:"Barlow Condensed",sans-serif;color:#fff}#fpop b{font-size:25px;line-height:1.1}#fpop span{font-size:17px;color:#cfdcf0}#fpop strong{font-size:22px;color:var(--acc)}body.touch #fpop{top:calc(64px + env(safe-area-inset-top))}body.touch #fpop canvas{width:84px}body.touch #fpop b{font-size:20px}body.touch #fpop span{font-size:15px}body.touch #fpop strong{font-size:18px}
-#fmenu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,8,16,.72);z-index:7;touch-action:pan-y}#fmenu .card{width:min(1120px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;padding:16px 20px;margin:0}
-#fmenu .fkopf{display:flex;align-items:center;gap:10px}#fmenu h2{font:700 32px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}#fmenu .fkopf button{padding:0 18px;margin:0;background:var(--acc);color:#111;border:0}#fmenu .fh{margin:8px 0 10px;font-size:15px;color:#c6d2e6}
-#fmenu .fliste{display:grid;grid-template-columns:1fr 1fr;gap:10px;overflow:auto;min-height:0;touch-action:pan-y}#fmenu .fliste:focus-visible{outline:2px solid var(--acc)}#fmenu .ff{display:flex;gap:12px;background:#f7f4ea;border-radius:6px;padding:8px;color:#16202e}#fmenu .ff canvas{width:46%;align-self:start;border-radius:3px;display:block}#fmenu .ft{flex:1;min-width:0}
-#fmenu h3{font:700 23px/1.1 "Barlow Condensed",sans-serif;margin:2px 0;color:#16202e}#fmenu .ft p{margin:0;font-size:14px}#fmenu .ft .fg{color:#8a1f19;font-weight:600}#fmenu .ft .fo{color:#46535f}#fmenu ul{margin:6px 0;padding-left:18px;font-size:15px;line-height:1.35;color:#16202e}
-@media (max-height:460px){#fmenu .card{padding:8px 12px}#fmenu h2{font-size:24px}#fmenu .fh{margin:4px 0 6px;font-size:13px}#fmenu .ff canvas{width:40%}#fmenu h3{font-size:19px}#fmenu ul{font-size:13.5px;margin:3px 0}#fmenu .ft p{font-size:13px}#fkontr{top:50%;font-size:21px;min-height:48px;padding:6px 18px}}@media (max-width:620px){#fmenu .fliste{grid-template-columns:1fr}}`;
+#fahmenu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,8,16,.72);z-index:7;touch-action:pan-y}#fahmenu .card{width:min(1120px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;padding:16px 20px;margin:0}
+#fahmenu .fkopf{display:flex;align-items:center;gap:10px}#fahmenu h2{font:700 32px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}#fahmenu .fkopf button{padding:0 18px;margin:0;background:var(--acc);color:#111;border:0}#fahmenu .fh{margin:8px 0 10px;font-size:15px;color:#c6d2e6}
+#fahmenu .fliste{display:grid;grid-template-columns:1fr 1fr;gap:10px;overflow:auto;min-height:0;touch-action:pan-y}#fahmenu .fliste:focus-visible{outline:2px solid var(--acc)}#fahmenu .ff{display:flex;gap:12px;background:#f7f4ea;border-radius:6px;padding:8px;color:#16202e}#fahmenu .ff canvas{width:46%;align-self:start;border-radius:3px;display:block}#fahmenu .ft{flex:1;min-width:0}
+#fahmenu h3{font:700 23px/1.1 "Barlow Condensed",sans-serif;margin:2px 0;color:#16202e}#fahmenu .ft p{margin:0;font-size:14px}#fahmenu .ft .fg{color:#8a1f19;font-weight:600}#fahmenu .ft .fo{color:#46535f}#fahmenu ul{margin:6px 0;padding-left:18px;font-size:15px;line-height:1.35;color:#16202e}
+@media (max-height:460px){#fahmenu .card{padding:8px 12px}#fahmenu h2{font-size:24px}#fahmenu .fh{margin:4px 0 6px;font-size:13px}#fahmenu .ff canvas{width:40%}#fahmenu h3{font-size:19px}#fahmenu ul{font-size:13.5px;margin:3px 0}#fahmenu .ft p{font-size:13px}#fkontr{top:50%;font-size:21px;min-height:48px;padding:6px 18px}}@media (max-width:620px){#fahmenu .fliste{grid-template-columns:1fr}}`;

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
+import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
+import { FIGUR, kopf as figKopf, muetzeHoch } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
 import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
@@ -14,6 +16,8 @@ import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kolle
 import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
 import { SZ } from './szenen.js';           // Zufallsszenen am Straßenrand (Nutzer 29.12.)
 import { SELTEN, LISTE as SELTENE, TRANSPORT2 } from './einsaetze.js'; // seltene Einsätze und Entfernung „Zufall“ (Nutzer 29.12.)
+import { PICASSO } from './picasso.js';   // Mosaik im Pflaster (Nutzer 29.12.)
+import { SCHILDER } from './schilder.js';   // Schilder bündig an der Wand (Nutzer 29.12.)
 import { FRIESENRING } from './friesenring.js';   // Polizeipräsidium nach Fotos (Nutzer 29.12.)
 import { bauModelle, variante } from './npcautos.js';   // NPC-Autos nach echten Modellen (Nutzer 29.12.)
 import { LERNPC } from './lernpc.js'; // Straßennamen lernen am PC im Wachraum (Nutzer 29.12.)
@@ -381,8 +385,10 @@ async function loadTile(key, i, j) {
     mesh.receiveShadow = true; mesh.castShadow = my > 0.6;   // Gebaeude, Gelaender, Hecken werfen Schatten, Boden nicht
   }
   FRIESENRING.bau(grp, key, MATS[20]);
+  PICASSO.bau(grp, key);
+  MUSEUM.bau(grp, key);
   if (TREE_TILES.has(key)) {
-    try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, Array.isArray(d) ? d : d.t); if (d.w) addTileWalk(key, d.w); if (d.b) addTileBike(key, d.b); }
+    try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, Array.isArray(d) ? d : d.t); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
   }
   return grp;
@@ -1640,15 +1646,15 @@ function updateShopSigns(px, pz) {
   near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, 70);
   while (SHOPSIGN.pool.length < near.length) { const m = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ side: THREE.FrontSide, emissive: '#ffffff', emissiveIntensity: 0.55 })); scene.add(m); SHOPSIGN.pool.push(m); }
   SHOPSIGN.pool.forEach((m, i) => {
-    const e = near[i]; m.visible = !!e; if (!e) return; const [x, z, h, name, cat, w, y] = e[1];
-    if (m.userData.key !== name + x) { m.material.map = m.material.emissiveMap = shopTexFor(name, cat, w); m.material.needsUpdate = true; m.userData.key = name + x; }
-    m.position.set(x, y, z); m.rotation.set(0, h, 0); m.scale.set(w, 0.55, 1);
+    const e = near[i], p = e && SCHILDER.laden(e[1]); m.visible = !!p; if (!p) return; const [x, , , name, cat] = e[1];   // p: [x, y, z, Drehung, Breite, Höhe] an der Wand
+    if (m.userData.key !== name + x) { m.material.map = m.material.emissiveMap = shopTexFor(name, cat, p[4] * 0.55 / p[5]); m.material.needsUpdate = true; m.userData.key = name + x; }
+    m.position.set(p[0], p[1], p[2]); m.rotation.set(0, p[3], 0); m.scale.set(p[4], p[5], 1);
   });
 }
 
 // v9o: Hausnummernschilder an der Fassade. Lage = amtliche Adresse (LoD2-Gebaeude, sonst OSM), Punkt an der Fassade zur Strasse;
-// Schild zeigt zur naechstgelegenen Achse der Adressstrasse. Nur die naechsten 36 im Umkreis von 55 m, Pool mit eigenen Canvas.
-const HNR = { pool: [], byKey: new Map(), place: new Map(), si: null, geo: new THREE.PlaneGeometry(0.56, 0.42) };
+// der Platz an der Wand kommt aus schilder.js. Nur die naechsten 36 im Umkreis von 55 m, Pool mit eigenen Canvas.
+const HNR = { pool: [], byKey: new Map(), si: null, geo: new THREE.PlaneGeometry(0.56, 0.42) };
 function hnrDraw(m, nr) {
   const c = m.userData.cv, g = c.getContext('2d');
   g.fillStyle = '#1d3f8f'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#f4f6f8'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 82);
@@ -1656,22 +1662,14 @@ function hnrDraw(m, nr) {
   while (g.measureText(nr).width > 100 && fs > 24) { fs -= 4; g.font = `bold ${fs}px sans-serif`; }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nr, 64, 51); m.material.map.needsUpdate = true;
 }
-function hnrPlace(name, nr, x, z) {
-  const key = name + '|' + nr; let p = HNR.place.get(key); if (p) return p;
+function hnrStrasse(name, x, z) {   // naechster Punkt auf der Achse der Adressstrasse
   if (!HNR.si) { HNR.si = new Map(); W.streets.forEach((s, i) => { const l = HNR.si.get(s.n); if (l) l.push(i); else HNR.si.set(s.n, [i]); }); }
-  let bq = null, bd = 1e18;
-  for (const si of HNR.si.get(name) || []) { const q = nearestOnStreet(si, x, z), d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; bq = q; } }
-  p = null;
-  if (bq && bd >= 1) {   // Schild flach an die naechste Gebaeudewand (Adresspunkt liegt 1 m vor der Fassade); ohne Wand in 2,5 m kein Schild
-    const w = nearestWall(x, z, 2.5);
-    if (w) {
-      let nx = -w[3], nz = w[2]; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
-      if (nx * (bq[0] - w[0]) + nz * (bq[1] - w[1]) < 0) { nx = -nx; nz = -nz; }
-      p = [w[0] + nx * 0.06, w[1] + nz * 0.06, Math.atan2(nx, nz)];
-    }
-  }
-  HNR.place.set(key, p); return p;
+  let bq = null, bd = 1e18; for (const si of HNR.si.get(name) || []) { const q = nearestOnStreet(si, x, z), d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; bq = q; } } return bd >= 1 ? bq : null;
 }
+function hnrNachbarn(name, x, z) {
+  const L = [], a = Math.floor(x / 50), b = Math.floor(z / 50); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const e of addrGrid.get(i * 100000 + j) || []) if (e[0] === name && Math.abs(e[2] - x) + Math.abs(e[3] - z) < 70) L.push([e[1], e[2], e[3]]); return L;
+}
+SCHILDER.init({ tiles, MATS, W: () => W, ort: () => [st.x, st.z], strasse: hnrStrasse, nummern: hnrNachbarn });
 function nearestWall(x, z, R) {   // naechster Punkt auf einer Gebaeudekante (Kollisionsraster) im Umkreis R
   let best = null, bd = R * R; const a0 = Math.floor((x - R) / CELL), a1 = Math.floor((x + R) / CELL), b0 = Math.floor((z - R) / CELL), b1 = Math.floor((z + R) / CELL);
   for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
@@ -1691,7 +1689,7 @@ function updateHouseNumbers(px, pz) {
   }
   near.sort((u, v) => u[0] - v[0]);
   const want = new Map();
-  for (const [, e] of near) { if (want.size >= 36) break; const p = hnrPlace(e[0], e[1], e[2], e[3]); if (p) want.set(e[0] + '|' + e[1], [e[1], p]); }
+  for (const [, e] of near) { if (want.size >= 36) break; const p = SCHILDER.nummer(e[0], e[1], e[2], e[3]); if (p) want.set(e[0] + '|' + e[1], [e[1], p]); }
   for (const [k, m] of HNR.byKey) if (!want.has(k)) { m.visible = false; m.userData.key = null; HNR.byKey.delete(k); }
   for (const [k, [nr, p]] of want) {
     if (HNR.byKey.has(k)) continue;
@@ -1700,7 +1698,7 @@ function updateHouseNumbers(px, pz) {
       const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
       m = new THREE.Mesh(HNR.geo, new THREE.MeshBasicMaterial({ map: tx })); m.userData.cv = cv; scene.add(m); HNR.pool.push(m);
     }
-    m.userData.key = k; HNR.byKey.set(k, m); hnrDraw(m, nr); m.position.set(p[0], 2.5, p[1]); m.rotation.set(0, p[2], 0); m.visible = true;
+    m.userData.key = k; HNR.byKey.set(k, m); hnrDraw(m, nr); m.position.set(p[0], p[1], p[2]); m.rotation.set(0, p[3], 0); m.scale.set(p[4] / 0.56, p[5] / 0.42, 1); m.visible = true;
   }
 }
 
@@ -2146,7 +2144,7 @@ function setWagen(id) {
 // Fahrer und Kollege auf dem Motorrad in der Kleidung vom Ausrüster (Nutzer 28.12.); beim Fahren immer mit Helm, ohne den gekauften in schlichtem Silber
 function aufsitzen(ud, t = AUSRUESTER.tracht()) {
   if (!ud.anziehen) return; const HAUT = ['#f1c9a5', '#e0ac85'];
-  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', ...t, muetze: false });
+  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', ...t, muetze: false, ...(!i && ud === car.userData ? FIGUR.fahrer() : {}) });
     if (!t.helm) f.userData.head.add(new THREE.Mesh(merge(uniHelm({ colored, merge }, '#b9c0c7')), figMat)); return f; });
 }
 const st = { x: 0, z: 0, h: 0, v: 0, steer: 0, y: 0, vy: 0, pitch: 0, th: 0, drift: 0, slip: 0, dmode: false, dmArm: false }; // h: Wagenrichtung (0 = -z = Norden); y: Hoehe (v9t); th: Bewegungsrichtung (v9z15, Driften)
@@ -3003,14 +3001,14 @@ function distStreets() {   // je Stadtteil: Strassen mit Einsatzadressen (wie pi
   return per.map(S => [S.size, [...S].filter(learnSafe).length]);
 }
 function buildDistMenu() {
-  const box = $('dlist'); box.textContent = ''; const DS = distStreets();
-  const info = L => { const [n, k] = DS[L.i]; return k ? ` ${k} von ${n} Straßen sicher` : ` ${n} Straßen`; };
+  const box = $('dlist'); box.textContent = ''; const F = distFuer, on = F ? F.on : DIST.on, DS = F ? null : distStreets();
+  const info = F ? F.info : L => { const [n, k] = DS[L.i]; return k ? ` ${k} von ${n} Straßen sicher` : ` ${n} Straßen`; };
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const boxes = [];   // [checkbox, Liste der Blatt-Indizes]
   const cb = (label, leaves, cls, extra) => {
     const l = mk('label', cls), c = document.createElement('input'); c.type = 'checkbox';
     l.append(c, ' ' + label); if (extra) l.append(mk('small', '', extra));
-    c.addEventListener('change', () => { for (const i of leaves) c.checked ? DIST.on.add(i) : DIST.on.delete(i); sync(); });
+    c.addEventListener('change', () => { for (const i of leaves) c.checked ? on.add(i) : on.delete(i); sync(); });
     boxes.push([c, leaves]); return l;
   };
   DIST.b.forEach((bn, bi) => {
@@ -3029,19 +3027,22 @@ function buildDistMenu() {
     box.append(sec);
   });
   function sync() {
-    for (const [c, leaves] of boxes) { const k = leaves.filter(i => DIST.on.has(i)).length; c.checked = k === leaves.length; c.indeterminate = k > 0 && k < leaves.length; }
-    $('dok').disabled = !DIST.on.size; $('dwarn').style.display = DIST.on.size ? 'none' : 'block';
-    if (DIST.on.size) distChanged();
+    for (const [c, leaves] of boxes) { const k = leaves.filter(i => on.has(i)).length; c.checked = k === leaves.length; c.indeterminate = k > 0 && k < leaves.length; }
+    $('dok').disabled = !on.size; $('dwarn').style.display = on.size ? 'none' : 'block';
+    if (!F && on.size) distChanged();
   }
-  $('dall').onclick = () => { for (const L of DIST.l) if (L.use) DIST.on.add(L.i); sync(); };
-  $('dnone').onclick = () => { DIST.on.clear(); sync(); };
+  $('dall').onclick = () => { for (const L of DIST.l) if (L.use) on.add(L.i); sync(); };
+  $('dnone').onclick = () => { on.clear(); sync(); };
+  $('dspiel').onclick = () => { on.clear(); for (const i of DIST.on) on.add(i); sync(); };
   sync();
 }
-let distMenuOpen = false;
-function openDistMenu(open) {
+let distMenuOpen = false, distFuer = null;   // distFuer: { on, info, zu } vom Lern-PC, sonst gilt die Auswahl für Einsätze
+function openDistMenu(open, fuer = null) {
   if (open && !DIST.l.length) { toast('Stadtteile nicht geladen'); return; }
+  if (open) { distFuer = fuer; $('dmenu').classList.toggle('lern', !!fuer); $('dmh').textContent = fuer ? 'Stadtteile zum Lernen' : 'Stadtteile für Einsätze'; }
   distMenuOpen = open; $('dmenu').style.display = open ? 'flex' : 'none';
   if (open) { buildDistMenu(); $('dok').focus(); return; }
+  if (distFuer) { const f = distFuer; distFuer = null; f.zu(); return; }
   if (menuOpen) { syncMenu(); $('gdist').focus(); }
   // Laeuft gerade ein Einsatz ausserhalb der Auswahl, kommt sofort ein neuer (nur im Spiel)
   if ($('start').style.display === 'none' && mission && !mission.ok && distFiltered()) {
@@ -3218,7 +3219,8 @@ function unb64u(s) { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); re
 function saveCode(g = curSave()) {
   const J = l => JSON.stringify([...l, HAENDLER.maske()]), b = b64u(J([g.score | 0, g.done | 0, g.crew | 0, g.sinceWache | 0, g.wacheAt | 0, g.x, g.z, Math.round((g.h || 0) * 1000), g.wsel || '', g.callsign || '', WR.maske()]));
   const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code(), XP.xp, GRUPPE.code(WR.geholt), FAHND.code(), LERNPC.code()]));   // dreizehntes Feld: Errungenschaften, vierzehntes: XP, fünfzehntes: Dienstgruppe und weitere Kollegen
-  return `BT1.${c}.${saveHash(c)}`;
+  const d = b64u(JSON.stringify([...JSON.parse(unb64u(c)), FIGUR.code()]));   // eigene Figur als { fig: [...] }, unabhängig vom Platz in der Liste
+  return `BT1.${d}.${saveHash(d)}`;
 }
 function parseCode(s) {
   const m = String(s || '').replace(/\s+/g, '').match(/^(?:BT1\.)?([A-Za-z0-9_-]+)\.([0-9a-z]{4})$/i); if (!m || saveHash(m[1]) !== m[2].toLowerCase()) return null;
@@ -3226,10 +3228,10 @@ function parseCode(s) {
     const a = JSON.parse(unb64u(m[1])); if (!Array.isArray(a) || a.length < 10) return null;
     const [score, done, crew, sinceWache, wacheAt, x, z, h, wsel, cs] = a;
     if (![score, done, crew, sinceWache, wacheAt, x, z, h].every(Number.isFinite) || done < 0 || Math.abs(x) > 3e4 || Math.abs(z) > 3e4) return null;
-    return { v: 1, erf: a[12], xp: a[13], dgr: a[14], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', fa: (a.find(q => q && Array.isArray(q.fa)) || {}).fa, lp: (a.find(q => q && Array.isArray(q.lp)) || {}).lp, koll: a[10] | 0 };
+    return { v: 1, fig: FIGUR.aus(a), erf: a[12], xp: a[13], dgr: a[14], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', fa: (a.find(q => q && Array.isArray(q.fa)) || {}).fa, lp: (a.find(q => q && Array.isArray(q.lp)) || {}).lp, koll: a[10] | 0 };
   } catch (e) { return null; }
 }
-function storeSave(g) { FAHND.dazu(g.fa); LERNPC.dazu(g.lp); WR.dazu(g.koll | 0, g.dgr); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done); ERFOLGE.dazu(g.erf); }
+function storeSave(g) { FAHND.dazu(g.fa); LERNPC.dazu(g.lp); WR.dazu(g.koll | 0, g.dgr); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done); ERFOLGE.dazu(g.erf); FIGUR.dazu(g.fig); }
 const BAD_CODE = 'Der Code ist unvollständig oder hat einen Tippfehler.';
 function initImport() {   // Startbildschirm: Code eines anderen Geraets uebernehmen
   const b = $('impb'); if (!b) return;
@@ -3306,7 +3308,7 @@ const PAUSE = { an: false, t: 0, HALTEN: 700 };
 function pauseText() {
   const m = $('msg'); m.textContent = ''; m.append(Object.assign(document.createElement('b'), { textContent: 'Pause' }), `: Du fährst ohne Einsatz, nichts kostet Punkte. ${TOUCH_UI ? 'Tippe auf den Einsatz-Knopf' : 'Drücke X'} für den nächsten Einsatz.`); $('timer').textContent = '';
 }
-function pauseSetzen(an) { PAUSE.an = an; clearTimeout(PAUSE.t); document.body.classList.toggle('pause', an); $('tX').setAttribute('aria-label', an ? 'Nächster Einsatz' : LERN.an ? 'Neuer Einsatz (diesen überspringen)' : 'Gedrückt halten: Einsatz abbrechen und Pause'); }
+function pauseSetzen(an) { PAUSE.an = an; clearTimeout(PAUSE.t); document.body.classList.toggle('pause', an); $('tX').setAttribute('aria-label', an ? 'Nächster Einsatz' : LERN.an ? 'Neuer Einsatz (diesen überspringen)' : 'Neuer Einsatz (diesen überspringen), gedrückt halten: Pause'); }
 function pauseBeginnen() {
   if (PAUSE.an || MP.on || LERN.an || START.an || REVP.open) return; const lief = mission && !mission.ok;
   clearTimeout(nextT); serieRiss(); RADIO.id++; try { speechSynthesis.cancel(); } catch (e) { }
@@ -3314,11 +3316,11 @@ function pauseBeginnen() {
   pauseSetzen(true); pauseText(); updateHint(true); toast(lief ? 'Einsatz abgebrochen, Pause' : 'Pause');
 }
 function pauseEnden() { if (!PAUSE.an) return; pauseSetzen(false); toast('Weiter geht es'); $('msg').textContent = 'Warte auf Einsatz …'; newMission(); }
-function xTaste() {   // Kampagne: antippen erklärt, halten pausiert; im Debug-Modus überspringt Antippen weiterhin
+function xTaste() {   // Kampagne: antippen überspringt (beim Loslassen, siehe xLos), halten pausiert
   if (PAUSE.an) { pauseEnden(); return; }
-  clearTimeout(PAUSE.t); PAUSE.t = setTimeout(() => { PAUSE.t = 0; if (!menuOpen && !mapOpen) pauseBeginnen(); }, PAUSE.HALTEN); if (!DEBUG.an) toast('Gedrückt halten: Einsatz abbrechen und Pause');
+  clearTimeout(PAUSE.t); PAUSE.t = setTimeout(() => { PAUSE.t = 0; if (!menuOpen && !mapOpen) pauseBeginnen(); }, PAUSE.HALTEN);
 }
-function xLos() { if (!PAUSE.t) return; clearTimeout(PAUSE.t); PAUSE.t = 0; if (DEBUG.an && !PAUSE.an && mission && !menuOpen) { serieRiss(); toast('Neuer Einsatz'); newMission(); } }
+function xLos() { if (!PAUSE.t) return; clearTimeout(PAUSE.t); PAUSE.t = 0; if (!PAUSE.an && mission && !menuOpen && !mapOpen && !WR.an) { serieRiss(); toast('Neuer Einsatz'); newMission(); } }
 function serieRiss() {   // Errungenschaft Ortskenntnisse: Karte, Hilfe, Teleport oder Überspringen auf dem Weg zum Einsatz beendet die Serie
   const m = mission; if (!m || m.ok || m.riss || m.kind !== 'deliver') return; m.riss = true; ERFOLGE.riss();
 }
@@ -3416,11 +3418,12 @@ function makeFigure(o) {   // Blickrichtung -z
     boxG(0.46, 0.04, 0.05, 0, 1.47, 0.0, UNI.vest));
   if (uni) uniRumpf(o, g, UX, figMat); else add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
-  const hp = [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
-  if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
+  const hp = o.fig ? figKopf(o, head, UX, figMat) : [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
+  if (o.fig) ;   // Haare und Gesicht sind schon dabei
+  else if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
   else if (o.hs) hp.push(...hairGeo(o.helm && o.hs === 'bun' ? { ...o, hs: 'short' } : o));
   else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
-  if (o.muetze) hp.push(...uniMuetze(UX, head)); else if (o.helm) hp.push(...uniHelm(UX));
+  if (o.muetze) { const n = head.children.length, l = uniMuetze(UX, head); hp.push(...(o.fig ? muetzeHoch(l, head.children.slice(n)) : l)); } else if (o.helm) hp.push(...uniHelm(UX));
   if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
   add(merge(hp), head);
   if (o.officer && !uni) schulterklappen(o, g, UX, figMat);
@@ -4797,7 +4800,8 @@ function touchUI() {
   $('thb').addEventListener('contextmenu', e => e.preventDefault());
   // v9z12 (Nutzer 20.12.): Knoepfe auch druecken, waehrend ein anderer Finger Gas gibt oder lenkt. Mit einem zweiten Finger
   // loesen Android und iOS kein 'click' aus, deshalb schon beim Aufsetzen (pointerdown) ausloesen.
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('tX').addEventListener(n, () => xLos());
+  $('tX').addEventListener('pointerup', () => xLos());
+  for (const n of ['pointercancel', 'lostpointercapture', 'pointerleave']) $('tX').addEventListener(n, () => { clearTimeout(PAUSE.t); PAUSE.t = 0; });
   for (const b of document.querySelectorAll('#tc [data-a]')) {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (b.dataset.a === 'Menu') { if (W && $('start').style.display === 'none') openMenu(!menuOpen); } else onKey({ code: b.dataset.a, preventDefault() { } }); });
     b.addEventListener('click', e => e.preventDefault());
@@ -4816,7 +4820,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { FAHND, get score() { return score; }, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4843,6 +4847,7 @@ function loop(t) {
   updateSignals(NOW);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
   if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); FAHND.bild(dt); updatePigeons(dt, st.x, st.z); SZ.bild(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
+  if (SCHILDER.schritt(GFX.lite ? 1.5 : 2.5)) shopT = Math.min(shopT, 0.1), hnrT = Math.min(hnrT, 0.1);
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -4862,7 +4867,7 @@ function loop(t) {
     $('spd').classList.toggle('over', !!lim && !siren && kmh > lim + 5);
   }
   // v9z2: bei offener Karte/Menue steht das Spiel; das letzte Bild bleibt stehen (schont Handy-Akku, Karte reagiert flotter)
-  if (paused ? !loop.frozen : START.zeichnen(t)) renderer.render(scene, camera);   // Startbild: erst wenn die Stadt da ist, auf dem Handy mit halber Bildrate
+  if (FIGUR.offen ? false : paused ? !loop.frozen : START.zeichnen(t)) renderer.render(scene, camera);   // Startbild: erst wenn die Stadt da ist, auf dem Handy mit halber Bildrate
   if (!paused && !loop.frozen && GFX.lite && RES.mode === 'auto' && document.body.classList.contains('playing') && !document.hidden) resTick(rawDt, t);
   loop.frozen = paused;
   requestAnimationFrame(loop);
@@ -4918,7 +4923,7 @@ WR.init(G, {
   spaeter: f => { clearTimeout(nextT); nextT = setTimeout(f, 1500); }, stadtBild: () => { loop.frozen = false; updateCam(0, true); }
 });
 GRUPPE.init({ alle: () => WR.alle(), geholt: () => WR.geholt, egg: i => EGGS[i], wechsel: gruppenWechsel });
-LERNPC.init({ welt: () => W, gebiete: () => DIST, ton: audio });
+LERNPC.init({ welt: () => W, gebiete: () => DIST, ton: audio, teile: f => openDistMenu(true, f) });
 FAHND.init({
   scene, renderer, st, colored, merge, at, taperBox, SKIN, HAIR, modelle: () => CARMODELS, figur: () => PEDS.mesh, liste: a => a === 'w' ? TRAFFIC.cars : PEDS.list, masse: () => [CAR_HL, CAR_HW], touch: () => TOUCH_UI, ton: audio,
   aktiv: () => !START.an && !MP.on && !LERN.an && document.body.classList.contains('playing') && DIST.l.length > 0, verdeckt: () => REVP.open || menuOpen || mapOpen || distMenuOpen || WR.an || WR.wechsel,
@@ -4938,6 +4943,7 @@ SELTEN.init({ THREE, st, ACT, TYPES, figMat, boxG, merge, colored, at, CIVIL, OF
   imGebiet: (a, n) => { if (!distFiltered()) return true; if (n && !DIST.okStreet.has(n)) return false; const i = distAt(a[1], a[2]); return i >= 0 && DIST.on.has(i); } });
 SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, viertel: () => mission && mission.kind === 'deliver' ? viertelVon(mission) : '', ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
 { const w = AUSRUESTER.X.wechsel; AUSRUESTER.X.wechsel = () => { w(); aufsitzen(car.userData); }; }   // Umziehen auch auf dem Motorrad
+FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), farben: { top: UNI.top, pants: UNI.pants }, wechsel: () => { WR.umziehen(); aufsitzen(car.userData); } });
 
 (async () => {
   try {
@@ -4970,6 +4976,9 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
     }
   } catch (e) { }
   FRIESENRING.start(W, COLL);
+  PICASSO.start(W);
+  MUSEUM.start(W, COLL);
+  SCHILDER.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
@@ -4986,7 +4995,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
   else { const pm = W.streets.findIndex(s => s.n === 'Prinzipalmarkt'); if (pm >= 0) { const l = W.streets[pm].l[0]; st.x = l[1]; st.z = l[2]; st.h = Math.atan2(-(l[3] - l[1]), -(l[4] - l[2])); } else resetToRoad(); }
   updateTiles(st.x, st.z); updateCam(0, true);
   $('plog').textContent = `${W.streets.filter(s => !s.x).length} Straßen geladen. Bereit.`;
-  $('go').disabled = false; $('seinst').disabled = false; $('seinst').onclick = () => openMenu(true);
+  $('go').disabled = false; $('seinst').disabled = $('sfigur').disabled = false; $('seinst').onclick = () => openMenu(true);
   $('revok').addEventListener('click', e => { e.preventDefault(); closeReview(); });
   $('menubtn').addEventListener('click', e => { e.currentTarget.blur(); if (W && $('start').style.display === 'none') openMenu(!menuOpen); });
   $('dsel').onclick = () => openDistMenu(true);
@@ -4997,7 +5006,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
   };
   for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => lernModus(b.dataset.modus === 'lernen'));
   for (const id of ['gerf', 'xpf']) $(id).closest('.opt').classList.add('nurkamp'); $('gscode').closest('section').classList.add('nurkamp'); $('grestart').classList.add('nurkamp');
-  $('ghint').closest('.opt').classList.add('nurspiel'); $('gskip').classList.add('ueber');
+  $('ghint').closest('.opt').classList.add('nurspiel');
   $('gpause').onclick = () => { openMenu(false); if (PAUSE.an) pauseEnden(); else pauseBeginnen(); };
   MP.init(G);
   function dienstBeginn(mp) { startPlay();

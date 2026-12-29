@@ -6,6 +6,7 @@ import { DEBUG } from './debug.js';
 import { AUSRUESTER, SCHNITTE, arm as uniArm, bein as uniBein, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
 import { LERNPC } from './lernpc.js';   // Straßennamen lernen am rechten Schreibtisch (Nutzer 29.12.)
+import { FIGUR, SPIEGEL, koerper } from './figur.js';   // eigene Spielfigur und Spiegel (Nutzer 29.12.)
 import { FAHND } from './fahndung.js';   // Fahndungstafel (Nutzer 29.12.)
 import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -161,14 +162,15 @@ export const WR = {
     const glas = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.7), new THREE.MeshBasicMaterial({ color: '#9fc6e6', transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })); glas.rotation.y = PI / 2; glas.position.set(10.1, 1.85, 0.7); S.add(glas);
     B(4.4, 0.06, 0.45, 12.4, 0.98, 2.3, '#6b4f34'); B(4.4, 0.98, 0.08, 12.4, 0, 2.3, '#4d545b'); fest.push([10.2, 14.6, 2.05, 2.55, 0, 1.05]); for (const x of [12.45]) B(0.06, 2.3, 1.1, x, 0, 2.55, '#4d545b', { hart: 1 }); for (const z of [-1, -4, -7]) B(4.4, 0.01, 0.05, 12.4, 0.002, z, '#d9b52c'); B(4.4, 2.6, 0.3, 12.4, 0.1, -8.8, '#2c2f33');
     this.scheiben = [11.35].map(x => bild(scheibe(), 0.62, 0.93, x, 1.75, -8.3, 0, false)); B(0.03, 0.9, 0.03, 11.35, 2.2, -8.32, '#8b9198'); B(0.16, 0.05, 0.1, 14.2, 1.04, 2.3, '#8a6a3a'); SP.bauen(this, { S, B, bild, tafel, neu, schrift, schild, colored, merge, mat: this.mat }); this.blitz = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe9a0' })); this.blitz.visible = false; S.add(this.blitz);
+    SPIEGEL.bauen(this, B);
     const alles = new THREE.Mesh(merge(teile), this.mat); alles.castShadow = alles.receiveShadow = true; S.add(alles, new THREE.Mesh(merge(oben), this.mat), new THREE.Mesh(merge(licht), new THREE.MeshBasicMaterial({ color: '#fff' }))); this.teile = null;
     // eigene Figur
     this.umziehen();
   },
   umziehen() {   // eigene Figur und die Ärmel am Schießstand in der gewählten Kleidung
-    if (!this.raum) return; const alt = this.ich, o = { top: this.G.UNI.top, pants: this.G.UNI.pants, skin: '#f1c9a5', hair: '#4a3423', officer: true, cap: false, hs: 'short', ...AUSRUESTER.tracht() };
+    if (!this.raum) return; const alt = this.ich, o = { top: this.G.UNI.top, pants: this.G.UNI.pants, skin: '#f1c9a5', hair: '#4a3423', officer: true, cap: false, ...AUSRUESTER.tracht(), ...FIGUR.o() };
     this.ich = this.figur(o); if (alt) { this.ich.position.copy(alt.position); this.ich.rotation.copy(alt.rotation); this.ich.visible = alt.visible; alt.removeFromParent(); alt.traverse(m => m.geometry && m.geometry.dispose()); }
-    const c = SP.haende && SP.haende.geometry.attributes.color; if (c && c.count === 96) { const f = new THREE.Color(unterarm(o, o.skin) || o.top); for (let i = 48; i < 96; i++) c.setXYZ(i, f.r, f.g, f.b); c.needsUpdate = true; }   // die letzten zwei Quader sind die Unterarme
+    const c = SP.haende && SP.haende.geometry.attributes.color; if (c && c.count === 96) { const f = new THREE.Color(unterarm(o, o.skin) || o.top), hd = new THREE.Color(o.skin); for (let i = 0; i < 48; i++) { const k = i < 24 ? 1 : 0.9; c.setXYZ(i, hd.r * k, hd.g * k, hd.b * k); } for (let i = 48; i < 96; i++) c.setXYZ(i, f.r, f.g, f.b); c.needsUpdate = true; }   // die letzten zwei Quader sind die Unterarme
   },
   karte() {   // Innenstadt und Umgebung, 5,6 km breit
     const W = this.G.welt(), k = 1024 / 5600; return tafel(1024, 538, (c, w, h) => { c.fillStyle = '#eef0e6'; c.fillRect(0, 0, w, h); c.lineCap = c.lineJoin = 'round';
@@ -180,7 +182,7 @@ export const WR = {
   vorFahndung() { return this.x > -9.2 && this.x < -5.5 && this.z > 4.9 && Math.abs(dreh(this.h, PI)) < 1; },   // vor der Fahndungstafel an der Südwand, Blick zu ihr
   malErfolge() { neu(this.erfolge, (c, w, h) => ERFOLGE.tafel(c, w, h, schrift)); },
   vorBoard() { return this.x > -2 && this.x < 2.4 && this.z < -4.9; },
-  belegt() { return this.pcT != null || this.zu() || ERFOLGE.offen || GRUPPE.offen || FAHND.offen; },   // irgendein Menü offen
+  belegt() { return FAHND.offen || this.pcT != null || this.zu() || ERFOLGE.offen || GRUPPE.offen || FIGUR.offen; },   // irgendein Menü offen
   malTafel() { neu(this.tafel, (c, w, h) => GRUPPE.tafel(c, w, h, schrift, umbruch)); },
   kopf() { $('wrkopf').children[1].textContent = GRUPPE.nr < 0 ? 'Noch keine Dienstgruppe freigeschaltet' : `${GRUPPE.name()}: ${GRUPPE.frei().length} von ${GRUPPE.leute().length} Special Kollegen`; },
   neuBesetzen() { if (!this.an || !this.raum) return; this.redet = this.wer = null; this.besetzen(); this.kopf(); },   // andere Dienstgruppe gewählt
@@ -203,6 +205,7 @@ export const WR = {
     u.legs.forEach((b, i) => { const s = i ? 1 : -1; b.children[0].geometry.dispose(); b.remove(b.children[0]); const l = [q(0.15, 0.46, 0.16, 0, -0.21, 0, o.pants)]; if (o.officer) { l.push(q(0.008, 0.44, 0.014, s * 0.077, -0.22, 0, '#dfe4ea')); if (i) l.push(q(0.05, 0.2, 0.085, 0.1, -0.2, 0, '#0b0c0e')); } netz(l, b);
       const k = new THREE.Group(); k.position.y = -0.43; b.add(k); netz([q(0.14, 0.44, 0.15, 0, -0.2, 0, o.pants), q(0.15, 0.08, 0.27, 0, -0.43, -0.05, o.officer ? '#0e0f12' : '#3a3a3a')], k); u.knie.push(k); });
     if (o.kleid === 'moto') u.legs.forEach((b, i) => { const k = u.knie[i]; for (const p of [b, k]) for (const m of [...p.children]) if (m.isMesh) { m.geometry.dispose(); p.remove(m); } uniBein(o, i ? 1 : -1, b, X, this.mat, k); });
+    if (o.fig) koerper(g, o);   // Größe und Statur samt Kleidung
     u.ziel = [new THREE.Vector3(-0.32, 0.92, -0.06), new THREE.Vector3(0.32, 0.92, -0.06)]; this.raum.add(g); return g;
   },
   arm(g, i, ziel, dt, v = 11) {   // Hand zum Ziel (Figurkoordinaten) führen: Zwei-Gelenk-Kette, Ellbogen zeigt nach hinten unten
@@ -275,7 +278,7 @@ export const WR = {
   },
   zu() { return !!(this.haendler && this.haendler.offen) || AUSRUESTER.offen; },   // Menü des Autohändlers offen
   ansprechen() {
-    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (!this.wer && this.vorFahndung()) { FAHND.oeffnen(); return; } if (this.vorPc()) { this.setzen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
+    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (!this.wer && this.vorFahndung()) { FAHND.oeffnen(); return; } if (this.vorPc()) { this.setzen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (p === SPIEGEL) { FIGUR.oeffnen(); return; } if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
@@ -292,24 +295,24 @@ export const WR = {
       const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), wx = (cy * ix - sy * iz) * f, wz = (-sy * ix - cy * iz) * f, q = 1 - Math.exp(-dt * 12); this.vx += (wx - this.vx) * q; this.vz += (wz - this.vz) * q; const ax = this.x, az = this.z; this.x += this.vx * dt; this.z += this.vz * dt; this.schieben();
       const v = Math.hypot(this.x - ax, this.z - az) / dt, geht = v > 0.25; if (l > 0.05) this.h += klemm(dreh(this.h, Math.atan2(-wx, -wz)), -dt * 10, dt * 10); if (!this.zieh && iz >= 0 && Math.abs(ix) > 0.05) this.yaw -= ix * dt * 1.25;   // seitlich gehen schwenkt die Kamera mit
       const g0 = this.gang; this.gang += dt * (geht ? 3.2 + v * 1.9 : 0); if (geht && Math.floor(g0 / PI) !== Math.floor(this.gang / PI)) this.ton('schritt', this.x, this.z, 0.35);
-      const g = this.ich, u = g.userData; g.position.set(this.x, geht ? Math.abs(Math.cos(this.gang)) * 0.025 : 0, this.z); g.rotation.set(0, this.h, 0); this.beine(g, geht ? 'gang' : '', this.gang); for (const i of [0, 1]) { const s = geht ? Math.sin(this.gang + (i ? 0 : PI)) : 0; this.arm(g, i, _x.clone().set((i ? 1 : -1) * 0.31, 0.93 + Math.abs(s) * 0.05, -0.08 + s * 0.2), dt, 14); }
+      const g = this.ich, u = g.userData; g.position.set(this.x, geht ? Math.abs(Math.cos(this.gang)) * 0.025 : 0, this.z); g.rotation.set(0, this.h, 0); this.beine(g, geht ? 'gang' : '', this.gang); for (const i of [0, 1]) { const s = geht ? Math.sin(this.gang + (i ? 0 : PI)) : 0; this.arm(g, i, _x.clone().set((i ? 1 : -1) * (u.handX || 0.31), 0.93 + Math.abs(s) * 0.05, -0.08 + s * 0.2), dt, 14); }
       if (this.pcT != null) this.amPc(dt); for (const p of this.da) this.kollege(p, dt, t); const s = 1 + 0.06 * Math.sin(t / 220); this.kreis.scale.set(s, s, 1);
       const da = Math.hypot(this.x - AUS[0], this.z - AUS[1]); if (da > 1.3) this.tuer = true; if (this.tuer && da < 0.72 && !this.wechsel) this.raus();
     }
     // nächste ansprechbare Person: nah und nicht durch die Wand
-    let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if ((p.x > 10.1) !== (this.x > 10.1)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = SP.zone(this.x, this.z) ? null : w;
+    let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if ((p.x > 10.1) !== (this.x > 10.1)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = SP.zone(this.x, this.z) ? null : SPIEGEL.vor(this) ? SPIEGEL : w;
     // Kamera hinter der Figur, vor Wänden und Möbeln näher heran; C = eigene Augen
-    const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55;
+    const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55 * klemm(FIGUR.f.cm / 176, 0.92, 1.1);
     if (SP.an) { SP.bild(dt, c); this.ich.visible = false; }
-    else if (this.augen) { c.position.set(this.x, 1.66, this.z); c.lookAt(this.x - bx, 1.66 - sp, this.z - bz); this.ich.visible = false; }
+    else if (this.augen) { c.position.set(this.x, FIGUR.auge, this.z); c.lookAt(this.x - bx, FIGUR.auge - sp, this.z - bz); this.ich.visible = false; }
     else { this.nah = (this.nah || 0) + ((this.redet || this.belegt() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q, rz = -Math.sin(this.yaw) * q, ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
       let d = 0; for (; d < max; d += 0.1) if (!this.frei(...ort(d))) break; d = Math.max(0, d - 0.1); this.weit = d < this.weit ? d : this.weit + (d - this.weit) * Math.min(1, dt * 4); const o = ort(this.weit); c.position.set(...o); c.lookAt(o[0] - bx * 2, o[1] - sp * 2, o[2] - bz * 2); this.ich.visible = this.weit > 0.75; }
     if (this.pcT != null) { const q = sanft(this.pcT), [p, r] = this.pcVon; c.position.set(-1.9, 1.16, -0.72); c.lookAt(-1.9, 1.05, -1.395); c.position.lerpVectors(p, _a.copy(c.position), q); c.quaternion.slerpQuaternions(r, c.quaternion.clone(), q); this.ich.visible = this.pcT < 0.5; }
-    this.licht.castShadow = G.sun.castShadow; c.updateMatrixWorld(); G.renderer.render(this.raum, c); this.anzeige(touch);
+    this.licht.castShadow = G.sun.castShadow; c.updateMatrixWorld(); if (!FIGUR.offen) { if (!SP.an) SPIEGEL.zeichnen(this, G.renderer, c); G.renderer.render(this.raum, c); } this.anzeige(touch);
   },
   anzeige(touch) {
     const n = $('wrname'), b = $('wrf'), p = this.redet, w = this.wer; if (p) { _a.set(p.x, (p.akt === 'sitz' ? 1.42 : 1.95 * p.g.scale.y + (p.g.scale.y > 1.2 ? -0.25 : 0.06)), p.z).project(this.cam); n.style.display = _a.z < 1 ? 'block' : 'none'; n.style.left = klemm((_a.x + 1) / 2 * innerWidth, 70, innerWidth - 70) + 'px'; n.style.top = klemm((1 - _a.y) / 2 * innerHeight, 70, innerHeight * 0.7) + 'px'; } else n.style.display = 'none';
-    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), fa = !w && this.vorFahndung(), pc = !al && this.vorPc(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || fa || al || pc) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : fa ? 'Fahndungen ansehen' : al ? 'Album' : pc ? 'An den PC setzen' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
+    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), fa = !w && this.vorFahndung(), pc = !al && this.vorPc(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || fa || al || pc) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : fa ? 'Fahndungen ansehen' : al ? 'Album' : pc ? 'An den PC setzen' : bo ? 'Errungenschaften' : w.text ? w.text : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
   taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
