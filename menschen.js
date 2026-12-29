@@ -1,7 +1,7 @@
 // Alle anderen Leute im Spiel aus den Bauteilen der eigenen Figur (Nutzer 29.12.): Passanten, Radfahrer, Leute der Zufallsszenen und Gesuchte als Menge
 // (je Bauteil ein InstancedMesh), Kollegen und Beteiligte an Einsätzen als einzelne Figuren (figAus für makeFigure). Kein Gesicht außer Brauen und Schminke.
 import * as THREE from 'three';
-import { mitStufe, formen, haare, bart, kopfnetz, druecken, profil, linie, tiefe, zuege, normiert, VORGABE } from './figur.js';
+import { mitStufe, formen, haare, bart, kopfnetz, druecken, tiefe, zuege, normiert, VORGABE } from './figur.js';
 const PI = Math.PI, M4 = THREE.Matrix4, mix = (a, b, k) => a + (b - a) * k, W = '#ffffff';
 const zahl = c => c && c.isColor ? c.getHex() : new THREE.Color(c || 0).getHex();
 function streuung(...l) { let h = 2166136261; for (const x of l) h = Math.imul(h ^ x, 16777619); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 12; return n => { h = Math.imul(h ^ (h >>> 13), 0x297a2d39); h ^= h >>> 16; return (h >>> 0) % n; }; }
@@ -23,24 +23,21 @@ export function figAus(o) {   // Angaben von makeFigure (skin, hair, hs, beard, 
 }
 
 // ---------------------------------------------------------- Bauteile der Menge: wenige Dreiecke, alles weiß, die Farbe kommt je Person
-function ringe(R, n, hoch = 3) {   // R: [y, halbe Breite, vorn, hinten, z, Helligkeit] von oben nach unten, Querschnitt gerundet
-  const P = [], C = [], I = [], m = R.length; R.forEach(([y, a, v, h, z = 0, f = 1]) => { for (let j = 0; j < n; j++) { const w = 2 * PI * (j + 0.5) / n, s = Math.sin(w), c = -Math.cos(w), e = (Math.abs(s) ** hoch + Math.abs(c) ** hoch) ** (-1 / hoch); P.push(s * e * a, y, z + c * e * (c < 0 ? v : h)); C.push(f, f, f); } });
-  for (let i = 0; i < m - 1; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n; I.push(a, b, a + n, b, b + n, a + n); }
-  for (const [i, um] of [[0, 0], [m - 1, 1]]) { const [y, , v, h, z = 0, f = 1] = R[i], k = P.length / 3; P.push(0, y, z + (h - v) / 2); C.push(f, f, f); for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n; um ? I.push(k, a, b) : I.push(k, b, a); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+function kasten(R) {   // Kästen übereinander wie bei den alten Passanten; R: [y, halbe Breite, vorn, hinten, z, Helligkeit] von oben nach unten
+  const P = [], C = [], n = R.length, e = R.map(([y, a, v, h, z = 0]) => [[-a, y, z - v], [a, y, z - v], [a, y, z + h], [-a, y, z + h]]), viereck = (a, b, c, d, f) => { for (const q of [a, b, c, a, c, d]) { P.push(...q); C.push(f, f, f); } };
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < 4; j++) viereck(e[i][j], e[i][(j + 1) % 4], e[i + 1][(j + 1) % 4], e[i + 1][j], R[i + 1][5] || 1); viereck(e[0][3], e[0][2], e[0][1], e[0][0], R[0][5] || 1); viereck(...e[n - 1], R[n - 1][5] || 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
 }
-const ARM = [[0.02, 0.4], [-0.012, 0.8], [-0.06, 1.0], [-0.17, 1.0], [-0.29, 0.94], [-0.42, 0.92], [-0.53, 0.86]], BEIN = [[0.03, 1.0], [-0.2, 1.02], [-0.42, 0.94], [-0.6, 0.92], [-0.79, 0.82]];
-const arm = (l, ab, k) => ringe(l.map(([y, f]) => [y - ab, 0.063 * f * k, 0.068 * f * k, 0.068 * f * k]), 8, 2.5), bein = (l, ab) => ringe(l.map(([y, f]) => [y - ab, 0.075 * f, 0.08 * f, 0.08 * f]), 8, 2.7);
 const MATT = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const MENGE = {
   l: {}, T: null, X: null, n: 104,
   init(X) {   // X: { scene, colored, merge }
     if (this.T) return; this.X = X; const { colored: c } = X, merge = l => X.merge(l.map(g => g.index ? g.toNonIndexed() : g)), T = this.T = {}, G = this.G = {}, haus = l => merge(l.map(([g, f]) => c(g, f)));
     mitStufe(2, () => {
-      for (const g of [0, 1]) { const f = { ...VORGABE, g, st: -5, mu: 10 }, p = profil(f), F = formen(f), br = y => 0.21 * linie(p.breite, y) * (y > 1.4 ? 0.95 : 1), Z = [1.5, 1.482, 1.45, 1.4, 1.3, 1.2, 1.1, 1.0, 0.95, 0.94, 0.9];
-        G['rumpf' + g] = ringe(Z.map((y, i) => [y - (i > 1 && i < 4 ? 0.012 : 0), i === 0 ? 0.075 : i === 1 ? 0.13 : br(y), 0.12 * linie(p.vorn, y) * [0.55, 0.78][i] || 0.12 * linie(p.vorn, y), 0.12 * linie(p.hinten, y) * [0.55, 0.78][i] || 0.12 * linie(p.hinten, y), 0, i === 0 || i > 8 ? 0.78 : 1]), 12);
-        const o = (x, k) => new THREE.SphereGeometry(0.026, 6, 4).scale(0.5, 1, 0.72).translate(x, -0.004, 0.008), hals = new THREE.CylinderGeometry(0.05, 0.053, 0.13, 8, 1, true).translate(0, 1.53, 0);
-        G['kopf' + g] = haus([[normiert(merge([kopfnetz(F), o(-0.114), o(0.114)].map(q => c(q, W)))), W], [hals, W]]); }
+      for (const g of [0, 1]) { const f = { ...VORGABE, g }, F = formen(f), b = g ? 0.94 : 1;
+        G['rumpf' + g] = merge([kasten([[1.5, 0.2 * b, 0.11, 0.11], [1.44, 0.2 * b, 0.11, 0.11]]), kasten([[1.485, 0.21 * b, 0.115, 0.115], [0.92, 0.165 * b, 0.1, 0.1]])]);
+        const hals = new THREE.CylinderGeometry(0.05, 0.053, 0.13, 8, 1, true).translate(0, 1.53, 0);
+        G['kopf' + g] = haus([[normiert(merge([kopfnetz(F)].map(q => c(q, W)))), W], [hals, W]]); }
       const fr = (g, hs, art = '') => { const f = { ...VORGABE, g, hs, haarC: W, hautC: W, stopC: '#d2cdc8', brauen: g ? 2 : 1 }, F = formen(f), l = haare(f, F, { ...tiefe({ fig: f }), art }); if (art) for (const q of l) druecken(q[0], art); return haus([...l, ...zuege(f, F)].map(([q, k]) => [normiert(q), k])); };
       for (const hs of TYPEN) G['h' + hs] = fr([...KURZ, 23].includes(hs) ? 0 : 1, hs); G.hk = fr(0, 2, 'muetze'); G.hl = fr(1, 16, 'muetze');
       const b = nr => { const f = { ...VORGABE, bart: nr, bartC: W, haarC: W }; return haus(bart(f, formen(f)).map(([q, k]) => [normiert(q), k])); }; G.schnurr = b(2); G.vollbart = b(9);
@@ -48,13 +45,15 @@ export const MENGE = {
     });
     const kugel = (r, n, m, t = PI) => new THREE.SphereGeometry(r, n, m, 0, 2 * PI, 0, t);   // ab 45 m genügen einfache Köpfe
     G.kopfw = haus([[normiert(kugel(0.118, 8, 6).scale(0.95, 1.06, 1).translate(0, -0.006, 0)), W], [new THREE.CylinderGeometry(0.05, 0.053, 0.13, 5, 1, true).translate(0, 1.53, 0), W]]); G.hwk = haus([[normiert(kugel(0.13, 8, 5, PI * 0.56).rotateX(0.35).translate(0, 0.006, 0.004)), W]]); G.hwl = haus([[normiert(kugel(0.13, 8, 5, PI * 0.56).rotateX(0.35).translate(0, 0.006, 0.004)), W], [normiert(new THREE.CylinderGeometry(0.1, 0.11, 0.26, 7, 1, true, -PI / 2, PI).translate(0, -0.1, 0.03)), W]]);
-    G.hand = ringe([[-0.25, 0.8], [-0.275, 1.02], [-0.32, 1.0], [-0.352, 0.7], [-0.362, 0.35]].map(([y, f]) => [y, 0.052 * f, 0.055 * f, 0.055 * f]), 6, 2.4);
-    G.huefte = ringe([[0.97, 1], [0.9, 1], [0.84, 0.97], [0.8, 0.8]].map(([y, k]) => [y, 0.175 * k, 0.112 * k, 0.116 * k]), 10);
-    const schuh = ab => { const g = ringe([[-0.785, 0.055, 0.075, 0.075, 0], [-0.81, 0.072, 0.1, 0.1, -0.02], [-0.835, 0.075, 0.135, 0.132, -0.05], [-0.88, 0.076, 0.138, 0.134, -0.05]].map(q => [q[0] - ab, ...q.slice(1), 0.24]), 8, 2.6); return g; };
-    G.schuh = schuh(0); G.bein = merge([bein(BEIN, 0), schuh(0)]); G.ober = bein([[0.03, 1], [-0.2, 1.02], [-0.42, 0.95], [-0.47, 0.7]], 0); G.unter = merge([bein([[-0.385, 0.75], [-0.43, 0.945], [-0.6, 0.92], [-0.79, 0.82]], -0.44), schuh(-0.44)]);
-    G.arm = arm(ARM, 0, 1); G.oarm = arm([...ARM.slice(0, 5), [-0.325, 0.7]], 0, 1); G.uarm = arm([[-0.25, 0.7], [-0.29, 0.945], [-0.42, 0.92], [-0.55, 0.86]], -0.29, 1);
-    G.fahrer = {}; for (const g of [0, 1]) { const o = [G['rumpf' + g].clone().translate(0, -0.92, 0).rotateX(-0.28).translate(0, 1.0, 0.13)]; for (const s of [-1, 1]) o.push(ringe([[0.03, 0.45], [0, 0.9], [-0.06, 1], [-0.28, 0.92], [-0.52, 0.85]].map(([y, f]) => [y, 0.06 * f, 0.063 * f, 0.063 * f]), 7, 2.5).rotateX(0.98).translate(s * 0.235, 1.51, -0.01)); G.fahrer[g] = merge(o); }
-    G.fahrerhand = merge([-1, 1].map(s => G.hand.clone().translate(0, -0.27, 0).rotateX(0.98).translate(s * 0.235, 1.51, -0.01)));
+    // Maße der alten Passanten; Gelenke: Hüfte 0,88, Schulter 1,44, Knie 0,44 und Ellbogen 0,29 darunter
+    G.hand = kasten([[-0.285, 0.0375, 0.04, 0.04], [-0.375, 0.0375, 0.04, 0.04]]); G.huefte = kasten([[0.97, 0.16, 0.1, 0.1], [0.8, 0.17, 0.11, 0.11]]);
+    const bein = (a, b, ab = 0) => { const q = y => { const k = -y / 0.86; return [y + ab, mix(0.0775, 0.06, k), mix(0.085, 0.065, k), mix(0.085, 0.065, k)]; }; return kasten([q(a), q(b)]); }, arm = (a, b, ab = 0) => { const q = y => { const k = -y / 0.58; return [y + ab, mix(0.055, 0.0425, k), mix(0.06, 0.045, k), mix(0.06, 0.045, k)]; }; return kasten([q(a), q(b)]); };
+    const schuh = ab => kasten([[-0.8 + ab, 0.065, 0.185, 0.085, 0, 0.24], [-0.88 + ab, 0.065, 0.185, 0.085, 0, 0.24]]);
+    G.schuh = schuh(0); G.bein = merge([bein(0, -0.86), schuh(0)]); G.ober = bein(0, -0.47); G.unter = merge([bein(-0.4, -0.86, 0.44), schuh(0.44)]);
+    G.arm = arm(0.02, -0.58); G.oarm = arm(0.02, -0.32); G.uarm = arm(-0.26, -0.58, 0.29);
+    const lenk = q => [-1, 1].map(s => q.clone().rotateX(0.98).translate(s * 0.235, 1.51, -0.01)), lang = arm(0.02, -0.55); G.fahrer = {};
+    for (const g of [0, 1]) G.fahrer[g] = merge([G['rumpf' + g].clone().translate(0, -0.92, 0).rotateX(-0.28).translate(0, 1.0, 0.13), ...lenk(lang)]);
+    G.fahrerhand = merge(lenk(G.hand.clone().translate(0, -0.27, 0)));
     for (const k of ['rumpf0', 'rumpf1', 'kopf0', 'kopf1', 'kopfw', 'hand', 'schnurr', 'lippen', 'hwk', 'hwl', ...TYPEN.map(q => 'h' + q), 'hk', 'hl']) T[k] = this.netz(G[k], this.n * (k === 'hand' ? 2 : 1)); T.f0 = this.netz(G.fahrer[0], 24); T.f1 = this.netz(G.fahrer[1], 24); T.fh = this.netz(G.fahrerhand, 24);
     this.lipp = LIPPENROT.map(q => new THREE.Color(q));
   },
