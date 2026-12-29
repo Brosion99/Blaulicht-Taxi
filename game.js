@@ -12,12 +12,14 @@ import { KLEIDER } from './uniformen.js';   // Kleidung der Mitspieler auf dem M
 import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
+import { SELTEN, LISTE as SELTENE, TRANSPORT2 } from './einsaetze.js'; // seltene Einsätze und Entfernung „Zufall“ (Nutzer 29.12.)
+import { bauModelle, variante } from './npcautos.js';   // NPC-Autos nach echten Modellen (Nutzer 29.12.)
 import { DEBUG } from './debug.js';         // Debug-Modus hinter Passwort (Nutzer 27.12.)
 import { START } from './startbild.js';     // 3D-Startbildschirm am Prinzipalmarkt (Nutzer 24.12.)
 
 {
 const $ = id => document.getElementById(id);
-const DIFF = [[250, 1100], [800, 2500], [1800, 5500]];
+const DIFF = [[250, 1100], [800, 2500], [1800, 5500], [250, 5500]];   // 3 = Zufall: SELTEN.zufall() sucht das Ziel aus, die Spanne gilt nur als Rückfall
 let diff = 1;
 try { const d = localStorage.getItem('sm_diff'); if (d !== null && DIFF[+d]) diff = +d; } catch (e) { }
 for (const x of $('diff').children) x.setAttribute('aria-pressed', +x.dataset.d === diff);
@@ -870,75 +872,12 @@ function merge(list) {
 const at = (g, x, y, z, ry = 0, rx = 0, rz = 0) => { g.rotateX(rx); g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
 
 // ------------------------------------------------------------ Fremdverkehr (Pkw), ohne Kollision
-// Modelle: Fahrtrichtung -z, Laenge entlang z. Karosserie (eingefaerbt je Fahrzeug) + Details (Glas, Raeder, Leuchten)
-// v9z15 (Nutzer 21.12.: NPC-Autos verbessern, Low-Poly): Unterbau mit Radlaeufen (lackiert), eingezogene Fahrgastzelle mit Scheiben,
-// Dach und Saeulen in Wagenfarbe, Raeder mit Felgen, Stossfaenger, Kuehlergrill, Scheinwerfer, Rueckleuchten, Spiegel, Kennzeichen.
-// o: L Laenge, W Breite, H Dachhoehe, hb Gurtlinie, hf Haubenvorderkante, ht Heckhoehe, rg [Heckscheibe unten, oben] (Anteil von hinten),
-// ws [Windschutzscheibe oben, unten], ax [Hinterachse, Vorderachse], r Radradius, c Bodenfreiheit, ti Einzug der Zelle oben
-function carModel(o) {
-  const { L, W, H, hb, hf, ht, rg, ws, ax, r, c = 0.17, ti = 0.13, boxy } = o;
-  const PAINTV = '#ffffff', GL = '#1b232d', Z = l => L / 2 - l * L;   // Anteil von hinten -> z (Front bei -z)
-  // Unterbau: Seitenprofil mit Radlaeufen, extrudiert
-  const sh = new THREE.Shape(), ar = r + 0.06, pts = [];
-  pts.push([0, c + 0.1], [0, ht - 0.06], [0.02 * L, ht], [rg[0] * L, hb], [ws[1] * L, hb], [0.96 * L, hf], [L, hf - 0.1], [L, c + 0.12], [0.985 * L, c]);
-  for (const a of [ax[1], ax[0]]) { const cx = a * L; pts.push([cx + ar, c]); for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI; pts.push([cx + Math.cos(t) * ar, r + Math.sin(t) * ar]); } pts.push([cx - ar, c]); }
-  pts.push([0.015 * L, c]);
-  pts.forEach(([l, h], i) => i ? sh.lineTo(l, h) : sh.moveTo(l, h));
-  const lower = new THREE.ExtrudeGeometry(sh, { depth: W - 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 1 });
-  lower.translate(0, 0, -(W - 0.1) / 2); lower.rotateY(Math.PI / 2); lower.translate(0, 0, L / 2);
-  // Fahrgastzelle: Umriss (Heckscheibe unten -> oben -> Dach -> Windschutzscheibe -> unten), nach oben eingezogen
-  const gl = [[rg[0], hb], [rg[1], H], [ws[0], H], [ws[1], hb]], half = h => W / 2 - 0.03 - (ti - 0.03) * (h - hb) / (H - hb);
-  const P = [], C = [], tri = (a, b, d, col) => { for (const q of [a, b, d]) P.push(...q); const cc = new THREE.Color(col); for (let k = 0; k < 3; k++) C.push(cc.r, cc.g, cc.b); };
-  const V = ([l, h], s) => [s * half(h), h, Z(l)];
-  for (let i = 0; i < 4; i++) {   // Band: Heckscheibe, Dach, Windschutzscheibe, Boden (unsichtbar)
-    const a = gl[i], b = gl[(i + 1) % 4]; if (i === 3) continue;
-    const col = i === 1 ? PAINTV : GL;
-    tri(V(a, -1), V(b, -1), V(b, 1), col); tri(V(a, -1), V(b, 1), V(a, 1), col);
-  }
-  for (const s of [-1, 1]) {   // Seitenscheiben
-    const q = gl.map(p => V(p, s)); if (s > 0) { tri(q[0], q[1], q[2], GL); tri(q[0], q[2], q[3], GL); } else { tri(q[0], q[2], q[1], GL); tri(q[0], q[3], q[2], GL); }
-  }
-  const cab = new THREE.BufferGeometry(); cab.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cab.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); cab.computeVertexNormals();
-  // Saeulen in Wagenfarbe (B-Saeule, bei Kombi/SUV/Kompakt breite C-Saeule)
-  const pill = [];
-  for (const [lf, wdt] of [[Math.max(rg[1] + 0.12, ws[1] - 1.1 / L), 0.09], ...(o.cp ? [[o.cp, o.cpw || 0.18]] : [])]) for (const s of [-1, 1]) {
-    const h0 = hb + 0.01, h1 = H - 0.01, g = new THREE.BufferGeometry(), x0 = s * (half(h0) + 0.008), x1 = s * (half(h1) + 0.008), z0 = Z(lf) - wdt / 2, z1 = Z(lf) + wdt / 2;
-    const pp = [x0, h0, z0, x1, h1, z0, x1, h1, z1, x0, h0, z0, x1, h1, z1, x0, h0, z1]; if (s < 0) { for (let k = 0; k < 18; k += 9) { const t = pp.slice(k + 3, k + 6); pp.splice(k + 3, 3, ...pp.slice(k + 6, k + 9)); pp.splice(k + 6, 3, ...t); } }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.computeVertexNormals(); pill.push(colored(g, PAINTV));
-  }
-  const ctr = new THREE.Vector3(0, (hb + H) / 2, Z((rg[0] + ws[1]) / 2));
-  for (const g of [cab, ...pill]) {   // Dreiecke nach aussen drehen
-    const A = g.attributes.position.array, a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3();
-    for (let i = 0; i < A.length; i += 9) { a.fromArray(A, i); b.fromArray(A, i + 3); d.fromArray(A, i + 6); n.subVectors(b, a).cross(d.clone().sub(a));
-      const m = a.clone().add(b).add(d).multiplyScalar(1 / 3).sub(ctr); if (n.dot(m) < 0) for (let k = 0; k < 3; k++) { const t = A[i + 3 + k]; A[i + 3 + k] = A[i + 6 + k]; A[i + 6 + k] = t; } }
-    g.computeVertexNormals();
-  }
-  const body = merge([colored(lower, PAINTV), cab, ...pill]);
-  // Anbauteile ohne Lack
-  const det = [];
-  const tyre = new THREE.CylinderGeometry(r, r, 0.21, 14); tyre.rotateZ(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.215, 10); rim.rotateZ(Math.PI / 2);
-  for (const sx of [-1, 1]) for (const a of ax) { det.push(colored(at(tyre.clone(), sx * (W / 2 - 0.12), r, Z(a)), '#141518')); det.push(colored(at(rim.clone(), sx * (W / 2 - 0.115), r, Z(a)), o.rim || '#a7adb4')); }
-  const bump = (l, h0, h1, d) => det.push(colored(at(new THREE.BoxGeometry(W - 0.02, h1 - h0, d), 0, (h0 + h1) / 2, Z(l)), '#2a2d31'));
-  bump(1, c + 0.02, c + 0.2, 0.12); bump(0, c + 0.02, c + 0.22, 0.12);
-  const fz = Z(1) - 0.035, rz = Z(0) + 0.035, hl = hf - 0.17;
-  det.push(colored(at(new THREE.BoxGeometry(W * 0.36, 0.12, 0.03), 0, hl - 0.02, fz), '#15181c'));   // Grill
-  for (const sx of [-1, 1]) {
-    det.push(colored(at(new THREE.BoxGeometry(0.34, 0.1, 0.03), sx * (W / 2 - 0.27), hl + 0.02, fz), '#eef2f4'));   // Scheinwerfer
-    det.push(colored(at(new THREE.BoxGeometry(boxy ? 0.18 : 0.3, boxy ? 0.32 : 0.12, 0.03), sx * (W / 2 - (boxy ? 0.14 : 0.24)), (boxy ? ht - 0.55 : ht - 0.14), rz), '#a3121a'));   // Rueckleuchten
-    det.push(colored(at(new THREE.BoxGeometry(0.06, 0.1, 0.16), sx * (half(hb) + 0.07), hb + 0.07, Z(ws[1]) + 0.12), '#1d1f22'));   // Spiegel
-  }
-  det.push(colored(at(new THREE.BoxGeometry(0.52, 0.11, 0.02), 0, c + 0.28, fz - 0.06), '#f2f2f2'), colored(at(new THREE.BoxGeometry(0.52, 0.11, 0.02), 0, c + 0.32, rz + 0.06), '#f2f2f2'));
-  return { body, det: merge(det), L };
-}
-const CARMODELS = [   // 0 Kompakt (Golf), 1 Kombi (Passat Variant), 2 SUV (Tiguan), 3 Transporter (T6), 4 Limousine, 5 Kleinwagen (Polo/Up)
-  carModel({ L: 4.26, W: 1.79, H: 1.45, hb: 0.98, hf: 0.86, ht: 1.02, rg: [0.03, 0.13], ws: [0.56, 0.74], ax: [0.16, 0.79], r: 0.31, cp: 0.17, cpw: 0.26 }),
-  carModel({ L: 4.77, W: 1.83, H: 1.47, hb: 0.98, hf: 0.84, ht: 1.02, rg: [0.01, 0.06], ws: [0.59, 0.74], ax: [0.18, 0.79], r: 0.32, cp: 0.12, cpw: 0.14 }),
-  carModel({ L: 4.51, W: 1.86, H: 1.66, hb: 1.12, hf: 1.0, ht: 1.15, rg: [0.03, 0.12], ws: [0.58, 0.73], ax: [0.17, 0.79], r: 0.35, c: 0.22, cp: 0.16, cpw: 0.24, rim: '#7f868d' }),
-  carModel({ L: 4.90, W: 1.90, H: 1.97, hb: 1.10, hf: 1.02, ht: 1.92, rg: [0.0, 0.0], ws: [0.80, 0.86], ax: [0.15, 0.78], r: 0.34, c: 0.2, ti: 0.06, boxy: true, cp: 0.35, cpw: 0.6, rim: '#5f656c' }),
-  carModel({ L: 4.75, W: 1.82, H: 1.43, hb: 0.96, hf: 0.82, ht: 1.0, rg: [0.13, 0.28], ws: [0.6, 0.74], ax: [0.18, 0.8], r: 0.32 }),
-  carModel({ L: 3.98, W: 1.72, H: 1.47, hb: 0.97, hf: 0.86, ht: 1.0, rg: [0.03, 0.12], ws: [0.58, 0.75], ax: [0.15, 0.8], r: 0.3, cp: 0.16, cpw: 0.2 }),
-];
+// Modelle (npcautos.js): Fahrtrichtung -z, Länge entlang z. 0 bis 5 stehen zugleich für die Bauform (Kompakt, Kombi, SUV, Transporter, Limousine, Kleinwagen),
+// 6 ist bei den geparkten Autos der Streifenwagen und hier leer, ab 7 weitere Modelle; variante() wählt das Modell zur Bauform.
+const CARMODELS = bauModelle(GFX.lite ? 640 : 1024);
+const autoModell = u => { let a = 0; for (const [form, w] of [[3, 0.07], [2, 0.20], [1, 0.20], [0, 0.23], [5, 0.14], [4, 0.16]]) { if (u < a + w) return variante(form, (u - a) / w, true); a += w; } return 4; };   // Anteile der Bauformen wie seit v9z15
+const autoMesh = (geo, m, n) => { const b = new THREE.InstancedMesh(geo, m.mat, n); b.count = 0; b.visible = false; b.frustumCulled = false; b.castShadow = true; b.setColorAt(0, _weiss); scene.add(b); return b; };
+const autoZahl = (b, n) => { b.count = n; b.visible = n > 0; b.instanceMatrix.needsUpdate = b.instanceColor.needsUpdate = true; }, _weiss = new THREE.Color('#fff');
 // Lackfarben gewichtet: grau/schwarz/weiss ueberwiegen im deutschen Bestand
 const PAINT = [['#5d6166', 26], ['#1d1f22', 24], ['#e9eaec', 19], ['#22406e', 10], ['#a9adb2', 9], ['#8e1d1f', 6], ['#2e4a35', 2], ['#7a5a3a', 2], ['#c9a227', 1], ['#e8eef4', 1]];
 // Sonderrechte: Blaulicht mit Einsatzhorn ordnet an, dass alle anderen sofort freie Bahn schaffen (§ 38 Abs. 1 StVO).
@@ -1001,11 +940,7 @@ function initTraffic() {
   const grid = new Map(); const GC = 150;
   E.forEach((e, i) => { if (e.L < 15 || e.blocked) return; for (let k = 0; k < e.p.length; k += 2) { const key = Math.floor(e.p[k] / GC) * 100000 + Math.floor(e.p[k + 1] / GC); let l = grid.get(key); if (!l) grid.set(key, l = []); if (l[l.length - 1] !== i) l.push(i); } });
   TRAFFIC.net = { E, out, grid, GC };
-  for (const m of CARMODELS) {
-    const b = new THREE.InstancedMesh(m.body, new THREE.MeshPhongMaterial({ color: '#fff', shininess: 60, specular: '#666', vertexColors: true }), TRAFFIC.cap);
-    const d = new THREE.InstancedMesh(m.det, new THREE.MeshLambertMaterial({ vertexColors: true }), TRAFFIC.cap);
-    b.count = d.count = 0; b.frustumCulled = d.frustumCulled = false; b.castShadow = true; scene.add(b, d); TRAFFIC.mesh.push([b, d]);
-  }
+  for (const m of CARMODELS) TRAFFIC.mesh.push(m && autoMesh(m.body, m, TRAFFIC.cap));
 }
 function edgePos(e, s, dir, off, outp) {   // Punkt und Richtung auf Kante bei Fahrstrecke s (in Fahrtrichtung)
   const d = dir > 0 ? s : e.L - s; const c = e.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++;
@@ -1028,7 +963,7 @@ function spawnCar(px, pz, rmin, rmax) {
     if (e.v < 9 && e.lanes < 2 && Math.random() < 0.5) continue;        // Wohnstrassen weniger Verkehr als Hauptstrassen
     const dir = e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1);
     let pk = Math.random() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } }
-    const rm = Math.random(), model = rm < 0.07 ? 3 : rm < 0.27 ? 2 : rm < 0.47 ? 1 : rm < 0.70 ? 0 : rm < 0.84 ? 5 : 4;   // v9z15: sechs Bauformen
+    const model = autoModell(Math.random());
     return { e: i, dir, s: Math.random() * e.L, v: e.v * 0.6, vf: 0.85 + Math.random() * 0.25, col: new THREE.Color(col), model, x: 0, z: 0, h: 0, lane: 0 };
   }
   return null;
@@ -1155,11 +1090,11 @@ function updateTraffic(dt, px, pz) {
     const seit = c.yo + c.po, yaw = dt > 0 ? Math.max(-0.35, Math.min(0.35, Math.atan2((seit - yo0 - po0) / dt, Math.max(c.v, 1.5)))) : 0;
     c.yaw = (c.yaw || 0) + (yaw - (c.yaw || 0)) * Math.min(1, dt * 5);   // beim Ausweichen weich ein- und zuruecklenken
     c.h = c.gh - c.yaw; c.dx = _ep.dx; c.dz = _ep.dz; c.x = _ep.x - c.dz * seit; c.z = _ep.z + c.dx * seit;
-    const [b, d] = T.mesh[c.model], k = counts[c.model]++;
+    const b = T.mesh[c.model], k = counts[c.model]++;
     _q.setFromAxisAngle(_ay, c.h + (c.kh || 0)); _m4.compose(_v3.set(c.x + (c.kx || 0), 0.08 + (_ep.y || 0), c.z + (c.kz || 0)), _q, _one);
-    b.setMatrixAt(k, _m4); d.setMatrixAt(k, _m4); b.setColorAt(k, c.col);
+    b.setMatrixAt(k, _m4); b.setColorAt(k, c.col);
   }
-  T.mesh.forEach(([b, d], i) => { b.count = d.count = counts[i]; b.instanceMatrix.needsUpdate = d.instanceMatrix.needsUpdate = true; if (b.instanceColor) b.instanceColor.needsUpdate = true; });
+  T.mesh.forEach((b, i) => { if (b) autoZahl(b, counts[i]); });
 }
 // ------------------------------------------------------------ v9z32 (Nutzer 24.12. 01:28 Berlin): geparkte Autos nach Luftbild
 // ms/pk.txt (scripts/parked.py): Fahrzeuge aus den DOP10-Luftbildern 2026 (Geobasis NRW, erkannt mit YOLO11-OBB), nur auf Parkflaechen
@@ -1167,7 +1102,6 @@ function updateTraffic(dt, px, pz) {
 // Angezeigt werden nur die naechsten (GFX.lite: 150 m / 260 Stueck, sonst 220 m / 480); Zusammenstoss wie bei NPC-Autos, sie rutschen weg.
 const PARK = { n: 0, GC: 64, grid: new Map(), mesh: [], pol: null, polOf: new Map(), act: [], slot: new Map(), knock: new Map(), lx: 1e9, lz: 1e9, t: 0, R: 220, cap: 480, tpl: null };
 const _pc = new THREE.Color(), _sc3 = new THREE.Vector3();
-const PARK_DIM = [[4.26, 1.79, 1.45], [4.77, 1.83, 1.47], [4.51, 1.86, 1.66], [4.90, 1.90, 1.97], [4.75, 1.82, 1.43], [3.98, 1.72, 1.47]];   // wie CARMODELS (L, B, H)
 async function initParked() {
   let txt; try { const r = await fetch(DATA + 'pk.txt'); if (!r.ok) return; txt = await r.text(); } catch (e) { return; }
   const bin = Uint8Array.from(atob(txt.trim()), ch => ch.charCodeAt(0));
@@ -1176,14 +1110,14 @@ async function initParked() {
   const n = dv.getUint32(4, true), P = PARK;
   const xi = new Int32Array(buf.slice(8, 8 + 4 * n)), zi = new Int32Array(buf.slice(8 + 4 * n, 8 + 8 * n)), hi = new Uint16Array(buf.slice(8 + 8 * n, 8 + 10 * n));
   const mi = new Uint8Array(buf.slice(8 + 10 * n, 8 + 11 * n)), ci = new Uint8Array(buf.slice(8 + 11 * n, 8 + 14 * n));
-  P.x = new Float32Array(n); P.z = new Float32Array(n); P.h = new Float32Array(n); P.m = mi; P.c = new Uint32Array(n); P.y = new Float32Array(n).fill(NaN); P.d = new Float32Array(n);
+  P.x = new Float32Array(n); P.z = new Float32Array(n); P.h = new Float32Array(n); P.m = mi.map((m, i) => variante(m, (Math.imul(i + 1, 0x9e3779b1) >>> 0) / 4294967296)); P.c = new Uint32Array(n); P.y = new Float32Array(n).fill(NaN); P.d = new Float32Array(n);
   const wsp = WACHEN.map(w => [w.R[0] + w.u[0] * w.hw * 0.45, w.R[1] + w.u[1] * w.hw * 0.45]).concat(WR.orte.map(o => [o.x, o.z]));   // und nicht im Kreis zum Wachraum
   for (let i = 0; i < n; i++) {
     const x = xi[i] / 100, z = zi[i] / 100; P.x[i] = x; P.z[i] = z; P.h[i] = hi[i] / 65536 * Math.PI * 2 - Math.PI; P.c[i] = (ci[3 * i] << 16) | (ci[3 * i + 1] << 8) | ci[3 * i + 2];
     if (wsp.some(([a, b]) => Math.abs(a - x) < 6.5 && Math.abs(b - z) < 6.5)) continue;   // nicht auf dem Startplatz an der Wache
     const k = Math.floor(x / P.GC) * 100000 + Math.floor(z / P.GC); let l = P.grid.get(k); if (!l) P.grid.set(k, l = []); l.push(i);
   }
-  P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110;
+  P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110; P.nahR = GFX.lite ? 26 : 42;
   {   // Fernstufe: zwei Kaesten (Rumpf in Wagenfarbe, dunkle Kabine) = 24 statt ~790 Dreiecke je Auto
     const lo = new THREE.BoxGeometry(1, 0.5, 1); lo.translate(0, 0.37, 0); const hi = new THREE.BoxGeometry(0.86, 0.38, 0.55); hi.translate(0, 0.81, 0.04);
     const col = (g, c) => { const a = new Float32Array(g.attributes.position.count * 3).fill(c); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.toNonIndexed ? g.toNonIndexed() : g; };
@@ -1191,11 +1125,7 @@ async function initParked() {
     for (const k of ['position', 'normal', 'color']) { const arr = new Float32Array(n * 3); arr.set(a.attributes[k].array, 0); arr.set(b.attributes[k].array, a.attributes[k].array.length); geo.setAttribute(k, new THREE.BufferAttribute(arr, 3)); }
     P.lod = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), P.cap); P.lod.count = 0; P.lod.frustumCulled = false; scene.add(P.lod);
   }
-  for (const md of CARMODELS) {
-    const b = new THREE.InstancedMesh(md.body, new THREE.MeshPhongMaterial({ color: '#fff', shininess: 60, specular: '#666', vertexColors: true }), P.cap);
-    const d = new THREE.InstancedMesh(md.det, new THREE.MeshLambertMaterial({ vertexColors: true }), P.cap);
-    b.count = d.count = 0; b.frustumCulled = d.frustumCulled = false; b.castShadow = true; scene.add(b, d); P.mesh.push([b, d]);
-  }
+  for (const md of CARMODELS) P.mesh.push(md && [autoMesh(md.body, md, P.cap), autoMesh(md.grob, md, P.cap)]);   // nah und mittel
   P.n = n;
 }
 function parkedPos(i) {   // Lage mit Stoss-Versatz; Hoehe einmal aus der Fahrflaeche
@@ -1203,10 +1133,10 @@ function parkedPos(i) {   // Lage mit Stoss-Versatz; Hoehe einmal aus der Fahrfl
   if (Number.isNaN(P.y[i])) P.y[i] = LEVG.size ? surfAt(P.x[i], P.z[i], -1e3) : 0;
   return k ? [P.x[i] + k.kx, P.y[i], P.z[i] + k.kz, P.h[i] + k.kh] : [P.x[i], P.y[i], P.z[i], P.h[i]];
 }
-function parkedMatrix(i, m, s) {
-  const [x, y, z, h] = parkedPos(i), [b, d] = PARK.mesh[m];
+function parkedMatrix(i, m, s) {   // s = Platz im nahen Netz, ab 1e4 im groben
+  const [x, y, z, h] = parkedPos(i), b = PARK.mesh[m][s < 1e4 ? 0 : 1]; s %= 1e4;
   _q.setFromAxisAngle(_ay, h); _m4.compose(_v3.set(x, y + 0.08, z), _q, _one);
-  b.setMatrixAt(s, _m4); d.setMatrixAt(s, _m4); b.setColorAt(s, _pc.setHex(PARK.c[i]));
+  b.setMatrixAt(s, _m4); b.setColorAt(s, _pc.setHex(PARK.c[i]));
 }
 function parkedPoliceInit(cap = 14, liste = null, tpl = makeCar()) {   // eigener makeCar() einmal zu wenigen Sammelgeometrien (je Material) zusammengefasst -> ~20 statt ~60 Zeichenaufrufe je Wagen
   tpl.updateMatrixWorld(true); const groups = new Map();
@@ -1247,7 +1177,7 @@ function parkedSelect() {
     for (const i of l) { const dx = P.x[i] - st.x, dz = P.z[i] - st.z, d2 = dx * dx + dz * dz; if (d2 < R2) { P.d[i] = d2; idx.push(i); } }
   }
   idx.sort((p, q) => P.d[p] - P.d[q]); if (idx.length > P.cap) idx.length = P.cap;
-  const counts = [0, 0, 0, 0, 0, 0]; P.act = idx; P.slot.clear(); P.polOf.clear(); let np = 0, nl = 0;
+  const counts = CARMODELS.map(() => [0, 0]); P.act = idx; P.slot.clear(); P.polOf.clear(); let np = 0, nl = 0;
   for (const i of idx) {
     const m = P.m[i];
     if (m === 6) {   // Streifenwagen: zusammengefasste Vorlage (je Material ein InstancedMesh), hoechstens 14 gleichzeitig
@@ -1255,16 +1185,16 @@ function parkedSelect() {
       if (!P.pol) parkedPoliceInit();
       P.polOf.set(i, np); parkedPolMatrix(i, np); np++; continue;
     }
-    if (m > 5) continue;
+    const md = CARMODELS[m]; if (!md) continue;
     if (P.d[i] > P.lodR * P.lodR) {   // Fernstufe mit Abmessungen der Bauform
-      const [x, y, z, h] = parkedPos(i), dm = PARK_DIM[m]; _q.setFromAxisAngle(_ay, h); _m4.compose(_v3.set(x, y + 0.08, z), _q, _sc3.set(dm[1], dm[2], CARMODELS[m].L));
+      const [x, y, z, h] = parkedPos(i), dm = [md.W, md.H]; _q.setFromAxisAngle(_ay, h); _m4.compose(_v3.set(x, y + 0.08, z), _q, _sc3.set(dm[0], dm[1], md.L));
       P.lod.setMatrixAt(nl, _m4); P.lod.setColorAt(nl, _pc.setHex(P.c[i])); nl++; continue;
     }
-    const s = counts[m]++; P.slot.set(i, s); parkedMatrix(i, m, s);
+    const f = P.d[i] > P.nahR * P.nahR ? 1 : 0, s = counts[m][f]++ + f * 1e4; P.slot.set(i, s); parkedMatrix(i, m, s);
   }
   P.lod.count = nl; P.lod.instanceMatrix.needsUpdate = true; if (P.lod.instanceColor) P.lod.instanceColor.needsUpdate = true;
   if (P.pol) for (const im of P.pol) { im.count = np; im.instanceMatrix.needsUpdate = true; }
-  P.mesh.forEach(([b, d], j) => { b.count = d.count = counts[j]; b.instanceMatrix.needsUpdate = d.instanceMatrix.needsUpdate = true; if (b.instanceColor) b.instanceColor.needsUpdate = true; });
+  P.mesh.forEach((l, j) => { if (l) l.forEach((b, f) => autoZahl(b, counts[j][f])); });
 }
 function updateParked(dt) {
   const P = PARK; if (!P.n) return;
@@ -1280,15 +1210,15 @@ function updateParked(dt) {
     if (m === 6) { if (P.polOf.has(i)) { parkedPolMatrix(i, P.polOf.get(i)); for (const im of P.pol) im.instanceMatrix.needsUpdate = true; } }
     else if (P.slot.has(i)) { parkedMatrix(i, m, P.slot.get(i)); dirty.add(m); }
   }
-  for (const m of dirty) { const [b, d] = P.mesh[m]; b.instanceMatrix.needsUpdate = d.instanceMatrix.needsUpdate = true; }
+  for (const m of dirty) { for (const b of P.mesh[m]) b.instanceMatrix.needsUpdate = true; }
 }
 function parkedContacts() {   // wie npcContacts: Streifenwagen schiebt, geparktes Auto rutscht mit Handbremse (schwerer, staerker gebremst)
   const P = PARK; let worst = 0; if (!P.n) return 0;
   for (const i of P.act) {
     if (Math.abs(P.x[i] - st.x) > 9 || Math.abs(P.z[i] - st.z) > 9) continue;
-    const m = P.m[i]; if (m > 6 || (m === 6 && !P.polOf.has(i))) continue;
+    const m = P.m[i]; if (m === 6 ? !P.polOf.has(i) : !CARMODELS[m]) continue;
     const [cx, cy, cz, ch] = parkedPos(i); if (Math.abs(cy - st.y) > 2.5) continue;   // Bruecke darueber oder darunter
-    const bl = m === 6 ? 2.57 : CARMODELS[m].L / 2, bw = m === 6 ? 0.97 : 0.92;
+    const bl = m === 6 ? 2.57 : CARMODELS[m].L / 2, bw = m === 6 ? 0.97 : CARMODELS[m].W / 2;
     const hit = obbHit(st.x, st.z, st.h, CAR_HL, CAR_HW, cx, cz, ch, bl, bw); if (!hit) continue;
     let k = P.knock.get(i); if (!k) { k = { kx: 0, kz: 0, kh: 0, kvx: 0, kvz: 0, kw: 0 }; P.knock.set(i, k); }
     const [nx, nz, ov] = hit, mB = m === 3 || m === 6 ? 2.4 : 1.8, sA = mB / (M_POL + mB), sB = M_POL / (M_POL + mB);
@@ -2365,7 +2295,7 @@ function setPolVel(vx, vz) {   // Geschwindigkeit nach dem Stoss zurueck in Temp
 function npcContacts(dt) {
   let worst = 0, wk = 'soft'; const v0 = Math.abs(st.v);
   if (TRAFFIC.net) for (const c of TRAFFIC.cars) {
-    const md = CARMODELS[c.model], bl = md.L / 2, bw = 0.92, cx = c.x + (c.kx || 0), cz = c.z + (c.kz || 0), ch = c.h + (c.kh || 0);
+    const md = CARMODELS[c.model], bl = md.L / 2, bw = md.W / 2, cx = c.x + (c.kx || 0), cz = c.z + (c.kz || 0), ch = c.h + (c.kh || 0);
     if (Math.abs(cx - st.x) > 7 || Math.abs(cz - st.z) > 7) continue;
     const hit = obbHit(st.x, st.z, st.h, CAR_HL, CAR_HW, cx, cz, ch, bl, bw); if (!hit) continue;
     const [nx, nz, ov] = hit, mB = c.model === 3 ? 2.0 : 1.5, sA = mB / (M_POL + mB), sB = M_POL / (M_POL + mB);
@@ -2914,13 +2844,15 @@ const CALLS = [
   { t: 'Trickbetrug an Seniorin', sc: 'zeuge', a: 'Guten Tag. Der Mann hat sich als Handwerker ausgegeben? Wie sah er aus?', w: 0.4 },
 ];
 function pickCall(noLza) {
-  const L = CALLS.filter(c => !(noLza && c.sc === 'lza')); let tot = 0; for (const c of L) tot += c.w || 1;
+  // noLza: Mehrspieler und Ersatz für einen Ampelausfall, ohne seltene Einsätze
+  if (DEBUG.an && SELTEN.probe && !noLza) { const c = SELTEN.liste().find(c => c.sc === SELTEN.probe); if (c) return c; }
+  const L = [...CALLS.filter(c => !(noLza && c.sc === 'lza')), ...(noLza ? [] : SELTEN.liste())]; let tot = 0; for (const c of L) tot += c.w || 1;
   let r = Math.random() * tot; for (const c of L) if ((r -= c.w || 1) < 0) return c; return L[0];
 }
 const BOARD = ['Danke fürs Abholen!', 'Da bist du ja. Weiter geht’s!', 'Wir sind hier fertig. Fahr los!', 'Moin! Gut, dass du da bist.'];
 const CALLSIGNS = ['Peter 11/31'];   // v9s (Nutzer): Rufname des eigenen Wagens, Leitstelle ist "Peter"
 let mission = null, score = 0, done = 0, callsign = CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)];
-let crew = 4, sinceWache = 0, wacheAt = 5 + Math.floor(Math.random() * 6), nextT = 0, WACHE = null;   // WACHE: Polizeipraesidium Friesenring 43 (OSM amenity=police, amtliche Adresse)
+let crew = 4, sinceWache = 0, wacheAt = 5 + Math.floor(Math.random() * 6), nextT = 0, WACHE = null;   // sinceWache und wacheAt haben keine Wirkung mehr, stehen aber im Spielstand-Code. WACHE: Polizeipraesidium Friesenring 43 (OSM amenity=police, amtliche Adresse)
 const TYPES = new Set(['residential', 'tertiary', 'secondary', 'primary', 'unclassified', 'living_street', 'pedestrian']);
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 function nearestSeg(si, px, pz) {   // naechster Punkt, Richtung und Breite der Strasse
@@ -2950,6 +2882,7 @@ function learnNote(n, good) {
   try { localStorage.setItem('sm_learn', JSON.stringify(LEARN)); } catch (e) { }
 }
 function pickTarget() {   // v9k: nur Adressen in den gewaehlten Stadtteilen; liegen die ausserhalb der Entfernungsstufe, darf es weiter sein
+  if (diff === 3) { const t = SELTEN.zufall(); if (t) return t; }
   const [dmin, dmax] = DIFF[diff];
   for (const [a, b] of [[dmin, dmax], [dmin * 0.4, 1e9], [60, 1e9]]) { const t = pickIn(a, b); if (t) return t; }
   return null;
@@ -3087,7 +3020,7 @@ function openDistMenu(open) {
     if (!dd || !DIST.on.has(dd[i])) { toast('Neuer Einsatz in deinen Stadtteilen'); newMission(); }
   }
 }
-// v9s: Echte Polizeiwachen mit Adresse laut OSM (amenity=police). Spielstart und Rueckkehr nach 5-10 Einsaetzen an der Wache, die den
+// v9s: Echte Polizeiwachen mit Adresse laut OSM (amenity=police). Spielstart und Neustart an der Wache, die den
 // gewaehlten Stadtteilen am naechsten liegt. Sind alle Stadtteile gewaehlt (oder liegt der Friesenring am naechsten), bleibt es der Friesenring.
 // Nutzer (18.12.): Wachen Friesenring 43, Innenstadt (Julius-Voos-Gasse, OSM-Punkt "Polizeiwache Innenstadt" liegt an Nr. 2),
 // Moltkestraße 18, Patronatsstraße 18, Autobahnwache Hammer Straße 234 (zuständig für die Autobahn, daher kein Startpunkt).
@@ -3102,7 +3035,7 @@ function initWache() {
   fillWacheSel(); if (WSEL) chooseWache();
 }
 // v9z12 (Nutzer 20.12.): Start-Wache im Startbildschirm und im Menue waehlbar (localStorage sm_wache = Strassenname, leer = automatisch).
-// Die gewaehlte Wache gilt fuer den Dienstbeginn, die Rueckkehr nach 5-10 Einsaetzen und das Zuruecksetzen.
+// Die gewaehlte Wache gilt fuer den Dienstbeginn und das Zuruecksetzen.
 let WSEL = ''; try { WSEL = localStorage.getItem('sm_wache') || ''; } catch (e) { }
 function fillWacheSel() {
   for (const id of ['swache', 'gwache']) {
@@ -3291,7 +3224,7 @@ function sozius() {   // Kollege auf dem Rücksitz: nach dem Abholen erst zu seh
   clearTimeout(sozT); const s = car.userData.sozius; if (!s) return; const an = () => crew > 0 && !(MP.on && mission && mission.ok), zeig = () => { for (const k of s) k.visible = an(); };
   if (an() && !s[0].visible && mission && mission.kind === 'pickup' && mission.ok) sozT = setTimeout(zeig, 1800); else zeig();
 }
-function updateCrew() { crew = Math.min(crew, plaetze()); $('crew').textContent = allein() ? (crew > 0 ? 'Kollege auf dem Rücksitz' : 'Rücksitz frei') : crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; sozius(); }
+function updateCrew() { crew = Math.min(crew, plaetze()); if (allein() || !mission || MP.on) SELTEN.an = false; $('crew').textContent = SELTEN.an ? `${crew} Kollegen, 1 Gefangener` : allein() ? (crew > 0 ? 'Kollege auf dem Rücksitz' : 'Rücksitz frei') : crew > 0 ? `${crew} Kollegen an Bord` : 'Wagen leer'; sozius(); }
 function crewWechsel() {   // anderes Fahrzeug gewählt: wer schon an Bord ist, steigt um; eine laufende Abholung passt sich an
   if (crew > 0) crew = plaetze(); updateCrew(); const m = mission; if (!m || m.ok || m.kind !== 'pickup') return;
   clearPickup(); spawnPickup(m); const a = /(Einen|Zwei|Vier|Sechs) Kollegen abholen/, b = holText();
@@ -3306,15 +3239,16 @@ function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspie
   if (WR.an || WR.wechsel) { WR.pend = newMission; return; }   // erst nach dem Wachraum
   if (REVP.open) { REVP.pend = newMission; return; }   // erst nach "Weiter"
   clearTimeout(nextT); clearPickup(); prepClear();
-  const wache = false;
-  let call = mp && mp.tg ? CALLS[mp.ruf % CALLS.length] : crew > 0 ? pickCall() : null, tg = mp && mp.tg || null;
+  const wache = false, gef2 = SELTEN.an && !(mp && mp.tg) && crew > 0 && !allein() && !!mission && mission.ok && mission.call && mission.call.sc === 'gef1';   // Gefangener sitzt im Wagen: weiter zum Amtsgericht
+  let call = mp && mp.tg ? CALLS[mp.ruf % CALLS.length] : crew > 0 ? gef2 ? TRANSPORT2 : pickCall() : null, tg = mp && mp.tg || null;
+  if (call && call.ort) tg = SELTEN.fest(call.ort); if (!gef2) SELTEN.an = false;
   if (call && call.sc === 'lza') { tg = pickLZA(); if (!tg) call = pickCall(true); }
   if (!tg && EGG.test >= 0 && !(crew > 0)) tg = pickIn(120, 450);   // v9z14: Testlauf mit kurzen Wegen
   if (!tg) tg = pickTarget(); if (!tg) return;
   if (!LERN.an) hintMode = 0;
   const dist = Math.hypot(tg.S[0] - st.x, tg.S[1] - st.z);
   const route = planRoute(st.x, st.z, tg.S[0], tg.S[1]);   // v9l: Sollzeit nach kuerzestem erlaubtem Weg
-  mission = { ...tg, kind: crew > 0 ? 'deliver' : 'pickup', wache, call, t0: performance.now(), par: route ? 40 + route.len / 10.4 : 40 + dist / 8, help: hintMode > 0, onStreet: false, route, trk: [[st.x, st.z]], driven: 0, abzug: abzugOffen }; abzugOffen = 0;
+  mission = { ...tg, kind: call && call.sc === 'gef1' ? 'holen' : crew > 0 ? 'deliver' : 'pickup', wache, call, t0: performance.now(), par: route ? 40 + route.len / 10.4 : 40 + dist / 8, help: hintMode > 0, onStreet: !!(call && call.ort), route, trk: [[st.x, st.z]], driven: 0, abzug: abzugOffen }; abzugOffen = 0;
   const name = W.streets[tg.si].n, head = MP.on ? 'An alle eingesetzten Kräfte: ' : `${callsign} für den ${LST_CALL}, kommen. `;
   const [dp, dv] = distPhrase(tg.adr[1], tg.adr[2]); mission.dp = dp; mission.dv = dv;
   const [ap, an] = addrPhrase(name), full = `${an} ${tg.adr[0]}`, dpT = dp ? ` ${dp}${dv ? ` (${dv})` : ''}` : '', dpS = dp ? ` ${dp}` : '';
@@ -3326,9 +3260,12 @@ function newMission(mp) {   // mp: { tg, ruf } = gemeinsamer Einsatz im Mehrspie
     mission.spoken = `${holText()}${ap}${an} ${spokenNr(tg.adr[0])}${dpS}.`;
   } else {
     showRing(mission.S); prepScene(mission);
+    if (call.ort) { msg.append(head + call.vor, B(`${name} ${tg.adr[0]}`), dpT + call.nach); mission.spoken = `${call.vor}${name} ${spokenNr(tg.adr[0])}${dpS}${call.nach}`; }
+    else {
     const t = call.t + (call.t.includes(',') && ap !== ', ' ? ',' : '');
     msg.append(head + `Einsatz ${t}${ap}`, B(full), dpT + '.');
     mission.spoken = `Einsatz ${t}${ap}${an} ${spokenNr(tg.adr[0])}${dpS}.`;
+    }
   }
   if (MP.on) say(`An alle eingesetzten Kräfte. ${mission.spoken}`); else radioCall(mission.spoken);
   $('radio').classList.remove('live'); void $('radio').offsetWidth; $('radio').classList.add('live');
@@ -3344,7 +3281,7 @@ function pauseSetzen(an) { PAUSE.an = an; clearTimeout(PAUSE.t); document.body.c
 function pauseBeginnen() {
   if (PAUSE.an || MP.on || LERN.an || START.an || REVP.open) return; const lief = mission && !mission.ok;
   clearTimeout(nextT); serieRiss(); RADIO.id++; try { speechSynthesis.cancel(); } catch (e) { }
-  if (lief) { clearPickup(); prepClear(); if (ACT.ring) ACT.ring.visible = false; mission = null; hintMode = 0; }   // nach der Ankunft läuft die Szene am Einsatzort noch zu Ende
+  if (lief) { clearPickup(); prepClear(); if (ACT.ring) ACT.ring.visible = false; mission = null; SELTEN.an = false; updateCrew(); hintMode = 0; }   // nach der Ankunft läuft die Szene am Einsatzort noch zu Ende
   pauseSetzen(true); pauseText(); updateHint(true); toast(lief ? 'Einsatz abgebrochen, Pause' : 'Pause');
 }
 function pauseEnden() { if (!PAUSE.an) return; pauseSetzen(false); toast('Weiter geht es'); $('msg').textContent = 'Warte auf Einsatz …'; newMission(); }
@@ -3367,7 +3304,8 @@ function checkMission() {
   $('timer').textContent = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, '0')} / Soll ${Math.floor(m.par / 60)}:${String(Math.floor(m.par % 60)).padStart(2, '0')}${m.abzug ? ` · −${m.abzug}` : ''}`;
   const dS = Math.hypot(m.S[0] - st.x, m.S[1] - st.z);
   if (!m.onStreet && dS > 40 && distToStreet(m.si, st.x, st.z) < 4) { m.onStreet = true; toast(m.wache ? `${WACHE.street} – die Wache ist Hausnummer ${WACHE.nr}` : 'Richtige Straße – jetzt Hausnummer ' + m.adr[0] + ' suchen'); }
-  if (dS > m.hw + 7) return;
+  if (m.rad && dS < 75 && !m.nah) { m.nah = true; toast(m.kind === 'holen' ? 'Der Hintereingang liegt auf der Rückseite der Wache' : 'Der Eingang liegt am Vorplatz Am Stadtgraben'); }
+  if (dS > (m.rad || m.hw + 7)) return;
   if (Math.abs(st.v) > 2.8) { if (!m.slow) { m.slow = true; toast(m.kind === 'pickup' ? (allein() ? 'Anhalten zum Aufsteigen' : 'Anhalten zum Einsteigen') : allein() ? 'Anhalten zum Absteigen' : 'Anhalten zum Aussteigen'); } return; }
   m.ok = true;
   const full = m.wache ? WACHE.label : `${W.streets[m.si].n} ${m.adr[0]}`;
@@ -3376,12 +3314,12 @@ function checkMission() {
     if (m.trk && m.trk.length > 3) ROUTE.last = { trk: m.trk, route: m.route, goal: m.S, driven: m.driven, viol: m.viol || 0, name: full, res: 'Am Einsatzort' };
     $('msg').textContent = `Am Einsatzort ${full} eingetroffen.`; if (ACT.ring) ACT.ring.visible = false; startScene(m); sozius(); updateHint(true); return;
   }
-  let pts = m.kind === 'pickup' ? Math.max(10, Math.round(50 + (m.par - el))) : Math.max(20, Math.round(100 + (m.par - el) * 2));
+  let pts = m.kind !== 'deliver' ? Math.max(10, Math.round(50 + (m.par - el))) : Math.max(20, Math.round(100 + (m.par - el) * 2));
   if (!m.wache && !m.tele) learnNote(W.streets[m.si].n, !m.help && el <= m.par * 1.25);
   pts = Math.max(0, pts - (m.abzug || 0)); if (m.tele || LERN.an) pts = 0;   // v9w2: nach Teleport ohne Punkte
   score += pts; $('score').textContent = score; const xp = m.kind === 'deliver' ? XP.einsatz(m.par - el, m.tele) : 0;
   if (m.trk && m.trk.length > 3) { ROUTE.last = { trk: m.trk, route: m.route, goal: m.S, driven: m.driven, viol: m.viol || 0, name: `${W.streets[m.si].n} ${m.adr[0]}`,
-    res: `${m.kind === 'pickup' ? (allein() ? 'Kollege aufgestiegen' : 'Kollegen eingestiegen') : 'Am Einsatzort'}${LERN.an ? '' : ` +${pts} Punkte`}${xp ? `, +${xp} XP` : ''}${m.tele ? ' (Teleport)' : m.abzug && !LERN.an ? ` (Abzüge −${m.abzug})` : ''}` }; showReview(ROUTE.last); }
+    res: `${m.kind === 'pickup' ? (allein() ? 'Kollege aufgestiegen' : 'Kollegen eingestiegen') : m.kind === 'holen' ? 'Gefangener eingestiegen' : 'Am Einsatzort'}${LERN.an ? '' : ` +${pts} Punkte`}${xp ? `, +${xp} XP` : ''}${m.tele ? ' (Teleport)' : m.abzug && !LERN.an ? ` (Abzüge −${m.abzug})` : ''}` }; showReview(ROUTE.last); }
   if (m.kind === 'pickup') {
     boardPickup(); crew = plaetze();
     toast(`${allein() ? 'Kollege aufgestiegen' : `${plaetze()} Kollegen eingestiegen`} +${pts}${m.tele ? ' (Teleport)' : m.abzug && !LERN.an ? ` (Abzüge −${m.abzug})` : ''}`); $('msg').textContent = `${callsign}: ${wieViele()} Kollegen an der ${full} aufgenommen.`;
@@ -3391,13 +3329,17 @@ function checkMission() {
       if (++EGG.test >= EGG.liste.length) { EGG.test = -1; setTimeout(() => toast('Test fertig: alle abgeholt'), 2500); } else crew = 0;
     }
     schedule(4200);
+  } else if (m.kind === 'holen') {   // Gefangenentransport, erste Fahrt: Gefangener steigt ein, danach geht es zum Amtsgericht
+    if (ACT.ring) ACT.ring.visible = false; sceneClear(); if (ACT.prep.m !== m) prepScene(m); const S = ACT.scene = ACT.prep; ACT.prep = newBox(); SELTEN.einsteigen(S, (ms, f) => setTimeout(() => { if (S === ACT.scene) f(); }, ms));
+    const bleibt = !LERN.an && crew > 2 && crew >= plaetze(); if (bleibt) crew -= 2;   // sonst fehlt der Platz
+    toast(`Gefangener eingestiegen${LERN.an ? '' : ` +${pts}`}${m.tele ? ' (Teleport)' : m.abzug && !LERN.an ? ` (Abzüge −${m.abzug})` : ''}`); $('msg').textContent = `${callsign}: Gefangener an der Wache Friesenring übernommen${bleibt ? ', zwei Kollegen bleiben auf der Wache' : ''}.`;
+    setTimeout(() => sayCol('Er sitzt, angeschnallt ist er auch. Ab zum Amtsgericht.'), 600); schedule(5200);
   } else {
-    done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = LERN.an ? plaetze() : Math.max(0, crew - CREW_PER_CALL);
+    SELTEN.an = false; done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = LERN.an ? plaetze() : Math.max(0, crew - CREW_PER_CALL);
     toast(`Am Einsatzort!${LERN.an ? '' : ` +${pts}`}${xp ? `, +${xp} XP` : ''}${m.tele ? ' (Teleport)' : m.abzug && !LERN.an ? ` (Abzüge −${m.abzug})` : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt' : 'zwei Kollegen übernehmen'}${crew > 0 && !LERN.an ? `, ${crew} weiter an Bord` : ''}.`;
     if (!m.tele) ERFOLGE.einsatz(viertelVon(m), !m.riss);
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
-    // Nach 5 bis 10 Einsaetzen geht es wieder an der Wache Friesenring los (ohne Hinfahrt), damit man den Weg von dort uebt
-    if (WACHE && sinceWache >= wacheAt) { clearTimeout(nextT); nextT = setTimeout(toWache, 9000); } else schedule(10000);
+    schedule(10000);   // Rückkehr zur Wache nach 5 bis 10 Einsätzen entfernt (Nutzer 29.12.)
   }
   if (!LERN.an) hintMode = 0;   // Hilfe endet mit dem Einsatz
   updateCrew(); updateHint(true); saveGame();
@@ -3643,12 +3585,12 @@ function boxClear(B) { B.actors.forEach(a => ACT.list.includes(a) && removeActor
 function sceneClear() { boxClear(ACT.scene); ACT.scene = newBox(); }
 function prepClear() { boxClear(ACT.prep); ACT.prep = newBox(); }
 function propAdd(o, x, z, h, y = 0) { o.position.set(x, y, z); o.rotation.y = h; o.traverse(c => { if (c.isMesh) c.castShadow = true; }); scene.add(o); (BUILD || ACT.scene).props.push(o); return o; }
-function propCar(p, h, model, hazard) {
-  const M = CARMODELS[model], g = new THREE.Group();
+function propCar(p, h, model, hazard) {   // model 0 bis 5: Bauform, das Modell dazu wird gewürfelt; ab 7 genau dieses Modell
+  const M = CARMODELS[variante(model, Math.random())], g = new THREE.Group();
   let pk = Math.random() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } }
-  g.add(new THREE.Mesh(M.body, new THREE.MeshPhongMaterial({ color: col, shininess: 60, specular: '#666', vertexColors: true })), new THREE.Mesh(M.det, figMat));
+  g.add(new THREE.Mesh(M.body, M.farbig(col)));
   g.userData.obst = true;   // v9s: Verkehr faehrt um Unfall- und Falschparkerautos herum
-  if (hazard) { const hm = new THREE.MeshBasicMaterial({ color: '#ff9a1a' }); (BUILD || ACT.scene).haz.push(hm); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.07), hm); l.position.set(sx * 0.8, 0.82, sz * (M.L / 2 + 0.03)); g.add(l); } }
+  if (hazard) { const hm = new THREE.MeshBasicMaterial({ color: '#ff9a1a' }); (BUILD || ACT.scene).haz.push(hm); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.12), hm); l.position.set(sx * M.W * 0.34, M.H > 1.6 ? 0.95 : 0.78, sz * (M.L / 2 - (sz < 0 ? 0.1 : 0.03))); g.add(l); } }
   return propAdd(g, p[0], p[1], h, 0.08);
 }
 const coneGeo = () => merge([colored(at(new THREE.ConeGeometry(0.16, 0.5, 12), 0, 0.27, 0), '#ff5a12'), colored(at(new THREE.CylinderGeometry(0.105, 0.125, 0.08, 12), 0, 0.22, 0), '#f4f4f4'), boxG(0.36, 0.03, 0.36, 0, 0.015, 0, '#222')]);
@@ -3664,6 +3606,12 @@ function propOil(p, h) {
   g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#16140f', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   return propAdd(m, p[0], p[1], h, 0.112);
+}
+function propPolizei(p, h) {   // stehender Streifenwagen mit Blaulicht für „Kollegen brauchen Hilfe“, einmal gebaut
+  if (!propPolizei.v) { const l = []; parkedPoliceInit(1, l); propPolizei.v = l.map(i => { scene.remove(i); return [i.geometry, i.material]; }); }
+  const g = new THREE.Group(), bm = new THREE.MeshBasicMaterial({ color: '#3b6bff' }); for (const [a, b] of propPolizei.v) g.add(new THREE.Mesh(a, b)); (BUILD || ACT.scene).blue.push(bm);
+  for (const x of [-0.5, 0.5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.22), bm); l.position.set(x, 2.0, -0.02); g.add(l); }
+  g.userData.obst = true; const o = propAdd(g, p[0], p[1], h, 0.08); o.traverse(c => { if (c.isMesh && c.material.transparent) { c.castShadow = false; c.renderOrder = 3; } }); return o;
 }
 // v9s: Rettungswagen (Kastenwagen weiss, rot-gelbe Streifen, Blaulicht), Fahrtrichtung -z
 function propRTW(p, h) {
@@ -3752,6 +3700,7 @@ function prepScene(m) {   // Beteiligte und Requisiten schon vor dem Eintreffen
       case 'hilferuf': R.c = civ(P(2.6, 0.35), 'point', D); break;
       case 'randale': R.cp = CA(9); propCar(R.cp, hLane, 1, false); propBin(PA(6.5, 0.3), Math.random() * 6); R.c = civ(PA(8.6, -0.55), 'rage', R.cp); break;
       case 'radsturz': R.c = civ(PA(9, -0.45), 'sit', PA(10.3, -0.7)); propBike(PA(10.3, -0.7), hLane + 0.5); break;
+      default: SELTEN.prep(m, B, G);
     }
   } finally { BUILD = null; }
 }
@@ -3868,6 +3817,7 @@ function startScene(m) {
       walkTo(B, PA(7.6, -1.2), 3.6, 'idle', Fa(R.c));
       break;
     case 'radsturz': walkTo(A, PA(9, -1.15), 3.0, 'kneel', Fa(R.c)); walkTo(B, PA(6.5, -0.9), 1.5, 'radio', Fa(R.c)); break;
+    default: SELTEN.start(m, S, G, A, B, later);
   }
   if (!B && R.say) R.say = R.rtw ? 'Rettungsdienst ist schon da. Ich nehme den Unfall auf.' : 'Leitstelle, eine Person verletzt, bitte einen RTW.';   // Unfall mit Verletzten, allein vor Ort
   later(400, () => sayCol(R.say || m.call.a));
@@ -3901,6 +3851,7 @@ function pose(a) {
     case 'point': A1.rotation.x = 1.5; A1.rotation.z = -0.15; break;
     default: A0.rotation.z = 0.05; A1.rotation.z = -0.05;
   }
+  if (a.o) rx += SELTEN.pose(a, A0, A1, p);
   g.rotation.set(rx, a.h, rz); g.position.set(a.x, y, a.z);
 }
 function updateActors(dt, t) {
@@ -3924,6 +3875,7 @@ function updateActors(dt, t) {
     if (ACT.list.includes(a)) pose(a);
   }
   if (ACT.ring && ACT.ring.visible) { const s = 1 + 0.08 * Math.sin(t / 220); ACT.ring.scale.set(s, 1, s); }
+  for (const B of [ACT.scene, ACT.prep]) if (B.ref.tick) B.ref.tick(dt, t);
   const on = (t % 800) < 400; for (const hm of ACT.scene.haz.concat(ACT.prep.haz)) hm.color.set(on ? '#ff9a1a' : '#3a2410');
   const bl = (t % 600) < 200 || ((t % 600) > 300 && (t % 600) < 400); for (const bm of ACT.scene.blue.concat(ACT.prep.blue)) bm.color.set(bl ? '#4a78ff' : '#0b1638');
 }
@@ -4431,6 +4383,8 @@ function menuUI() {
   $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; spielwerte(() => applyGfx(b.dataset.g === 'lite', true)); syncMenu(); };
   $('gtipp').onclick = () => { openMenu(false); tippHolen(); };
   $('gskip').onclick = () => { openMenu(false); serieRiss(); newMission(); };
+  for (const c of SELTENE) $('gselten').append(Object.assign(document.createElement('option'), { value: c.sc, textContent: c.t }));
+  $('gselten').onchange = e => { SELTEN.probe = e.target.value; if (!SELTEN.probe || PAUSE.an) return; if (crew < 1) crew = plaetze(); if (mission && !mission.ok) mission = null; openMenu(false); newMission(); if (mission && mission.call.sc !== SELTEN.probe) toast('Geht hier gerade nicht: anderes Fahrzeug oder andere Stadtteile wählen'); };
   $('geggtest').onclick = eggTest; if (!window.SM_PUBLIC) $('eggrow').style.display = '';   // v9z14: Testlauf nur in der Testfassung
   $('grestart').onclick = e => {   // zur Sicherheit zweimal klicken
     const b = e.currentTarget;
@@ -4829,7 +4783,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { TIPP, tippHolen, distToStreet, addrPhrase, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4894,7 +4848,7 @@ const G = {
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
   kurve: glTempo, punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
-  autoAussehen: r => { let pk = r() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } } const rm = r(); return { col: new THREE.Color(col), model: rm < 0.07 ? 3 : rm < 0.27 ? 2 : rm < 0.47 ? 1 : rm < 0.70 ? 0 : rm < 0.84 ? 5 : 4, lane: 0 }; },
+  autoAussehen: r => { let pk = r() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } } return { col: new THREE.Color(col), model: autoModell(r()), lane: 0 }; },
   fussAussehen: r => ({ v: 1.15 + r() * 0.45, off: (r() - 0.5) * 1.2, ph: r() * 6, top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), sc: 0.9 + r() * 0.2, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)), long: r() < 0.38 }),
   radAussehen: r => ({ top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), frame: new THREE.Color(_pk(r, FRAMECOL)), v: 4.0 + r() * 2.2, ph: r() * 6, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)) }),
   sprung: () => { updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); if (MP.on) MP.verkehr.leeren(); else rewarm(); },
@@ -4937,6 +4891,9 @@ AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').tex
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
 XP.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, alt: () => (loadSave() || {}).done, feier: n => ERFOLGE.melden(null, n) });
+SELTEN.init({ THREE, st, ACT, TYPES, figMat, boxG, merge, colored, at, CIVIL, OFFICER, sceneFace, addActor, removeActor, walkTo, carSide, propAdd, propCar, propCone, propPolizei, subtitle, spotFor, distToStreet, allein,
+  W: () => W, laenge: si => streetLen[si], lern: learnW, weit: () => diff === 3 ? 1e9 : Math.max(DIFF[diff][1], 1500),
+  imGebiet: (a, n) => { if (!distFiltered()) return true; if (n && !DIST.okStreet.has(n)) return false; const i = distAt(a[1], a[2]); return i >= 0 && DIST.on.has(i); } });
 SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, viertel: () => mission && mission.kind === 'deliver' ? viertelVon(mission) : '', ruhe: () => document.body.classList.contains('playing') && !REVP.open && !menuOpen && !mapOpen && !SP.an && $('toast').style.opacity !== '1', ton: audio });
 { const w = AUSRUESTER.X.wechsel; AUSRUESTER.X.wechsel = () => { w(); aufsitzen(car.userData); }; }   // Umziehen auch auf dem Motorrad
 
@@ -5003,7 +4960,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
   function dienstBeginn(mp) { startPlay();
     if (WACHE) { if (mp) WACHE = WACHEN[0]; else chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); rewarm(); toast(mp ? `Start an der ${WACHE.label}` : `Dienstbeginn an der ${WACHE.label}`); } if (!mp) schedule(1800); }
   G.dienstBeginn = dienstBeginn;
-  DEBUG.init({ start: () => dienstBeginn(), wechsel: an => { if (WR.haendler) WR.haendler.debug = an; GRUPPE.debug(); ERFOLGE.debug(an); $('eggrow').style.display = an || !window.SM_PUBLIC ? '' : 'none'; if (!an) EGG.test = -1; },
+  DEBUG.init({ start: () => dienstBeginn(), wechsel: an => { if (WR.haendler) WR.haendler.debug = an; GRUPPE.debug(); ERFOLGE.debug(an); $('eggrow').style.display = an || !window.SM_PUBLIC ? '' : 'none'; $('seltrow').style.display = an ? '' : 'none'; SELTEN.probe = $('gselten').value = ''; if (!an) EGG.test = -1; },
     wachraum: () => { openMenu(false); WR.hin(); } });
   initContinue();
   requestAnimationFrame(loop);
