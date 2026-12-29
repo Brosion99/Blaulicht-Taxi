@@ -8,11 +8,12 @@ function streuung(...l) { let h = 2166136261; for (const x of l) h = Math.imul(h
 
 // ---------------------------------------------------------- Aussehen. Es folgt nur aus den Farben: im Mehrspieler sehen alle dieselben Leute, und das Fahndungsfoto passt zur Person
 const KURZ = [2, 40, 3, 3, 19, 42, 21, 44, 24, 25, 0], KURZ_F = [31, 10, 33, 24], LANG = [29, 23], LANG_F = [11, 11, 12, 14, 16, 16, 29, 30, 32, 38], LIPPENROT = ['#a8433f', '#b3122b', '#c4707a'];
-const TYPEN = [...new Set([...KURZ, ...KURZ_F, ...LANG, ...LANG_F])], KAPPE = { kapuze: 1, cap: 1, muetze: 1 };
+const TYPEN = [...new Set([...KURZ, ...KURZ_F, ...LANG, ...LANG_F])], KAPPE = { kapuze: 1, cap: 1, muetze: 1, hut: 1, kapphinten: 1, kopfhoerer: 1 },
+  KAHL = { glatze: 1, irokese: 1, zoepfe: 1, dreads: 1, afro: 1, vokuhila: 1, blauhaar: 1, rothaar: 1 }, BARTIG = { bart: 1, ziegenbart: 1, backenbart: 1, schnauzer: 1 };   // Merkmale aus fahndung.js: Haar unter einer Kopfbedeckung, eigene Frisur auf kahlem Kopf, eigener Bart
 export const LIPP = LIPPENROT;
 export function aussehen(p) {   // { g, hs, lippen, schnurr }; hs auch 'k'/'l' = kurzes oder langes Haar unter einer Kopfbedeckung
-  const z = streuung(zahl(p.top), zahl(p.pants), zahl(p.skin), zahl(p.hair)), g = z(10) < (p.long ? 8 : 3) ? 1 : 0, l = p.long ? (g ? LANG_F : LANG) : g ? KURZ_F : KURZ, hs = l[z(l.length)], lippen = g && z(10) < 4 ? 1 + z(3) : 0, schnurr = !g && z(12) === 0, mk = p.mk || [];
-  return { g, hs: mk.some(k => KAPPE[k]) ? (p.long ? 'l' : 'k') : hs, lippen, schnurr: schnurr && !mk.includes('bart') };
+  const z = streuung(zahl(p.top), zahl(p.pants), zahl(p.skin), zahl(p.hair)), g = z(10) < (p.long ? 8 : 3) && !(p.mk || []).some(k => BARTIG[k]) ? 1 : 0, l = p.long ? (g ? LANG_F : LANG) : g ? KURZ_F : KURZ, hs = l[z(l.length)], lippen = g && z(10) < 4 ? 1 + z(3) : 0, schnurr = !g && z(12) === 0, mk = p.mk || [], hat = T => mk.some(k => T[k]);
+  return { g, hs: hat(KAPPE) ? (p.long ? 'l' : 'k') : hat(KAHL) ? 0 : hs, lippen: mk.includes('maske') ? 0 : lippen, schnurr: schnurr && !hat(BARTIG) && !mk.includes('maske') };
 }
 export function figAus(o) {   // Angaben von makeFigure (skin, hair, hs, beard, glasses, lips) in eine Figur übersetzen
   if (o.fig) return o; const z = streuung(zahl(o.top), zahl(o.pants), zahl(o.skin), zahl(o.hair)), w = l => l[z(l.length)], frau = !['short'].includes(o.hs) && (o.hs ? true : z(2) === 1) && !o.beard, polizei = o.officer;
@@ -57,6 +58,10 @@ export const MENGE = {
     for (const k of ['rumpf0', 'rumpf1', 'kopf0', 'kopf1', 'kopfw', 'hand', 'schnurr', 'lippen', 'hwk', 'hwl', ...TYPEN.map(q => 'h' + q), 'hk', 'hl']) T[k] = this.netz(G[k], this.n * (k === 'hand' ? 2 : 1)); T.f0 = this.netz(G.fahrer[0], 24); T.f1 = this.netz(G.fahrer[1], 24); T.fh = this.netz(G.fahrerhand, 24);
     this.lipp = LIPPENROT.map(q => new THREE.Color(q));
   },
+  // Einzelne Frisur (ohne Brauen) oder einzelner Bart für die Merkmale der Gesuchten
+  einzeln(l) { const { colored: c, merge } = this.X; return merge(l.map(([q, k]) => { const g = c(normiert(q), k); return g.index ? g.toNonIndexed() : g; })); },
+  frisur(hs, g = 0) { return mitStufe(2, () => { const f = { ...VORGABE, g, hs, haarC: W, hautC: W, stopC: '#d2cdc8' }; return this.einzeln(haare(f, formen(f), { ...tiefe({ fig: f }), art: '' })); }); },
+  bart(nr) { return mitStufe(2, () => { const f = { ...VORGABE, bart: nr, bartC: W, haarC: W }; return this.einzeln(bart(f, formen(f))); }); },
   netz(g, n) { const m = new THREE.InstancedMesh(g, MATT, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.setColorAt(0, new THREE.Color(W)); this.X.scene.add(m); return m; },
   // Jede Gruppe (fuss, rad, szene) meldet ihre Leute je Bild: p.mT = Rumpf, p.mK = Kopf, p.mH = Hände (bei Radfahrern im Rumpf enthalten)
   melden(gruppe, l) { this.l[gruppe] = l; },
