@@ -10,6 +10,7 @@ import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und A
 import { KLEIDER } from './uniformen.js';   // Kleidung der Mitspieler auf dem Motorrad (Nutzer 28.12.)
 import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
+import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
 import { DEBUG } from './debug.js';         // Debug-Modus hinter Passwort (Nutzer 27.12.)
 import { START } from './startbild.js';     // 3D-Startbildschirm am Prinzipalmarkt (Nutzer 24.12.)
 
@@ -3253,7 +3254,7 @@ function b64u(s) { let t = ''; for (const c of new TextEncoder().encode(s)) t +=
 function unb64u(s) { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0))); }
 function saveCode(g = curSave()) {
   const J = l => JSON.stringify([...l, HAENDLER.maske()]), b = b64u(J([g.score | 0, g.done | 0, g.crew | 0, g.sinceWache | 0, g.wacheAt | 0, g.x, g.z, Math.round((g.h || 0) * 1000), g.wsel || '', g.callsign || '', WR.maske()]));
-  const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code(), XP.xp]));   // dreizehntes Feld: Errungenschaften, vierzehntes: XP
+  const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code(), XP.xp, GRUPPE.code(WR.geholt)]));   // dreizehntes Feld: Errungenschaften, vierzehntes: XP, fünfzehntes: Dienstgruppe und weitere Kollegen
   return `BT1.${c}.${saveHash(c)}`;
 }
 function parseCode(s) {
@@ -3262,10 +3263,10 @@ function parseCode(s) {
     const a = JSON.parse(unb64u(m[1])); if (!Array.isArray(a) || a.length < 10) return null;
     const [score, done, crew, sinceWache, wacheAt, x, z, h, wsel, cs] = a;
     if (![score, done, crew, sinceWache, wacheAt, x, z, h].every(Number.isFinite) || done < 0 || Math.abs(x) > 3e4 || Math.abs(z) > 3e4) return null;
-    return { v: 1, erf: a[12], xp: a[13], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', koll: a[10] | 0 };
+    return { v: 1, erf: a[12], xp: a[13], dgr: a[14], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', koll: a[10] | 0 };
   } catch (e) { return null; }
 }
-function storeSave(g) { WR.dazu(g.koll | 0); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done); ERFOLGE.dazu(g.erf); }
+function storeSave(g) { WR.dazu(g.koll | 0, g.dgr); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done); ERFOLGE.dazu(g.erf); }
 const BAD_CODE = 'Der Code ist unvollständig oder hat einen Tippfehler.';
 function initImport() {   // Startbildschirm: Code eines anderen Geraets uebernehmen
   const b = $('impb'); if (!b) return;
@@ -3386,7 +3387,7 @@ function checkMission() {
     const egg = m.egg != null ? EGGS[m.egg] : null; if (egg) WR.abgeholt(m.egg);
     setTimeout(() => egg ? sayEgg(egg) : sayCol(rnd(BOARD)), 600);
     if (EGG.test >= 0) {   // v9z14 Testlauf: gleich den naechsten abholen
-      if (++EGG.test >= EGGS.length) { EGG.test = -1; setTimeout(() => toast('Test fertig: alle sieben abgeholt'), 2500); } else crew = 0;
+      if (++EGG.test >= EGG.liste.length) { EGG.test = -1; setTimeout(() => toast('Test fertig: alle abgeholt'), 2500); } else crew = 0;
     }
     schedule(4200);
   } else {
@@ -3536,34 +3537,24 @@ function carSide(k) {   // Ausstiegspunkte rechts am Streifenwagen (Beifahrertue
 // und sagt beim Einsteigen seinen Satz (eigene Stimme). sc = Groesse [Breite, Hoehe, Tiefe], hs = Haare, s = gesprochene Fassung.
 // Nutzer 21:05: Blonde 70 %, die beiden anderen Kolleginnen 80 % (vorher 50/60 %).
 const EGG_UNI = { top: UNI.top, pants: UNI.pants, officer: true, cap: false, sterne: 1 };   // Special Kollegen: vorerst alle ein Stern (Nutzer 28.12.)
-const EGGS = [
-  { ...EGG_UNI, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
-    t: 'Hallo, du Süßmaus. Danke fürs Abholen!' },
-  { ...EGG_UNI, n: 'Kollege', sc: [1, 1.5, 1], skin: '#f1c9a5', hair: '#4e321e', hs: 'short', beard: 'full', bc: '#3f2817', v: { g: 'm', p: 0.1, r: 0.85 },
-    t: 'Was geht aaaaab?', s: [['Was geht', 0.85], ['ab?', 0.42]], rec: 'sound/wasgeht.txt' },
-  { top: '#7d8590', pants: '#34435f', vest: '#2a2e35', n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f1c9a5', hair: '#4a2e1c', hs: 'straight', v: { g: 'f', p: 1.25, r: 1.05 },
-    t: 'Schon wieder 5 kg Koks sichergestellt. Können wir das bei dir zwischenlagern?', s: [['Schon wieder fünf Kilo Koks sichergestellt. Können wir das bei dir zwischenlagern?', 1]] },
-  { ...EGG_UNI, n: 'Kollege', skin: '#f5d6bd', hair: '#a5844c', hs: 'short', glasses: true, v: { g: 'm', p: 1.0, r: 1.05 },
-    t: 'Zum Glück heute mal kein Gewahrsamsdienst … lass uns was erleben!' },
-  { ...EGG_UNI, n: 'Kollege', skin: '#f1c9a5', hair: '#553620', hs: 'short', beard: 'light', bc: '#4a2e1a', v: { g: 'm', p: 0.92, r: 1.0 },
-    t: 'Ich hoffe, der nächste Einsatz wird ein Widerstand … Auf der Autobahn erlebt man echt nichts Spannendes.' },
-  { ...EGG_UNI, n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f5d6bd', hair: '#121212', hs: 'straight', lips: '#b3122b', v: { g: 'f', p: 1.18, r: 1.05 },
-    t: 'Gerade bei einem Häuserbrand gewesen, das Ding fackelte lichterloh!' },
-  { ...EGG_UNI, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 },
-    t: 'Ich sollte wirklich an meiner Bachelorarbeit weiterschreiben …' },
-];
+const EGGS = LEUTE.map(p => p.uni ? { ...EGG_UNI, ...p } : p);   // Aussehen und Sätze: kollegen.js
 const EGG = { p: 0.25, test: -1 };   // v9z18 (Nutzer 21.12. 23:53): bei jeder Abholung 25 % Chance (im Schnitt jede 4.), statt festem Abstand
 // Vorher: Nutzer 20.12. 21:54 fester Abstand 4–6, 21.12. 11:28 3–5 (localStorage sm_eggn, entfaellt).
 function eggDue() {
   try { localStorage.removeItem('sm_eggn'); } catch (e) { }
-  if (DEBUG.an && EGGS.some((_, i) => DEBUG.zu.has('k' + i))) return true;   // im Debug-Modus gesperrte Special Kollegen kommen sofort
+  if (GRUPPE.nr < 0) return false;   // noch keine Dienstgruppe freigeschaltet
+  if (DEBUG.an && GRUPPE.leute().some(i => DEBUG.zu.has('k' + i))) return true;   // im Debug-Modus gesperrte Special Kollegen kommen sofort
   return Math.random() < EGG.p;
 }
-function eggNext() {   // Beutel: alle sieben kommen einmal dran, bevor sich einer wiederholt
-  if (DEBUG.an) { const l = EGGS.map((_, i) => i), z = l.filter(i => DEBUG.zu.has('k' + i)); return rnd(z.length ? z : l); }
-  let bag = []; try { bag = JSON.parse(localStorage.getItem('sm_egg') || '[]'); } catch (e) { }
-  if (!Array.isArray(bag) || !bag.length) { bag = EGGS.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
-  const i = bag.shift(); try { localStorage.setItem('sm_egg', JSON.stringify(bag)); } catch (e) { } return i;
+function eggNext() {   // Beutel je Dienstgruppe: alle kommen einmal dran, bevor sich jemand wiederholt
+  const alle = GRUPPE.leute(), key = GRUPPE.nr ? `sm_egg${GRUPPE.nr}` : 'sm_egg'; if (DEBUG.an) { const z = alle.filter(i => DEBUG.zu.has('k' + i)); return rnd(z.length ? z : alle); }
+  let bag = []; try { bag = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { }
+  bag = Array.isArray(bag) ? bag.filter(i => alle.includes(i)) : []; if (!bag.length) { bag = alle; for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+  const i = bag.shift(); try { localStorage.setItem(key, JSON.stringify(bag)); } catch (e) { } return i;
+}
+function gruppenWechsel() {   // andere Dienstgruppe gewählt: Wer an einer laufenden Abholung wartet, wird ausgetauscht
+  const m = mission; if (m && !m.ok && m.kind === 'pickup' && m.egg != null && EGG.test < 0) { m.egg = eggNext(); clearPickup(); spawnPickup(m); }
+  WR.neuBesetzen(); ERFOLGE.malen0();
 }
 const EGG_F = /katja|hedda|amala|seraphina|louisa|tanja|elke|gisela|ingrid|klarissa|maja|sonja|petra|helena|vicki|marlene|sabine|anna\b|female|weiblich|\bdea\b|\bdeb\b|\bnfh\b|^google deutsch$/i;
 const EGG_M = /conrad|killian|florian|stefan|kasper|bernd|christoph|ralf|jonas|klaus|markus|\bhans\b|\bmale\b|männlich|\bdeg\b/i;
@@ -3612,7 +3603,7 @@ function sayEgg(e, name) {
 // Abholpunkt: so viele Kollegen winken, wie ins Fahrzeug passen, blauer Kreis
 function spawnPickup(m) {
   const h = Math.atan2(-(m.R[0] - m.S[0]), -(m.R[1] - m.S[1]));
-  if (m.egg == null && !m.eggC) { m.eggC = true; m.egg = EGG.test >= 0 ? EGG.test : eggDue() ? eggNext() : null; }
+  if (m.egg == null && !m.eggC) { m.eggC = true; m.egg = EGG.test >= 0 ? EGG.liste[EGG.test] : eggDue() ? eggNext() : null; }
   if (m.egg != null) eggRec(EGGS[m.egg]);   // Aufnahme schon vorladen
   const pl = Array.from({ length: plaetze() }, (_, i) => i - (plaetze() - 1) / 2), ek = m.egg != null ? Math.floor(Math.random() * pl.length) : -1;
   pl.forEach((s, i) => { const a = addActor(i === ek ? EGGS[m.egg] : OFFICER(), [m.S[0] + m.d[0] * 0.7 * s, m.S[1] + m.d[1] * 0.7 * s], h, 'wave'); a.both = i % 2 === 1; ACT.pick.push(a); });
@@ -3620,10 +3611,11 @@ function spawnPickup(m) {
 }
 // Testlauf (nur in der Testfassung im Menue): alle sieben nacheinander, Abholorte in der Naehe
 function eggTest() {
+  if (GRUPPE.nr < 0) { toast('Erst eine Dienstgruppe freischalten'); return; }
   if (!W || $('start').style.display !== 'none') return;
-  pauseSetzen(false); WR.schluss(true); openMenu(false); EGG.test = 0; crew = 0; updateCrew(); clearTimeout(nextT);
+  pauseSetzen(false); WR.schluss(true); openMenu(false); EGG.test = 0; EGG.liste = GRUPPE.leute(); crew = 0; updateCrew(); clearTimeout(nextT);
   if (mission && !mission.ok) mission = null;
-  toast('Test: sieben Special Kollegen nacheinander abholen'); nextT = setTimeout(newMission, 600);
+  toast(`Test: ${EGG.liste.length} Special Kollegen nacheinander abholen`); nextT = setTimeout(newMission, 600);
 }
 function showRing(S) {   // blauer Kreis am Abhol- und am Einsatzort (Nutzer)
   if (!ACT.ring) {
@@ -4382,7 +4374,7 @@ function spielwerte(fn) {   // Schatten/Grafik im Hauptmenue: auf die gemerkten 
 }
 function syncMenu() {
   if (!menuOpen) return;
-  offUI();
+  offUI(); GRUPPE.zeigen();
   const n = DIST.on.size, all = DIST.l.filter(L => L.use).length;
   $('gdist').textContent = !all ? 'nicht verfügbar' : (n >= all ? `alle ${all} gewählt` : `${n} von ${all} gewählt`) + ' – ändern';
   for (const x of $('gdiff').children) x.setAttribute('aria-pressed', +x.dataset.d === diff);
@@ -4824,7 +4816,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4925,6 +4917,7 @@ WR.init(G, {
   weiterZeit: z => { if (z && mission === z[0]) mission.t0 = performance.now() - z[1]; },
   spaeter: f => { clearTimeout(nextT); nextT = setTimeout(f, 1500); }, stadtBild: () => { loop.frozen = false; updateCam(0, true); }
 });
+GRUPPE.init({ alle: () => WR.alle(), geholt: () => WR.geholt, egg: i => EGGS[i], wechsel: gruppenWechsel });
 WR.haendler = HAENDLER;
 WR.ausruester = AUSRUESTER;
 AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
@@ -4997,7 +4990,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
   function dienstBeginn(mp) { startPlay();
     if (WACHE) { if (mp) WACHE = WACHEN[0]; else chooseWache(); placeAtWache(); updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); rewarm(); toast(mp ? `Start an der ${WACHE.label}` : `Dienstbeginn an der ${WACHE.label}`); } if (!mp) schedule(1800); }
   G.dienstBeginn = dienstBeginn;
-  DEBUG.init({ start: () => dienstBeginn(), wechsel: an => { if (WR.haendler) WR.haendler.debug = an; ERFOLGE.debug(an); $('eggrow').style.display = an || !window.SM_PUBLIC ? '' : 'none'; if (!an) EGG.test = -1; },
+  DEBUG.init({ start: () => dienstBeginn(), wechsel: an => { if (WR.haendler) WR.haendler.debug = an; GRUPPE.debug(); ERFOLGE.debug(an); $('eggrow').style.display = an || !window.SM_PUBLIC ? '' : 'none'; if (!an) EGG.test = -1; },
     wachraum: () => { openMenu(false); WR.hin(); } });
   initContinue();
   requestAnimationFrame(loop);

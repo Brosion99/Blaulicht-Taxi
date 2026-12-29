@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = 'e2d8ba303c36';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = 'b20f41e30249';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -341,13 +341,15 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <section><h3>Einsätze</h3>
 <div class="opt solo"><span>Dienstgrad</span><div id="xpf"><div id="xpk"></div><div><b id="xpr"></b><br><small id="xpt"></small></div></div></div>
 <div class="opt"><span>Errungenschaften</span><div class="seg"><button id="gerf" type="button">Board ansehen</button></div></div>
+<div class="opt nurkamp solo" id="dgopt" hidden><span>Dienstgruppe</span><div class="seg" id="dgmenu"></div></div>
+<div class="opt nurkamp solo"><span>Special Kollegen <small id="dgzahl"></small></span><div class="seg"><button id="dgalbum" type="button">Album ansehen</button></div></div>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
 <p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet bei jedem Öffnen 50 Punkte, jeder Unfall 25 Punkte und 10 XP. Abgezogen wird vom laufenden Einsatz, höchstens bis 0. Gesammelte Punkte und Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. In der Pause kostet nichts etwas.</p>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gskip">Einsatz überspringen (X)</button><button id="gpause" class="solo nurkamp">Einsatz abbrechen, Pause (X halten)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
-<div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Sieben Special Kollegen nacheinander abholen</button></div></div>
+<div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Special Kollegen der Dienstgruppe nacheinander abholen</button></div></div>
 </section>
 <section class="solo nurspiel"><h3>Spielstand</h3>
 <div class="opt"><span>Code für ein anderes Gerät <small>(Punkte, Einsätze, Ort)</small></span><div class="seg"><input id="gscode" type="text" readonly spellcheck="false" aria-label="Dein Spielstand-Code"><button id="gscopy">Kopieren</button></div></div>
@@ -374,7 +376,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> im Freien Lernen neuer Einsatz, in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, nochmal <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften.</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> im Freien Lernen neuer Einsatz, in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, nochmal <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
@@ -404,6 +406,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="sseite" data-s="schicht" hidden>
 <p class="nurlern">Die Leitstelle nennt dir per Funk eine Adresse, du findest hin. Alle Hilfen sind frei: <span class="kbdonly"><kbd>T</kbd> Hilfe, <kbd>M</kbd> Karte mit Teleport, <kbd>X</kbd> nächster Einsatz.</span><span class="touchonly">Hilfe, Karte mit Teleport und nächster Einsatz.</span></p>
 <p class="nurkamp">Die Leitstelle nennt dir per Funk Adressen: Kollegen abholen, dann Einsätze, bei denen jeweils zwei aussteigen. Wie viele mitfahren, hängt vom Fahrzeug ab. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
+<div id="dgrow" class="nurkamp" hidden><p class="slab">Dienstgruppe, deren Special Kollegen du sammelst</p><div class="row" id="dgstart"></div></div>
 <p class="slab">Einsatzentfernung</p>
 <div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button></div>
 <button id="dsel">Stadtteile: alle</button>
@@ -459,6 +462,7 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./uniformen.js'] = './uniformen.js' + v;
   m['./erfolge.js'] = './erfolge.js' + v;
   m['./xp.js'] = './xp.js' + v;
+  m['./kollegen.js'] = './kollegen.js' + v;
   m['./fahrzeuge.js'] = './fahrzeuge.js' + v;
   var i = d.createElement('script'); i.type = 'importmap'; i.textContent = JSON.stringify({ imports: m }); d.body.appendChild(i);
   var los = function () { if (los.an) return; los.an = 1; var g = d.createElement('script'); g.type = 'module'; g.src = 'game.js' + v; d.body.appendChild(g); };
