@@ -10,7 +10,7 @@ import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Box
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
-import { MENGE, VORRAT, figAus } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
+import { MENGE, VORRAT, figAus, aussehen } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
 import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
 import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
@@ -2534,20 +2534,31 @@ function crashRec(a, t, s, kind) {
 }
 // Nutzer 27.12.: umgefahrene Fussgaenger und Radfahrer rufen "Aua", beim Rad dazu "Ring ring". sound/aua.txt (erst zwei Maenner-,
 // dann zwei Frauenstimmen) und sound/rad.txt (drei Klingeln): je Zeile eine WAV 24 kHz mono als Base64.
-const AUA = { aua: [], rad: [], loading: null, letzte: [] };
+const AUA = { aua: [], rad: [], loading: null, letzte: [], wort: '' };
+// Nutzer 29.12.: dazu "Autsch", "Uff", "Ahh" usw.; sound/rufe.txt: je Zeile "Stimme Wort WAV". Jede Person hat eine der Stimmen und ruft daraus zufaellig, nie zweimal hintereinander dasselbe Wort.
+const RUFE = { m: ['fenrir', 'puck', 'michael'], w: ['alloy', 'nova', 'heart', 'bella', 'emma'], st: {}, oft: { aua: 3, autsch: 3, uff: 3, ahh: 3, au: 2 } };
+function ladeRufe(a) {
+  return fetch('sound/rufe.txt').then(r => { if (!r.ok) throw new Error('rufe'); return r.text(); }).then(t => Promise.all(t.trim().split('\n').map(z => { const [s, w, d] = z.split(' ');
+    return new Promise((res, rej) => a.decodeAudioData(Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer, res, rej)).then(b => { (RUFE.st[s] ||= {})[w] = b; }); }))).catch(e => console.warn('Rufe nicht geladen', e));
+}
+function rufWahl(p) {
+  const st = { ...RUFE.st[p.ruf[0]] }, i = ['fenrir', 'puck', 'alloy', 'nova'].indexOf(p.ruf[0]); if (i >= 0 && AUA.aua[i]) st.aua = AUA.aua[i];
+  let l = Object.keys(st).filter(w => w !== AUA.wort); if (!l.length) return AUA.aua[RUFE.m.includes(p.ruf[0]) ? 0 : 2];
+  l = l.flatMap(w => Array(RUFE.oft[w] || 1).fill(w)); return st[AUA.wort = l[Math.floor(Math.random() * l.length)]];
+}
 function loadAua() {
   if (AUA.loading) return; const a = audio(); if (!a) return;
   AUA.loading = Promise.all(['aua', 'rad'].map(n => fetch(`sound/${n}.txt`).then(r => { if (!r.ok) throw new Error(n); return r.text(); })
     .then(t => Promise.all(t.trim().split('\n').map(z => new Promise((res, rej) => a.decodeAudioData(Uint8Array.from(atob(z), c => c.charCodeAt(0)).buffer, res, rej)))))
-    .then(b => { AUA[n] = b; }))).catch(e => { console.warn('Aua-Klaenge nicht geladen', e); AUA.loading = null; });
+    .then(b => { AUA[n] = b; }))).then(() => ladeRufe(a)).catch(e => { console.warn('Aua-Klaenge nicht geladen', e); AUA.loading = null; });
 }
 function auaPlay(a, buf, t, vol, rate) { const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(a.destination); s.start(t); }
 function aua(p, rad) {   // p faellt gerade um; jede Person behaelt ihre Stimme, hoechstens drei Rufe gleichzeitig
   const a = audio(); if (!a || REVP.open) return; if (!AUA.loading) loadAua(); const t = a.currentTime;
   AUA.letzte = AUA.letzte.filter(x => t - x < 0.8); if (AUA.letzte.length >= 3) return; AUA.letzte.push(t);
   if (rad && AUA.rad.length) auaPlay(a, AUA.rad[Math.floor(Math.random() * AUA.rad.length)], t, 0.3, 0.94 + Math.random() * 0.12);
-  if (!p.ruf) p.ruf = [Math.floor(Math.random() * 2) + ((rad ? Math.random() < 0.5 : p.long) ? 2 : 0), 0.95 + Math.random() * 0.12];
-  const b = AUA.aua[p.ruf[0]]; if (b) auaPlay(a, b, t + (rad ? 0.2 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
+  if (!p.ruf) { const l = RUFE[aussehen(p).g ? 'w' : 'm']; p.ruf = [l[Math.floor(Math.random() * l.length)], 0.95 + Math.random() * 0.12]; }   // Stimme passend zur Figur
+  const b = rufWahl(p); if (b) auaPlay(a, b, t + (rad ? 0.2 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
 }
 function bump(sp = 8, kind = 'wall') {
   const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t - BUMP.t < 0.12) return; BUMP.t = t;
