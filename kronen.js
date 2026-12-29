@@ -1,21 +1,37 @@
-// Büsche und Baumkronen mit mehr Detail (Nutzer 29.12.): nahe Bäume bekommen gewölbte Laubballen, einzelne Zweige und
-// Tannen mit Astlagen; weiter weg bleibt die einfache Form mit gleicher Dreieckszahl wie früher.
-// Die Bäume der Kacheln bleiben unverändert in ihren Listen. Rund um die Kamera zeichnet ein gemeinsamer Vorrat die Nahform,
-// und dieselbe Grenze lässt die einfache Form im Shader verschwinden, daher steht nie beides da und nie nichts.
+// Büsche und Baumkronen mit mehr Detail (Nutzer 29.12.): gewölbte Laubballen, einzelne Zweige, Tannen mit Astlagen, Büsche statt glatter Heckenblöcke.
+// Drei Stufen: fein (nah), mittel (weit), einfach (ganz fern, liegt unverändert in den Kacheln). Damit beim Näherkommen nichts aufploppt
+// (Nutzer 29.12.: „nervt sehr“), wandert jede Ecke einer Stufe mit der Entfernung auf die Fläche der nächstgröberen (Attribute ziel, zfarbe).
+// Gewechselt wird erst dahinter, wenn beide Formen genau gleich aussehen. Ballen auf Hecken wachsen aus dem Heckenkörper heraus.
 import * as THREE from 'three';
 const zufall = sd => () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-const GRENZE = { value: new THREE.Vector3(0, 0, 0) };   // x, z der Mitte, Radius² der Nahform (0 = überall einfache Form)
+const GRENZE = { value: new THREE.Vector3(0, 0, 0) };   // x, z der Mitte, Radius²: darin zeichnet der Vorrat, die einfache Form der Kachel verschwindet
+const GRENZH = { value: new THREE.Vector4(0, 0, 0, 1) };   // Hecken: x, z der Kamera, Beginn und Ende des Übergangs; darin sinkt der glatte Körper ein und die Büsche bilden den Umriss
 
-const GRENZH = { value: new THREE.Vector3(0, 0, 0) };   // dasselbe für Hecken: x, z, Radius; darin sinkt der glatte Körper ein und die Laubballen bilden den Umriss
-
-// Netz aus Dreiecken ohne Index; f: [Position, Helligkeit] je Ecke
-function netz(P, C) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+const ton = (C, h, w = 0) => C.push(h * (1 + w), h, h * (1 - w * 0.8));   // w > 0 gelblicher, < 0 bläulicher
+// Netz aus Dreiecken ohne Index; Z, F: Ziel und Farbe am Ende des Übergangs
+function netz(P, C, Z, F) {
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', P], ['color', C], ['ziel', Z], ['zfarbe', F]]) if (a) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
-const ton = (C, h, w = 0) => C.push(h * (1 + w), h, h * (1 - w * 0.8));   // w > 0 gelblicher, < 0 bläulicher
-// Krone als Hülle mehrerer Kugeln (Laubballen), alles innerhalb der Einheitskugel; busch: unten breiter und flach
-function laub(sd, fein, ballen, busch, zweige) {
+const name = (x, y, z) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`, kugel = d => new THREE.IcosahedronGeometry(1, d).attributes.position.array;
+// Ferne Form: 20 Dreiecke wie früher, leicht unregelmäßig und unten dunkler
+const FERN = (() => { const r = zufall(77), K = kugel(0), P = [], C = [], F = new Map(); for (let i = 0; i < K.length; i += 3) { const n = name(K[i], K[i + 1], K[i + 2]); if (!F.has(n)) F.set(n, 0.93 + r() * 0.07); for (let k = 0; k < 3; k++) P.push(K[i + k] * F.get(n)); ton(C, 0.96 + 0.16 * K[i + 1]); } return { d: 0, K, P, C }; })();
+// Anteile (a, b, c) der Richtung v am Dreieck o der Kugel K, Summe 1
+function anteil(K, o, x, y, z) {
+  const [a, b, c, d, e, f, g, h, i] = K.subarray(o, o + 9), A = x * (e * i - f * h) - y * (d * i - f * g) + z * (d * h - e * g), B = a * (y * i - z * h) - b * (x * i - z * g) + c * (x * h - y * g), C = a * (e * z - f * y) - b * (d * z - f * x) + c * (d * y - e * x), S = A + B + C; return [A / S, B / S, C / S];
+}
+// Ziel jeder Ecke der feineren Stufe auf der gröberen; beide teilen dieselben 20 Flächen, die gröbere Teilung geht in der feineren auf
+function ziele(f, g) {
+  const Z = [], F = [], nf = (f.d + 1) ** 2 * 9, ng = (g.d + 1) ** 2 * 9;
+  for (let o = 0; o < f.K.length; o += 9) {
+    const m = [0, 1, 2].map(j => f.K[o + j] + f.K[o + 3 + j] + f.K[o + 6 + j]), a = Math.floor(o / nf) * ng; let best = a, wert = -9;
+    for (let q = a; q < a + ng; q += 9) { const t = Math.min(...anteil(g.K, q, ...m)); if (t > wert) { wert = t; best = q; } }
+    for (let k = 0; k < 9; k += 3) { const t = anteil(g.K, best, f.K[o + k], f.K[o + k + 1], f.K[o + k + 2]); for (const [V, L] of [[g.P, Z], [g.C, F]]) for (let j = 0; j < 3; j++) L.push(t[0] * V[best + j] + t[1] * V[best + 3 + j] + t[2] * V[best + 6 + j]); }
+  }
+  return [Z, F];
+}
+// Krone als Hülle mehrerer Kugeln (Laubballen), alles innerhalb der Einheitskugel; busch: unten breiter und flach. stufen: Teilungen von fein nach grob, ende: letzte Zielform
+function laub(sd, stufen, ballen, busch, zweige, ende) {
   const r = zufall(sd), B = [];
   for (let i = 0; i < ballen; i++) {   // gleichmäßig verteilt (goldener Winkel), dazu Streuung
     const y = busch ? -0.45 + 1.2 * (i + 0.5) / ballen : -0.72 + 1.6 * (i + 0.5) / ballen, a = i * 2.39996 + r() * 0.7, h = Math.sqrt(Math.max(0, 1 - y * y));
@@ -24,26 +40,30 @@ function laub(sd, fein, ballen, busch, zweige) {
   const weite = (x, y, z) => {   // Abstand der Hülle in Richtung (x, y, z)
     let t = 0.58; for (const [bx, by, bz, R] of B) { const p = x * bx + y * by + z * bz, q = p * p - (bx * bx + by * by + bz * bz) + R * R; if (q > 0) t = Math.max(t, p + Math.sqrt(q)); } return t;
   };
-  const K = new THREE.IcosahedronGeometry(1, fein).attributes.position.array, P = [], C = [], fest = new Map();
-  for (let i = 0; i < K.length; i += 9) {
-    const w = (r() - 0.5) * 0.16, hell = 0.94 + r() * 0.14;
-    for (let k = 0; k < 9; k += 3) {
-      const x = K[i + k], y = K[i + k + 1], z = K[i + k + 2], n = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
-      let e = fest.get(n); if (!e) { const t = weite(x, y, z); fest.set(n, e = [Math.min(1, t * (0.95 + r() * 0.09)), t]); }
-      const t = e[0]; P.push(x * t, busch ? Math.max(-0.9, y * t) : y * t, z * t);
-      // Falten zwischen den Ballen und die Unterseite dunkler, oben heller
-      ton(C, hell * (0.62 + 0.55 * Math.min(1, Math.max(0, (e[1] - 0.66) / 0.3))) * (0.9 + 0.2 * y), w);
+  const fest = new Map(), S = stufen.map(d => {
+    const K = kugel(d), P = [], C = [];
+    for (let i = 0; i < K.length; i += 9) {
+      const w = (r() - 0.5) * 0.16, hell = 0.94 + r() * 0.14;
+      for (let k = 0; k < 9; k += 3) {
+        const x = K[i + k], y = K[i + k + 1], z = K[i + k + 2], n = name(x, y, z);
+        let e = fest.get(n); if (!e) { const t = weite(x, y, z); fest.set(n, e = [Math.min(1, t * (0.95 + r() * 0.09)), t]); }
+        const t = e[0]; P.push(x * t, busch ? Math.max(-0.9, y * t) : y * t, z * t);
+        // Falten zwischen den Ballen und die Unterseite dunkler, oben heller
+        ton(C, hell * (0.62 + 0.55 * Math.min(1, Math.max(0, (e[1] - 0.66) / 0.3))) * (0.9 + 0.2 * y), w);
+      }
     }
-  }
+    return { d, K, P, C };
+  });
+  const netze = S.map((f, i) => { const g = S[i + 1] || ende; return [f.P.slice(), f.C.slice(), ...(g ? ziele(f, g) : [f.P.slice(), f.C.slice()])]; }), [P, C, Z, F] = netze[0];
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < zweige; i++) {   // Blattbüschel, die aus der Hülle ragen
     const y = (busch ? -0.5 : -0.85) + (busch ? 1.45 : 1.8) * r(), a = r() * 6.2832, h = Math.sqrt(Math.max(0, 1 - y * y)); v[0].set(Math.cos(a) * h, y, Math.sin(a) * h);
     const t = weite(v[0].x, v[0].y, v[0].z), g = 0.1 + r() * 0.08, w = (r() - 0.5) * 0.25, H = (0.86 + r() * 0.3) * (0.92 + 0.18 * y);
     v[1].set(r() - 0.5, r() - 0.5, r() - 0.5).cross(v[0]).normalize(); v[2].crossVectors(v[0], v[1]);
     const S = Math.min(1.02, t + 0.07), e = [[0, S], [2.1, t - 0.03], [4.2, t - 0.03]].map(([b, d], j) => v[3].copy(v[0]).multiplyScalar(d).addScaledVector(v[1], Math.cos(b) * g * (j ? 0.8 : 1.1)).addScaledVector(v[2], Math.sin(b) * g).toArray());   // liegt schräg auf der Hülle, damit es Licht bekommt
-    for (const [j, k, l] of [[0, 1, 2], [0, 2, 1]]) for (const m of [j, k, l]) { P.push(...e[m]); ton(C, m ? H * 0.85 : H * 1.12, w); }
+    for (const [j, k, l] of [[0, 1, 2], [0, 2, 1]]) for (const m of [j, k, l]) { P.push(...e[m]); ton(C, m ? H * 0.85 : H * 1.12, w); Z.push(v[0].x * t * 0.6, v[0].y * t * 0.6, v[0].z * t * 0.6); F.push(1, 1, 1); }   // ziehen sich ins Innere zurück
   }
-  return netz(P, C);
+  return netze.map(n => netz(...n));
 }
 // Nadelbaum: Astlagen mit gezacktem Saum, Spitze bei y = 1, Saum innerhalb Radius 1
 function nadel(sd, lagen, ecken, unten) {
@@ -57,13 +77,11 @@ function nadel(sd, lagen, ecken, unten) {
       if (unten) { P.push(...A, ...B, 0, y0 + 0.1, 0); for (let k = 0; k < 3; k++) ton(C, k < 2 ? 0.6 : 0.4); }
     }
   }
-  return netz(P, C);
-}
-// Ferne Form: 20 bzw. 21 Dreiecke wie bisher, leicht unregelmäßig und unten dunkler
-function fern() {
-  const r = zufall(77), K = new THREE.IcosahedronGeometry(1, 0).attributes.position.array, P = [], C = [], F = new Map();
-  for (let i = 0; i < K.length; i += 3) { const n = `${K[i].toFixed(3)},${K[i + 1].toFixed(3)},${K[i + 2].toFixed(3)}`; if (!F.has(n)) F.set(n, 0.93 + r() * 0.07); for (let k = 0; k < 3; k++) P.push(K[i + k] * F.get(n)); ton(C, 0.96 + 0.16 * K[i + 1]); }
-  return netz(P, C);
+  if (!unten) return netz(P, C);
+  // Übergang: die Zacken wandern auf den Umriss der fernen Form (drei Lagen)
+  const Z = [], F = [], fern = y => { let R = 0; for (let l = 0; l < 3; l++) { const a = l / 3 * 0.86, b = l === 2 ? 1 : Math.min(1, a + 1.55 / 3); if (y >= a - 0.001 && y <= b) R = Math.max(R, (1 - a) ** 0.85 * (1 - Math.max(0, y - a) / (b - a))); } return R * 0.95; };
+  for (let i = 0; i < P.length; i += 3) { const y = P[i + 1] < 0.07 ? 0 : P[i + 1], h = Math.hypot(P[i], P[i + 2]), k = h > 0.001 ? fern(y) / h : 0; Z.push(P[i] * k, y, P[i + 2] * k); F.push(C[i] * 0.5 + 0.45, C[i + 1] * 0.5 + 0.45, C[i + 2] * 0.5 + 0.45); }
+  return netz(P, C, Z, F);
 }
 // Blatttextur, grau, wird mit der Farbe von Krone oder Hecke malgenommen
 let BLATT = null;
@@ -76,41 +94,76 @@ function blatt() {
   }
   BLATT = new THREE.CanvasTexture(c); BLATT.wrapS = BLATT.wrapT = THREE.RepeatWrapping; BLATT.anisotropy = 4; return BLATT;
 }
-// art: 'fern' = verschwindet im Umkreis der Nahform, 'nah' = Blatttextur je Baum, 'hecke' = Blatttextur auf den Heckenkörpern der Kacheln
-function stoff(farbe, art) {
+// art: 'fern' = einfache Form der Kachel, verschwindet im Umkreis des Vorrats; 'nah' = Stufe eines Vorrats mit Übergang; 'wachs' = letzte Stufe der Heckenbüsche, schrumpft in die Hecke; 'hecke' = Heckenkörper der Kacheln
+// u: { mitte: x, z der Kamera, Beginn, Ende des Übergangs; innen: x, z, Radius² der feineren Stufe; tex: Ausblenden der Blatttextur }
+function stoff(farbe, art, u) {
   const m = new THREE.MeshLambertMaterial({ color: farbe, flatShading: true, vertexColors: true, side: art === 'hecke' ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = s => {
     if (art === 'fern') { s.uniforms.kGrenze = GRENZE; s.vertexShader = 'uniform vec3 kGrenze;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n  vec2 kAb = instanceMatrix[3].xz - kGrenze.xy; if (dot(kAb, kAb) < kGrenze.z) transformed = vec3(0.0);\n#endif'); return; }
-    s.uniforms.kBlatt = { value: blatt() }; s.uniforms.kGrenzH = GRENZH;
-    s.vertexShader = 'uniform vec3 kGrenzH; varying vec3 vBlatt;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n ${art === 'hecke' ? 'transformed.y *= 1.0 - 0.24 * (1.0 - smoothstep(0.8, 1.0, distance(position.xz, kGrenzH.xy) / max(kGrenzH.z, 0.01))); vBlatt = position;' : 'vBlatt = mat3(instanceMatrix) * position;'}`);
+    s.uniforms.kBlatt = { value: blatt() }; const hecke = art === 'hecke';
+    if (hecke) { s.uniforms.kGrenzH = GRENZH; s.vertexShader = 'uniform vec4 kGrenzH; varying vec3 vBlatt; varying float vTex;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y *= 1.0 - 0.24 * (1.0 - smoothstep(kGrenzH.z, kGrenzH.w, distance(position.xz, kGrenzH.xy))); vBlatt = position; vTex = 1.0;'); }
+    else {
+      s.uniforms.kMitte = u.mitte; s.uniforms.kInnen = u.innen; s.uniforms.kTexR = u.tex;
+      s.vertexShader = 'attribute vec3 ziel, zfarbe; uniform vec4 kMitte; uniform vec3 kInnen; uniform vec2 kTexR; varying vec3 vBlatt; varying float vTex;\n' + s.vertexShader
+        .replace('#include <color_vertex>', `vec2 kOrt = instanceMatrix[3].xz, kI = kOrt - kInnen.xy; float kD = distance(kOrt, kMitte.xy), kW = smoothstep(kMitte.z, kMitte.w, kD); vTex = 1.0 - smoothstep(kTexR.x, kTexR.y, kD);
+  vColor = mix(color, zfarbe, kW);
+#ifdef USE_INSTANCING_COLOR
+  vColor *= instanceColor;
+#endif`)
+        .replace('#include <begin_vertex>', `vec3 transformed = ${art === 'wachs' ? 'position * (1.0 - kW)' : 'mix(position, ziel, kW)'}; vBlatt = mat3(instanceMatrix) * transformed; if (dot(kI, kI) < kInnen.z) transformed = vec3(0.0);`);
+    }
     // Textur entlang der Fläche, zu der das Dreieck zeigt; Mittelwert rund 1, daher bleibt die Farbe aus der Ferne gleich
-    s.fragmentShader = 'uniform sampler2D kBlatt; varying vec3 vBlatt;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.fragmentShader = 'uniform sampler2D kBlatt; varying vec3 vBlatt; varying float vTex;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec3 kN = abs(inverseTransformDirection(normal, viewMatrix));   // nur zwischen festen Achsen wählen: die Richtung selbst rauscht in der Ferne und ließe das Muster springen
       vec2 kUv = kN.y > 0.6 ? vBlatt.xz : kN.x > kN.z ? vBlatt.zy : vBlatt.xy;
-      diffuseColor.rgb *= mix(vec3(1.0), texture2D(kBlatt, kUv / ${art === 'hecke' ? '1.5' : '1.9'}).rgb * 1.52, ${art === 'hecke' ? '0.9' : '0.75'})${art === 'hecke' ? ' * mix(0.62, 1.06, smoothstep(0.0, 1.6, vBlatt.y))' : ''};`);
+      diffuseColor.rgb *= mix(vec3(1.0), texture2D(kBlatt, kUv / ${hecke ? '1.5' : '1.9'}).rgb * 1.52, ${hecke ? '0.9' : '0.75'} * vTex)${hecke ? ' * mix(0.62, 1.06, smoothstep(0.0, 1.6, vBlatt.y))' : ''};`);
   };
   m.customProgramCacheKey = () => 'krone-' + art; return m;
 }
 const NADELFARBE = '#33643a';
-const M = { fern: stoff('#ffffff', 'fern'), nadelFern: stoff(NADELFARBE, 'fern'), nah: stoff('#ffffff', 'nah'), nadelNah: stoff(NADELFARBE, 'nah'), hecke: stoff('#ffffff', 'hecke') };
+const M = { fern: stoff('#ffffff', 'fern'), nadelFern: stoff(NADELFARBE, 'fern'), hecke: stoff('#ffffff', 'hecke') };
 
 const HECKE = [[63, 107, 48], [76, 122, 54]].map(f => f.map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }));   // Farben der Hecken aus build.py
 function hoch(n, c) { n.count = c; if (c) for (const q of [n.instanceMatrix, n.instanceColor]) if (q) { q.clearUpdateRanges(); q.addUpdateRange(0, c * q.itemSize); q.needsUpdate = true; } }
 
+const TEXAUS = { value: new THREE.Vector2(1e6, 2e6) };
+// Eine Stufe: gemeinsame Netze rund um die Kamera. Der Übergang ist hart Meter vor der Auswahlgrenze sicher fertig (größer als der Kameraweg zwischen zwei Auswahlen), rand Meter davor im Normalfall
+class Stufe {
+  constructor(scene, geos, max, anteil, rand, hart, art = 'nah', tex = TEXAUS, farbe = '#ffffff') {
+    this.u = { mitte: { value: new THREE.Vector4(0, 0, 0, 1) }, innen: { value: new THREE.Vector3(0, 0, 0) }, tex }; this.max = max; this.anteil = anteil; this.rand = rand; this.hart = hart; this.r = 0; this.soll = 0; this.art = art;
+    const m = this.stoff = stoff(farbe, art, this.u);
+    this.n = geos.map(g => { const n = new THREE.InstancedMesh(g, m, max); n.count = 0; n.frustumCulled = false; n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (farbe === '#ffffff') { n.setColorAt(0, new THREE.Color(1, 1, 1)); n.instanceColor.setUsage(THREE.DynamicDrawUsage); } scene.add(n); return n; });
+    this.z = geos.map(() => 0);
+  }
+  leer() { this.z.fill(0); }
+  dazu(v, M, o, F, i) { const n = this.n[v], c = this.z[v]++, A = n.instanceMatrix.array, p = c * 16; for (let k = 0; k < 16; k++) A[p + k] = M[o + k]; if (F && n.instanceColor) { const B = n.instanceColor.array; B[c * 3] = F[i]; B[c * 3 + 1] = F[i + 1]; B[c * 3 + 2] = F[i + 2]; } }
+  fertig() { this.n.forEach((n, v) => hoch(n, this.z[v])); }
+  // jedes Bild: Übergang folgt der Kamera stufenlos und nähert sich langsam seinem Umkreis; über die harte Grenze darf er nie
+  bild(x, z) { const s = Math.max(0, this.soll - this.rand), v = Math.max(0.25, s * 0.004); this.r = Math.min(Math.max(0, this.soll - this.hart), this.neu ? s : this.r < s ? Math.min(s, this.r + v) : Math.max(s, this.r - v)); this.neu = false; this.u.mitte.value.set(x, z, this.r * this.anteil, Math.max(0.01, this.r)); }
+  zahl() { return this.n.reduce((s, n) => s + n.count, 0); }
+  weg(scene) { for (const n of this.n) { scene.remove(n); n.dispose(); n.geometry.dispose(); } this.stoff.dispose(); }
+}
+// Radius², in dem höchstens max der Abstände² liegen
+function grenze(D, n, max, R2) { if (n <= max) return R2; const S = D.slice(0, n).sort(); return (S[max - 1] + S[max]) / 2; }
+class Liste { constructor() { this.D = new Float32Array(4096); this.o = []; this.i = []; this.n = 0; } dazu(d, o, i) { if (this.n === this.D.length) { const D = new Float32Array(this.n * 2); D.set(this.D); this.D = D; } this.D[this.n] = d; this.o[this.n] = o; this.i[this.n++] = i; } leer() { this.n = this.o.length = this.i.length = 0; } }
+
 export const KRONE = {
-  laub: fern(), nadel: nadel(5, 3, 7, false), mLaub: M.fern, mNadel: M.nadelFern, GRENZE,
-  R: [150, 80], MAX: [700, 260],   // Umkreis (m) und Höchstzahl der Nahformen: PC, Handy
-  RH: [85, 42], MAXH: [2400, 450], FEIN: [450, 0],   // dasselbe für die Laubballen auf Hecken und Gebüsch; FEIN = so viele der nächsten mit feiner Form
-  N: null, H: null, hecken: 0, alt: [1e9, 0, 1e9], T: 0, zahl: 0,
+  laub: netz(FERN.P, FERN.C), nadel: nadel(5, 3, 7, false), mLaub: M.fern, mNadel: M.nadelFern, GRENZE, GRENZH,
+  // Umkreis in m und Höchstzahl: [PC, Handy]
+  WEIT: [480, 360], MAXW: [4500, 2200], NAH: [160, 110], MAXN: [700, 300],   // Bäume und Einzelbüsche, mittlere und feine Stufe
+  HW: [230, 180], MAXHW: [6000, 3000], HT: [120, 90], MAXHT: [3000, 1800], HN: [60, 45], MAXHN: [700, 450],   // Hecken: Büsche an den Wänden, Ballen obenauf, beide fein
+  S: null, einfach: false, alt: { w: null, n: null }, T: 0, L: new Liste(), LW: new Liste(), LT: new Liste(), sprung: true,
   neu() { this.T = 0; },   // Kachel geladen oder Kronen aus-/eingeblendet: beim nächsten Bild neu wählen
   // je Baum feste Drehung um die Hochachse
   dreh: (x, z) => (Math.abs(x * 3.17 + z * 5.23) % 6.2832),
   bauen(scene, lite) {
-    if (this.N) for (const n of [...this.N.flat(), ...this.H]) { scene.remove(n); n.dispose(); n.geometry.dispose(); }
-    const f = lite ? 2 : 3, z = lite ? 30 : 60, mach = (g, m, max = this.MAX[lite ? 1 : 0]) => { const n = new THREE.InstancedMesh(g, m, max); n.count = 0; n.frustumCulled = false; n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (m === M.nah) n.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(n); return n; };
-    this.N = [[[11, 9], [23, 11], [37, 8], [51, 12]].map(([s, b]) => mach(laub(s, f, b, false, z), M.nah)), [[61, 7], [73, 9], [87, 6]].map(([s, b]) => mach(laub(s, f, b, true, z), M.nah)), [[5, 5], [9, 6]].map(([s, l]) => mach(nadel(s, l, lite ? 10 : 14, true), M.nadelNah))];
-    const kh = lite ? 1 : 0; this.H = [1, 2].flatMap(g => [[15, 5], [27, 6], [39, 5]].map(([s, b]) => mach(laub(s, g, b, true, g * 7), M.nah, g > 1 ? this.FEIN[kh] || 1 : this.MAXH[kh])));   // erst grob, dann fein
-    this.lite = lite; this.T = 0;
+    if (this.S) for (const s of Object.values(this.S)) s.weg(scene);
+    const k = lite ? 1 : 0, tex = this.tex = { value: new THREE.Vector2(1, 2) }, B = [[11, 9, false], [23, 11, false], [37, 8, false], [51, 12, false], [61, 7, true], [73, 9, true], [87, 6, true]].map(([s, b, u]) => laub(s, [3, 1], b, u, lite ? 40 : 60, FERN)), H = [[15, 5], [27, 6], [39, 5]].map(([s, b]) => laub(s, [lite ? 1 : 2, 0], b, true, lite ? 8 : 14, null));
+    this.S = {
+      baum: new Stufe(scene, B.map(g => g[1]), this.MAXW[k], 0.55, 30, 20, 'nah', tex), nadel: new Stufe(scene, [[5, 5], [9, 6]].map(([s, l]) => nadel(s, l, lite ? 10 : 14, true)), this.MAXW[k], 0.55, 30, 20, 'nah', tex, NADELFARBE), baumNah: new Stufe(scene, B.map(g => g[0]), this.MAXN[k], 0.5, 13, 8.5, 'nah', tex),
+      wand: new Stufe(scene, H.map(g => g[1]), this.MAXHW[k], 0.6, 30, 20, 'wachs'), oben: new Stufe(scene, H.map(g => g[1].clone()), this.MAXHT[k], 0.6, 30, 20, 'wachs'), hNah: new Stufe(scene, H.map(g => g[0]), this.MAXHN[k], 0.45, 13, 8.5),
+    };
+    this.lite = lite; this.T = 0; this.sprung = true;
   },
   // Hecken und Gebüsch der Kachel (grüne Körper mit glatten Wänden) in ein eigenes Netz mit Blatttextur legen, Dreiecke nach 32-m-Feldern merken
   bau(grp, MATS) {
@@ -129,9 +182,9 @@ export const KRONE = {
       const q = new THREE.Mesh(g, M.hecke); q.matrixAutoUpdate = false; q.receiveShadow = m.receiveShadow; q.castShadow = m.castShadow; q.userData.hecke = { P, A, F, fertig: new Map() }; grp.add(q);
     }
   },
-  // Laubballen eines Feldes [x, y, z, Radius, Zufall, halbe Höhe …]: entlang der Wände und auf den Deckflächen, höchstens rund 0,5 m über den Umriss hinaus
+  // Laubballen eines Feldes Matrix, Farbe und Form je Ballen: entlang der Wände und auf den Deckflächen, höchstens rund 0,5 m über den Umriss hinaus
   ballen(h, k) {
-    let L = h.fertig.get(k); if (L) return L; h.fertig.set(k, L = []); const { P, A } = h, W = [], T = [], O = new Map(), ort = q => Math.round(P[q] * 20) * 4194304 + Math.round(P[q + 2] * 20), r = zufall(1 + Math.abs(k) % 2147480000);
+    let E = h.fertig.get(k); if (E) return E; const L = []; let grenz = 0; const { P, A } = h, W = [], T = [], O = new Map(), ort = q => Math.round(P[q] * 20) * 4194304 + Math.round(P[q + 2] * 20), r = zufall(1 + Math.abs(k) % 2147480000);
     for (const o of h.F.get(k)) {
       const p = [0, 1, 2].map(j => 3 * A[o + j]), y = p.map(q => P[q + 1]), u = Math.min(...y), v = Math.max(...y);
       if (v - u < 0.3) { T.push(p); continue; }
@@ -146,6 +199,7 @@ export const KRONE = {
         const t = Math.min(1, (i + r() * 0.35) / n), q = R * (0.92 + r() * 0.28), e = q * 0.45, hh = va + (vb - va) * t - u; L.push(P[a] + dx * t + nx * e, u + hh * 0.44, P[a + 2] + dz * t + nz * e, q, r(), hh * (0.57 + r() * 0.1));
       }
     }
+    grenz = L.length / 6;
     for (const [a, b, c] of T) {
       const y = P[a + 1], R = Math.max(0.5, Math.min(1.15, y * 0.42)), F = Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (P[b + 2] - P[a + 2])) / 2; let n = F / (R * R * 4.2); n = Math.floor(n) + (r() < n % 1 ? 1 : 0);
       for (let i = 0; i < n; i++) {
@@ -154,43 +208,53 @@ export const KRONE = {
         if (frei) { const q = R * (0.95 + r() * 0.4); L.push(x, y - R * 0.75, z, q, r(), q); }
       }
     }
-    return L;
+    const n = L.length / 6; E = { n, wand: grenz, M: new Float32Array(n * 16), F: new Float32Array(n * 3), v: new Uint8Array(n) };
+    for (let i = 0; i < n; i++) {
+      const o = i * 6, j = L[o + 4], a = j * 37, q = L[o + 3], w = j * 7 % 1, cs = Math.cos(a) * q, sn = Math.sin(a) * q, h = HECKE[w < 0.35 ? 1 : 0], hell = 1 + w * 0.35;
+      E.M.set([cs, 0, -sn, 0, 0, L[o + 5], 0, 0, sn, 0, cs, 0, L[o], L[o + 1], L[o + 2], 1], i * 16); E.F.set([h[0] * hell, h[1] * hell, h[2] * hell], i * 3); E.v[i] = Math.floor(j * 2.999);
+    }
+    h.fertig.set(k, E); return E;
   },
-  heckenSchritt(x, z, R2, tiles, k) {
-    const L = [], max = this.MAXH[k], R = Math.sqrt(Math.max(0, R2));
-    if (R2 > 0) for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) { const h = m.userData.hecke; if (!h) continue;
+  // weite Auswahl der Bäume
+  baeume(x, z, h2, tiles, k) {
+    const { baum, nadel } = this.S, L = this.L; L.leer(); let R2 = Math.max(0, this.WEIT[k] ** 2 - h2); const R = Math.sqrt(R2);
+    if (R2 > 0) for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
+      if (!m.userData.krone || !m.count) continue; const s = m.boundingSphere; if (s && Math.hypot(s.center.x - x, s.center.z - z) > s.radius + R) continue;
+      const A = m.instanceMatrix.array; for (let i = 0, e = m.count; i < e; i++) { const dx = A[i * 16 + 12] - x, dz = A[i * 16 + 14] - z, d = dx * dx + dz * dz; if (d < R2) L.dazu(d, m, i); }
+    }
+    R2 = grenze(L.D, L.n, this.MAXW[k], R2); baum.leer(); nadel.leer();
+    for (let q = 0; q < L.n; q++) { if (L.D[q] >= R2) continue; const m = L.o[q], i = L.i[q], A = m.instanceMatrix.array, w = Math.floor(Math.abs(A[i * 16 + 12] * 1.7 + A[i * 16 + 14] * 2.3)); if (m.geometry === this.nadel) nadel.dazu(w % 2, A, i * 16); else baum.dazu(i < m.userData.krone[0] ? 4 + w % 3 : w % 4, A, i * 16, m.instanceColor.array, i * 3); }
+    baum.fertig(); nadel.fertig(); GRENZE.value.set(x, z, R2); baum.soll = nadel.soll = Math.sqrt(R2);
+  },
+  // weite Auswahl der Heckenbüsche; neue Felder werden auf mehrere Bilder verteilt (sie liegen am Rand und sind dort noch unsichtbar). false = noch nicht alle da
+  hecken(x, z, h2, tiles, k) {
+    const { wand, oben } = this.S, W = this.LW, T = this.LT; W.leer(); T.leer(); let W2 = Math.max(0, this.HW[k] ** 2 - h2), T2 = Math.max(0, this.HT[k] ** 2 - h2), rest = this.sprung ? 1e9 : 4, ganz = true; const R = Math.sqrt(W2);
+    if (W2 > 0) for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) { const h = m.userData.hecke; if (!h) continue;
       const s = m.geometry.boundingSphere; if (s && Math.hypot(s.center.x - x, s.center.z - z) > s.radius + R) continue;
       for (let i = Math.floor((x - R) / 32); i <= Math.floor((x + R) / 32); i++) for (let j = Math.floor((z - R) / 32); j <= Math.floor((z + R) / 32); j++) { const f = i * 65536 + j; if (!h.F.has(f)) continue;
-        const B = this.ballen(h, f); for (let o = 0; o < B.length; o += 6) { const d = (B[o] - x) ** 2 + (B[o + 2] - z) ** 2; if (d < R2) L.push([d, B, o]); } }
+        if (!h.fertig.has(f) && rest-- <= 0) { ganz = false; continue; }
+        const B = this.ballen(h, f); for (let o = 0; o < B.n; o++) { const d = (B.M[o * 16 + 12] - x) ** 2 + (B.M[o * 16 + 14] - z) ** 2; if (o < B.wand) { if (d < W2) W.dazu(d, B, o); } else if (d < T2) T.dazu(d, B, o); } }
     }
-    L.sort((p, q) => p[0] - q[0]); if (L.length > max) { R2 = (L[max - 1][0] + L[max][0]) / 2; L.length = max; } GRENZH.value.set(x, z, Math.sqrt(Math.max(0, R2)));
-    const zahl = [0, 0, 0, 0, 0, 0]; let nr = 0; this.hecken = L.length;
-    for (const [, B, o] of L) {
-      const j = B[o + 4], v = Math.floor(j * 2.999) + (nr++ < this.FEIN[k] ? 3 : 0), n = this.H[v], c = zahl[v]++, a = j * 37, q = B[o + 3], w = j * 7 % 1, A = n.instanceMatrix.array, i = c * 16, cs = Math.cos(a) * q, sn = Math.sin(a) * q;
-      A[i] = cs; A[i + 1] = 0; A[i + 2] = -sn; A[i + 3] = 0; A[i + 4] = 0; A[i + 5] = B[o + 5]; A[i + 6] = A[i + 7] = 0; A[i + 8] = sn; A[i + 9] = 0; A[i + 10] = cs; A[i + 11] = 0; A[i + 12] = B[o]; A[i + 13] = B[o + 1]; A[i + 14] = B[o + 2]; A[i + 15] = 1;
-      const h = HECKE[w < 0.35 ? 1 : 0], hell = 1 + w * 0.35; n.instanceColor.array.set([h[0] * hell, h[1] * hell, h[2] * hell], c * 3);
-    }
-    this.H.forEach((n, v) => hoch(n, zahl[v]));
+    W2 = grenze(W.D, W.n, this.MAXHW[k], W2); T2 = grenze(T.D, T.n, this.MAXHT[k], T2);
+    for (const [S, L, R2] of [[wand, W, W2], [oben, T, T2]]) { S.leer(); for (let q = 0; q < L.n; q++) if (L.D[q] < R2) { const B = L.o[q], o = L.i[q]; S.dazu(B.v[o], B.M, o * 16, B.F, o * 3); } S.fertig(); S.soll = Math.sqrt(R2); }
+    return ganz;
   },
+  // feine Stufe aus dem, was die weiten schon gewählt haben; quellen: Stufen, deren Formen dieselbe Nummer haben
+  nah(S, quellen, x, z, R2, max) {
+    const L = this.L2 || (this.L2 = new Liste()); L.leer();
+    for (const q of quellen) for (const n of q.n) { const A = n.instanceMatrix.array; for (let i = 0; i < n.count; i++) { const d = (A[i * 16 + 12] - x) ** 2 + (A[i * 16 + 14] - z) ** 2; if (d < R2) L.dazu(d, n, i); } }
+    R2 = Math.max(0, grenze(L.D, L.n, max, R2)); S.leer(); for (let q = 0; q < L.n; q++) if (L.D[q] < R2) { const n = L.o[q], i = L.i[q]; S.dazu(quellen.find(s => s.n.includes(n)).n.indexOf(n), n.instanceMatrix.array, i * 16, n.instanceColor.array, i * 3); }
+    S.fertig(); S.soll = Math.sqrt(R2); for (const q of quellen) q.u.innen.value.set(x, z, R2);
+  },
+  // vor jedem Bild
   schritt(scene, camera, tiles, lite) {
-    if (!this.N || this.lite !== lite) this.bauen(scene, lite);
-    const { x, y, z } = camera.position, a = this.alt;
-    if (Math.abs(x - a[0]) + Math.abs(z - a[2]) + Math.abs(y - a[1]) * 0.5 < 8 && this.T-- > 0) return;
-    this.alt = [x, y, z]; this.T = 40;
-    const k = lite ? 1 : 0, max = this.MAX[k], h2 = Math.max(0, y - 8) ** 2; let R2 = this.R[k] ** 2 - h2; const L = []; this.heckenSchritt(x, z, this.RH[k] ** 2 - h2, tiles, k);
-    if (R2 > 0) { const R = Math.sqrt(R2);
-      for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
-        if (!m.userData.krone || !m.count) continue; const s = m.boundingSphere; if (s && Math.hypot(s.center.x - x, s.center.z - z) > s.radius + R) continue;
-        const A = m.instanceMatrix.array, busch = m.userData.krone[0];
-        for (let i = 0; i < m.count; i++) { const dx = A[i * 16 + 12] - x, dz = A[i * 16 + 14] - z, d = dx * dx + dz * dz; if (d < R2) L.push([d, m, i, m.geometry === this.nadel ? 2 : i < busch ? 1 : 0]); }
-      }
-      if (L.length > max) { L.sort((p, q) => p[0] - q[0]); R2 = (L[max - 1][0] + L[max][0]) / 2; L.length = max; }
-    }
-    GRENZE.value.set(x, z, Math.max(0, R2)); const zahl = this.N.map(n => n.map(() => 0)); this.zahl = L.length;
-    for (const [, m, i, art] of L) {
-      const A = m.instanceMatrix.array, o = i * 16, F = this.N[art], v = Math.floor(Math.abs(A[o + 12] * 1.7 + A[o + 14] * 2.3)) % F.length, n = F[v], c = zahl[art][v]++;
-      n.instanceMatrix.array.set(A.subarray(o, o + 16), c * 16); if (n.instanceColor) n.instanceColor.array.set(m.instanceColor.array.subarray(i * 3, i * 3 + 3), c * 3);
-    }
-    this.N.forEach((F, art) => F.forEach((n, v) => hoch(n, zahl[art][v])));
+    if (this.einfach) { if (this.S) { for (const s of Object.values(this.S)) s.weg(scene); this.S = null; GRENZE.value.set(0, 0, 0); GRENZH.value.set(0, 0, 0, 0.01); } return; }
+    if (!this.S || this.lite !== lite) this.bauen(scene, lite);
+    const { x, y, z } = camera.position, k = lite ? 1 : 0, S = this.S, weg = a => a ? Math.hypot(x - a[0], z - a[2]) + Math.abs(y - a[1]) * 0.5 : 1e9, h2 = Math.max(0, y - 25) ** 2, w = weg(this.alt.w);
+    if (w > 150) this.sprung = true;   // versetzt statt gefahren
+    let neu = false; if (w > 18 || this.T <= 0) { this.alt.w = [x, y, z]; this.T = 90; this.baeume(x, z, h2, tiles, k); if (!this.hecken(x, z, h2, tiles, k)) this.T = 3; neu = true; } else this.T--;
+    if (neu || weg(this.alt.n) > 7) { this.alt.n = [x, y, z]; this.nah(S.baumNah, [S.baum], x, z, Math.max(0, Math.min(this.NAH[k], S.baum.soll * 0.5) ** 2 - h2), this.MAXN[k]); this.nah(S.hNah, [S.wand, S.oben], x, z, Math.max(0, Math.min(this.HN[k], S.wand.soll * 0.5, S.oben.soll * 0.5) ** 2 - h2), this.MAXHN[k]); }
+    for (const s of Object.values(S)) { if (this.sprung) s.neu = true; s.bild(x, z); } this.sprung = false;
+    this.tex.value.set(S.baum.r * 0.4, Math.max(0.01, S.baum.r * 0.95)); GRENZH.value.set(x, z, S.wand.r * 0.6, Math.max(0.01, S.wand.r));
   },
 };
