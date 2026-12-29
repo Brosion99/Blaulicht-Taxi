@@ -8,9 +8,10 @@ import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
+import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
-import { MENGE, VORRAT, figAus } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
+import { MENGE, VORRAT, figAus, aussehen } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
 import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
 import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
@@ -398,6 +399,8 @@ async function loadTile(key, i, j) {
   PARKDECK.bau(grp, key, MATS);
   FASSADEN.bau(grp, key);
   HALT.bau(grp, key);
+  await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
+  RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, LUECKEN.baeume(key, Array.isArray(d) ? d : d.t)); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
@@ -1388,7 +1391,7 @@ function pigeonBoden(f, R = 6) {   // Dreiecke um den Schwarm aus der geladenen 
   const bm = (im, r) => { const M = im.instanceMatrix.array; for (let k = 0; k < im.count * 16; k += 16) { const q = r(M, k); if (q && Math.abs(M[k + 12] - f.x) < R + q && Math.abs(M[k + 14] - f.z) < R + q) f.hin.push([M[k + 12], M[k + 14], q]); } };
   for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
     if (m.geometry === TREE.trunk) bm(m, () => 0.6); else if (m.geometry === TREE.leaf) bm(m, (M, k) => M[k + 13] - M[k + 5] < 0.6 ? M[k] * 1.05 + 0.2 : 0);   // Stamm; Busch oder tiefe Krone
-    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
+    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.userData.rasen || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
     const bs = m.geometry.boundingSphere; if (bs && Math.hypot(bs.center.x - f.x, bs.center.z - f.z) > bs.radius + R) continue;
     const P = m.geometry.attributes.position.array, I = m.geometry.index.array, C = m.geometry.attributes.color.array;
     const U = pigeonBloecke(m.geometry, P, I);
@@ -2520,20 +2523,31 @@ function crashRec(a, t, s, kind) {
 }
 // Nutzer 27.12.: umgefahrene Fussgaenger und Radfahrer rufen "Aua", beim Rad dazu "Ring ring". sound/aua.txt (erst zwei Maenner-,
 // dann zwei Frauenstimmen) und sound/rad.txt (drei Klingeln): je Zeile eine WAV 24 kHz mono als Base64.
-const AUA = { aua: [], rad: [], loading: null, letzte: [] };
+const AUA = { aua: [], rad: [], loading: null, letzte: [], wort: '' };
+// Nutzer 29.12.: dazu "Autsch", "Uff", "Ahh" usw.; sound/rufe.txt: je Zeile "Stimme Wort WAV". Jede Person hat eine der Stimmen und ruft daraus zufaellig, nie zweimal hintereinander dasselbe Wort.
+const RUFE = { m: ['fenrir', 'puck', 'michael'], w: ['alloy', 'nova', 'heart', 'bella', 'emma'], st: {}, oft: { aua: 3, autsch: 3, uff: 3, ahh: 3, au: 2 } };
+function ladeRufe(a) {
+  return fetch('sound/rufe.txt').then(r => { if (!r.ok) throw new Error('rufe'); return r.text(); }).then(t => Promise.all(t.trim().split('\n').map(z => { const [s, w, d] = z.split(' ');
+    return new Promise((res, rej) => a.decodeAudioData(Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer, res, rej)).then(b => { (RUFE.st[s] ||= {})[w] = b; }); }))).catch(e => console.warn('Rufe nicht geladen', e));
+}
+function rufWahl(p) {
+  const st = { ...RUFE.st[p.ruf[0]] }, i = ['fenrir', 'puck', 'alloy', 'nova'].indexOf(p.ruf[0]); if (i >= 0 && AUA.aua[i]) st.aua = AUA.aua[i];
+  let l = Object.keys(st).filter(w => w !== AUA.wort); if (!l.length) return AUA.aua[RUFE.m.includes(p.ruf[0]) ? 0 : 2];
+  l = l.flatMap(w => Array(RUFE.oft[w] || 1).fill(w)); return st[AUA.wort = l[Math.floor(Math.random() * l.length)]];
+}
 function loadAua() {
   if (AUA.loading) return; const a = audio(); if (!a) return;
   AUA.loading = Promise.all(['aua', 'rad'].map(n => fetch(`sound/${n}.txt`).then(r => { if (!r.ok) throw new Error(n); return r.text(); })
     .then(t => Promise.all(t.trim().split('\n').map(z => new Promise((res, rej) => a.decodeAudioData(Uint8Array.from(atob(z), c => c.charCodeAt(0)).buffer, res, rej)))))
-    .then(b => { AUA[n] = b; }))).catch(e => { console.warn('Aua-Klaenge nicht geladen', e); AUA.loading = null; });
+    .then(b => { AUA[n] = b; }))).then(() => ladeRufe(a)).catch(e => { console.warn('Aua-Klaenge nicht geladen', e); AUA.loading = null; });
 }
 function auaPlay(a, buf, t, vol, rate) { const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(a.destination); s.start(t); }
 function aua(p, rad) {   // p faellt gerade um; jede Person behaelt ihre Stimme, hoechstens drei Rufe gleichzeitig
   const a = audio(); if (!a || REVP.open) return; if (!AUA.loading) loadAua(); const t = a.currentTime;
   AUA.letzte = AUA.letzte.filter(x => t - x < 0.8); if (AUA.letzte.length >= 3) return; AUA.letzte.push(t);
   if (rad && AUA.rad.length) auaPlay(a, AUA.rad[Math.floor(Math.random() * AUA.rad.length)], t, 0.3, 0.94 + Math.random() * 0.12);
-  if (!p.ruf) p.ruf = [Math.floor(Math.random() * 2) + ((rad ? Math.random() < 0.5 : p.long) ? 2 : 0), 0.95 + Math.random() * 0.12];
-  const b = AUA.aua[p.ruf[0]]; if (b) auaPlay(a, b, t + (rad ? 0.2 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
+  if (!p.ruf) { const l = RUFE[aussehen(p).g ? 'w' : 'm']; p.ruf = [l[Math.floor(Math.random() * l.length)], 0.95 + Math.random() * 0.12]; }   // Stimme passend zur Figur
+  const b = rufWahl(p); if (b) auaPlay(a, b, t + (rad ? 0.2 : 0.07) + Math.random() * 0.05, 0.4, p.ruf[1]);
 }
 function bump(sp = 8, kind = 'wall') {
   const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t - BUMP.t < 0.12) return; BUMP.t = t;
