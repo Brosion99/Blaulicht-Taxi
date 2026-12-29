@@ -97,6 +97,8 @@ addEventListener('resize', resize); resize();
 const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 && matchMedia('(hover: none), (pointer: coarse)').matches;
 const GFX = { lite: false, load: 1700, drop: 2300 };
 try { const g = localStorage.getItem('sm_gfx'); GFX.lite = g ? g === 'lite' : IS_TOUCH; } catch (e) { GFX.lite = IS_TOUCH; }
+GFX.stufe = GFX.lite;   // gewählte Stufe, gilt wieder, wenn „Einfache Grafik“ aus ist
+try { if (localStorage.getItem('sm_einfach') === '1') KRONE.einfach = GFX.lite = true; } catch (e) { }
 try { if (GFX.lite && localStorage.getItem('sm_shadow') === null) sun.castShadow = false; } catch (e) { }
 const tileMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
 // Fassadentextur: eine Fensterachse (3,2 m breit, 3 m hoch), wird mit der Wandfarbe multipliziert
@@ -4365,7 +4367,7 @@ function syncMenu() {
   $('geng').value = Math.round(ENG.vol * 200); $('gengv').textContent = Math.round(ENG.vol * 200) + ' %';
   $('gwisch').checked = CAMO.um < 0; $('gwischw').checked = WR.um < 0;
   $('gstreet').checked = showStreet; $('gshadow').checked = START.an && START.alt ? START.alt.schatten : sun.castShadow; $('gtouch').checked = TOUCH_UI; $('gfs').checked = fsOn(); $('gfsrow').style.display = fsOK() ? '' : 'none';
-  for (const x of $('ggfx').children) x.setAttribute('aria-pressed', (x.dataset.g === 'lite') === GFX.lite);
+  $('geinf').checked = KRONE.einfach; for (const x of $('ggfx').children) x.setAttribute('aria-pressed', (x.dataset.g === 'lite') === GFX.lite);
   for (const x of $('gres').children) x.setAttribute('aria-pressed', x.dataset.r === RES.mode);
   $('gtipp').disabled = !mission || mission.ok || PAUSE.an; $('gskip').disabled = !mission || PAUSE.an; $('gpause').textContent = PAUSE.an ? 'Pause beenden, nächster Einsatz' : 'Einsatz abbrechen, Pause (X halten)';
 }
@@ -4395,7 +4397,9 @@ function menuUI() {
   $('gfs').onchange = e => setFullscreen(e.target.checked, true);
   $('gres').onclick = e => { const b = e.target.closest('button'); if (b) setRes(b.dataset.r); };
   $('gwache').onchange = e => setWacheSel(e.target.value);
-  $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; spielwerte(() => applyGfx(b.dataset.g === 'lite', true)); syncMenu(); };
+  const einfach = an => { KRONE.einfach = an; try { localStorage.setItem('sm_einfach', an ? 1 : 0); } catch (e) { } };
+  $('geinf').onchange = e => { einfach(e.target.checked); spielwerte(() => applyGfx(KRONE.einfach || GFX.stufe)); syncMenu(); };
+  $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; GFX.stufe = b.dataset.g === 'lite'; if (!GFX.stufe) einfach(false); spielwerte(() => applyGfx(GFX.stufe, true)); syncMenu(); };
   $('gtipp').onclick = () => { openMenu(false); tippHolen(); };
   $('gskip').onclick = () => { openMenu(false); serieRiss(); newMission(); };
   for (const c of SELTENE) $('gselten').append(Object.assign(document.createElement('option'), { value: c.sc, textContent: c.t }));
