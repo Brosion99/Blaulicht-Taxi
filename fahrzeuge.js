@@ -685,7 +685,7 @@ function motorrad() {
   const an = { opacity: 0, blending: THREE.AdditiveBlending, fog: false }, bg = schein(0.62, 0.42, [[0, 'rgba(255,30,20,1)'], [0.35, 'rgba(255,30,20,.55)'], [1, 'rgba(255,30,20,0)']], an), wg = schein(0.2, 0.15, [[0, 'rgba(255,250,235,1)'], [1, 'rgba(255,250,235,0)']], an); bg.position.set(0, 0.79, 1.09); wg.position.set(0, 0.70, 1.09); bg.renderOrder = wg.renderOrder = 3; leib.add(bg, wg);
   const sh = schein(1.25, 2.75, [[0, 'rgba(0,0,0,.6)'], [0.5, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']], {}); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; car.add(sh);
   car.userData = { lA, lB, rA, rB, wheels: [vr, leer, hr], rearMat, brakeGlow: bg.material, revGlow: wg.material, cbl, braking: false, reversing: false,
-    sozius: auf[1], anziehen, spur: [0, 0.75, -0.735], kam: 0.72, auge: 1.55, klang: 1.45,   // Reifenspuren [seitlich, vorn, hinten], Kameraabstand, Augenhöhe, Tonhöhe des Motors
+    sozius: auf[1], anziehen, spur: [0, 0.75, -0.735], kam: 0.72, auge: 1.55,   // Reifenspuren [seitlich, vorn, hinten], Kameraabstand, Augenhöhe
     fahrt(st, dt, dreh) { gabel.rotation.y = st.steer; lenker.rotation.y = st.steer * 0.35; const z = neigung(st.v, dreh); leib.rotation.z += (z - leib.rotation.z) * Math.min(1, dt * 6); } };
   return car;
 }
