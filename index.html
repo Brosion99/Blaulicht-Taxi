@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '3b9f8d2b2943';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '71bca666e213';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -383,7 +383,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (diesen überspringen), in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, danach <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album, vor dem Spiegel rechts neben den Spinden änderst du dein Aussehen. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (diesen überspringen), in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, danach <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Fahndungen: Hältst du direkt neben einer gesuchten Person oder einem gesuchten Pkw, kontrollierst du mit <kbd>K</kbd>.<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album, links neben dem Eingang die Fahndungen, vor dem Spiegel rechts neben den Spinden änderst du dein Aussehen. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
@@ -472,6 +472,7 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./tipp.js'] = './tipp.js' + v;
   m['./museum.js'] = './museum.js' + v;
   m['./kollegen.js'] = './kollegen.js' + v;
+  m['./fahndung.js'] = './fahndung.js' + v;
   m['./figur.js'] = './figur.js' + v;
   m['./szenen.js'] = './szenen.js' + v;
   m['./lernpc.js'] = './lernpc.js' + v;

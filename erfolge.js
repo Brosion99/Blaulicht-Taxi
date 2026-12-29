@@ -2,6 +2,7 @@
 // Gezählt wird nur im Einzelspieler. Freigeschaltetes und Schießergebnisse liest pruefe() einmal je Sekunde aus den anderen Modulen;
 // neue Wagen oder Kleidungsstücke zählen dadurch von selbst mit. Eine erreichte Stufe bleibt, auch wenn „alle“ später mehr werden.
 import { DEBUG } from './debug.js';
+import { FAHND } from './fahndung.js';   // Fahndungen (Nutzer 29.12.)
 import { LERNPC } from './lernpc.js';   // Lern-PC (Nutzer 29.12.)
 import { GRUPPE } from './kollegen.js';   // Dienstgruppen (Nutzer 29.12.)
 import { WR } from './wachraum.js';
@@ -35,7 +36,9 @@ const LISTE = [
   { id: 'gehoben', setz: n => { XP.xp = n; }, name: 'Reif für den gehobenen Dienst', ziele: [3, 4, 5], wert: () => XP.stufe, roh: () => XP.xp, vor: z => Math.max(0, AB[z - 1] - XP.je), einheit: 'XP', was: 'Sternen', text: 'Trage 3, 4, 5 Sterne auf der Schulterklappe. Sterne gibt es für XP aus Einsätzen.', extra: () => XP.rest() + '.', bild: 'M12 2.5l2.75 4.75h5.5L17.5 12l2.75 4.75h-5.5L12 21.5l-2.75-4.75h-5.5L6.5 12 3.75 7.25h5.5z' },
   { id: 'heil', setz: n => { D.heil = D.heilmax = n; }, name: 'Nicht UB01', ziele: [5, 10, 20], wert: () => D.heilmax, was: 'in Folge', text: 'Schließe 5, 10, 20 Einsätze hintereinander ohne Unfall ab.', extra: () => `Aktuelle Serie: ${D.heil}. Jeder Unfall beendet sie.`, bild: 'M12 2.5l8 3v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6zM8 12l3 3 5.2-5.6' },
   { id: 'plan', setz: n => { LERNPC.beste = n; }, name: 'Wandelnder Stadtplan', ziele: [50, 150, 300], wert: () => LERNPC.beste, was: 'Straßen', text: 'Finde oder benenne am PC im Wachraum 50, 150, 300 verschiedene Straßen.', bild: 'M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5' },
-  { id: 'navi', setz: n => { LERNPC.wege = n; }, name: 'Lebendes Navi', ziele: [5, 15, 30], wert: () => LERNPC.wege, was: 'Wege', text: 'Beschreibe am PC im Wachraum 5, 15, 30 Wege von X nach Y ohne Tipp.', bild: 'M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 18.5h7.5a3.2 3.2 0 0 0 0-6.5h-7a3.2 3.2 0 0 1 0-6.5H16' }
+  { id: 'navi', setz: n => { LERNPC.wege = n; }, name: 'Lebendes Navi', ziele: [5, 15, 30], wert: () => LERNPC.wege, was: 'Wege', text: 'Beschreibe am PC im Wachraum 5, 15, 30 Wege von X nach Y ohne Tipp.', bild: 'M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 18.5h7.5a3.2 3.2 0 0 0 0-6.5h-7a3.2 3.2 0 0 1 0-6.5H16' },
+  { id: 'fahndp', setz: n => { FAHND.n.p = n; }, name: 'Kennt seine Pappenheimer', ziele: [2, 8, 20], wert: () => FAHND.n.p, was: 'Personen', text: 'Stelle 2, 8, 20 Personen, nach denen gefahndet wird.', extra: () => 'Die Fahndungen hängen an der Tafel in jeder Wache.', bild: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5M10.5 6.8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.9 14.3c.5-1.7 1.9-2.6 3.6-2.6s3.1.9 3.6 2.6' },
+  { id: 'fahndw', setz: n => { FAHND.n.w = n; }, name: 'Schleierfahnder', ziele: [2, 8, 20], wert: () => FAHND.n.w, was: 'Fahrzeuge', text: 'Stoppe 2, 8, 20 Fahrzeuge, nach denen gefahndet wird.', extra: () => 'Die Fahndungen hängen an der Tafel in jeder Wache.', bild: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5M6.5 13v-2.4l1.1-2.4h5.8l1.1 2.4V13zM8.2 13v1.2M12.8 13v1.2' }
 ];
 
 function medaille(s, bild, gr) {   // als SVG: Scheibe in der Farbe der Stufe mit dem Zeichen der Reihe
@@ -69,7 +72,7 @@ export const ERFOLGE = {
   debug(an) {   // Debug-Modus: eigener Stand, am Anfang alles Gold; beim Verlassen kommt der echte zurück
     if (an === !!this.echt) return; this.reihe.length = 0; this.ort = '';
     if (an) { this.echt = JSON.stringify(D); Object.assign(D, { unfall: 120, blau: 3600, serie: 30, beste: 30, p: 100, k: 25, heil: 20, heilmax: 20, gold: 1, v: Object.fromEntries(ORTE.map(o => [o, BEZIRK[2]])), st: Object.fromEntries(LISTE.map(l => [l.id, 3])) }); SP.werte(); }
-    else { Object.assign(D, JSON.parse(this.echt)); this.echt = null; } XP.gold = !!D.gold; XP.debug(an); LERNPC.debug(an);
+    else { Object.assign(D, JSON.parse(this.echt)); this.echt = null; } XP.gold = !!D.gold; XP.debug(an); FAHND.debug(an); LERNPC.debug(an);
   },
   setzen(l, n) {   // nur Debug-Modus: Stand einer Reihe; tiefere Werte nehmen Stufe und goldenen Stern zurück, höhere lösen die Freischaltung aus
     if (!DEBUG.an || !Number.isFinite(n)) return; l.setz(Math.max(0, l.id === 'blau' || l.id === 'fang' ? n : Math.floor(n)), this.ort); XP.probe = 0; for (const q of LISTE) D.st[q.id] = Math.min(D.st[q.id], stufe(q.wert(), q.ziele));
