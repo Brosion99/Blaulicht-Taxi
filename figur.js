@@ -363,21 +363,29 @@ export const FIGUR = {
   }
 };
 // Umkleideraum südlich vom Wachraum, Tür rechts neben den Spinden (umkleide.py). Der Spiegel zeigt den Raum aus der gespiegelten Blickrichtung, nur wenn man ihn sehen kann
+const AUSR_X = 3.35, AUSR_Z = 9.5;   // Platz des Ausrüsters, wie ORTE[8] in wachraum.js
 const TUER = [8.72, 9.82], SCHNITT = new THREE.Frustum(), SCHM = new THREE.Matrix4(), KASTEN = new THREE.Box3();
 export const UMKLEIDE = {
-  innen: (x, y, z) => (x > 4.55 && x < 9.85 && z > 7.35 && z < 11.25) || (x > TUER[0] + 0.14 && x < TUER[1] - 0.14 && z > 6.8 && z < 7.4 && y < 2.3),
+  innen: (x, y, z) => (x > 1.75 && x < 9.85 && z > 7.35 && z < 11.25) || (x > TUER[0] + 0.14 && x < TUER[1] - 0.14 && z > 6.8 && z < 7.4 && y < 2.3),
   zone: (x, z) => x > 10.1 ? 2 : z > 7.1 ? 1 : 0,   // Wachraum, Umkleide, Schießanlage: Ansprechen nur im selben Raum
   bauen(W, B, { Z, bild, schild, wand, H }) {
-    wand(4.2, 4.4, 7.2, 11.6); wand(4.4, 10, 11.4, 11.6); wand(10, 10.2, 7.2, 11.6); B(6, 0.1, 4.4, 7.2, H, 9.4, '#e4e4e0', { decke: 1 });
-    const boden = tafelBoden(), m = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.4), new THREE.MeshLambertMaterial({ map: boden })); m.rotation.x = -PI / 2; m.position.set(7.2, 0, 9.2); m.receiveShadow = true; W.raum.add(m);
+    wand(1.4, 1.6, 7.2, 11.6); wand(1.6, 10, 11.4, 11.6); wand(10, 10.2, 7.2, 11.6); B(8.8, 0.1, 4.4, 5.8, H, 9.4, '#e4e4e0', { decke: 1 });
+    const boden = tafelBoden(), m = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 4.4), new THREE.MeshLambertMaterial({ map: boden })); m.rotation.x = -PI / 2; m.position.set(5.8, 0, 9.2); m.receiveShadow = true; W.raum.add(m);
     for (const x of TUER) B(0.07, 2.45, 0.26, x, 0, 7.1, '#4a5560'); B(TUER[1] - TUER[0] + 0.07, 0.07, 0.26, (TUER[0] + TUER[1]) / 2, 2.42, 7.1, '#4a5560'); B(1.1, 0.012, 0.24, 9.27, 0, 7.1, '#6d747c');
-    bild(schild('Umkleide', '#24508f', '#fff'), 1.1, 0.27, 9.27, 2.72, 6.98, PI);
-    for (const [x, z] of [[5.9, 9.3], [8.4, 9.3]]) { B(1.5, 0.03, 0.6, x, H - 0.03, z, '#ffffff', { hell: 1 }); B(1.6, 0.02, 0.7, x, H - 0.02, z, '#a9adb0', { decke: 1 }); }
-    // Spinde an der Westwand, einer steht offen; Bank davor
-    for (let i = 0; i < 7; i++) { const z = 7.72 + i * 0.52; B(0.48, 1.9, 0.5, 4.66, 0.06, z, i % 2 ? '#7f93aa' : '#8b9fb6'); B(0.01, 0.02, 0.3, 4.905, 1.65, z, '#4d5a68'); B(0.01, 0.02, 0.3, 4.905, 1.58, z, '#4d5a68'); B(0.02, 0.12, 0.03, 4.91, 0.98, z + 0.17, '#33404d'); } W.fest.push([4.4, 4.92, 7.46, 11.1, 0, 2]);
-    B(0.42, 0.06, 2.1, 6.0, 0.42, 9.5, '#b98d5a'); for (const z of [8.7, 10.3]) { B(0.34, 0.42, 0.06, 6.0, 0, z, '#5a636d'); } W.fest.push([5.79, 6.21, 8.45, 10.55, 0, 0.5]); B(0.26, 0.09, 0.36, 6.0, 0.48, 9.0, '#262b4e', { ry: 0.15 }); B(0.25, 0.05, 0.34, 6.0, 0.57, 9.0, '#a9c6e8', { ry: 0.15 }); B(0.34, 0.2, 0.44, 6.0, 0.48, 9.95, '#1b1c20', { ry: -0.2 }); B(0.05, 0.05, 0.3, 6.0, 0.68, 9.95, '#33383f', { ry: -0.2 }); for (const s of [-1, 1]) { B(0.1, 0.07, 0.27, 6.38 + s * 0.07, 0, 9.4, '#15171b'); B(0.1, 0.12, 0.12, 6.38 + s * 0.07, 0.07, 9.47, '#15171b'); }
-    // Garderobe an der Nordwand
-    B(3.0, 0.1, 0.03, 6.9, 1.78, 7.215, '#8a6a3a'); ['#262b4e', '#a9c6e8', '#1b1c20', null, '#a33b32'].forEach((c, i) => { const x = 5.7 + i * 0.62; B(0.02, 0.03, 0.1, x, 1.8, 7.27, '#c9ced3'); if (!c) return; const l = i === 2 ? 0.8 : 0.66; B(0.4, l, 0.09, x, 1.76 - l, 7.31, c); for (const s of [-1, 1]) B(0.1, l * 0.85, 0.08, x + s * 0.245, 1.72 - l * 0.85, 7.305, c); B(0.12, 0.03, 0.095, x, 1.735, 7.31, '#dfe4ea'); });
+    bild(schild('Umkleide', '#24508f', '#fff'), 1.1, 0.27, 9.27, 2.72, 6.98, PI); bild(schild('Ausrüster', '#ffd23f', '#111'), 1.1, 0.27, 9.27, 3.01, 6.98, PI);
+    for (const [x, z] of [[2.9, 9.3], [5.7, 9.3], [8.4, 9.3]]) { B(1.5, 0.03, 0.6, x, H - 0.03, z, '#ffffff', { hell: 1 }); B(1.6, 0.02, 0.7, x, H - 0.02, z, '#a9adb0', { decke: 1 }); }
+    // Spinde an der Nordwand, Bank davor
+    for (let i = 0; i < 7; i++) { const x = 4.96 + i * 0.52; B(0.5, 1.9, 0.48, x, 0.06, 7.46, i % 2 ? '#7f93aa' : '#8b9fb6'); B(0.3, 0.02, 0.01, x, 1.65, 7.705, '#4d5a68'); B(0.3, 0.02, 0.01, x, 1.58, 7.705, '#4d5a68'); B(0.03, 0.12, 0.02, x + 0.17, 0.98, 7.71, '#33404d'); } W.fest.push([4.7, 8.34, 7.2, 7.72, 0, 2]);
+    B(1.9, 0.06, 0.42, 6.2, 0.42, 9.3, '#b98d5a'); for (const x of [5.45, 6.95]) B(0.06, 0.42, 0.34, x, 0, 9.3, '#5a636d'); W.fest.push([5.25, 7.15, 9.09, 9.51, 0, 0.5]); B(0.36, 0.09, 0.26, 5.7, 0.48, 9.3, '#262b4e', { ry: 0.15 }); B(0.34, 0.05, 0.25, 5.7, 0.57, 9.3, '#a9c6e8', { ry: 0.15 }); B(0.44, 0.2, 0.34, 6.6, 0.48, 9.3, '#1b1c20', { ry: -0.2 }); B(0.3, 0.05, 0.05, 6.6, 0.68, 9.3, '#33383f', { ry: -0.2 });
+    // Ausrüster (Nutzer 29.12.): Tresen quer im Westen des Raums, er steht dahinter und blickt zur Tür; dahinter Schild, Kleiderstange und Regal
+    const V = (w, h, d, x, y, z, c) => B(d, h, w, AUSR_X + 6.02 - z, y, AUSR_Z + x - 4.4, c), tx = AUSR_X + 0.62, tz = AUSR_Z - 0.5;   // V: Maße wie am alten Platz, um 90 Grad gedreht
+    B(0.55, 1.02, 2.2, tx, 0, tz, '#24508f', { hart: 1 }); B(0.7, 0.05, 2.36, tx, 1.02, tz, '#d8c7a6'); bild(schild('Ausrüstung', '#24508f', '#fff'), 1.7, 0.42, tx + 0.28, 0.58, tz, PI / 2, false); bild(schild('Ausrüster', '#ffd23f', '#111'), 1.9, 0.47, 1.62, 2.6, AUSR_Z - 0.3, PI / 2);
+    for (const [i, c] of ['#262b4e', '#2b3157', '#a9c6e8', '#262b4e'].entries()) V(0.34 - i * 0.012, 0.045, 0.27, 4.62, 1.07 + i * 0.045, 5.42, c); V(0.1, 0.012, 0.012, 4.55, 1.23, 5.28, '#e8ecf0');
+    { const mx = AUSR_X + 0.6, mz = AUSR_Z - 1.2; Z(0.137, 0.133, 0.05, mx, 1.07, mz, '#18223f', 20); Z(0.176, 0.138, 0.06, mx, 1.12, mz, '#f1f2f0', 20); Z(0.156, 0.176, 0.016, mx, 1.18, mz, '#fafaf8', 20); V(0.17, 0.012, 0.1, 3.2, 1.075, 5.26, '#0c0d11'); V(0.05, 0.05, 0.012, 3.2, 1.125, 5.262, '#cfd5dc'); V(0.02, 0.028, 0.004, 3.21, 1.136, 5.2535, '#1f8a3e'); V(0.02, 0.028, 0.004, 3.19, 1.136, 5.2535, '#d0202b'); }
+    for (const z of [7.95, 9.45]) { B(0.04, 1.75, 0.04, 2.05, 0, z, '#9aa0a6'); B(0.5, 0.03, 0.05, 2.05, 0, z, '#777d84'); } B(0.03, 0.03, 1.54, 2.05, 1.75, 8.7, '#9aa0a6'); W.fest.push([1.8, 2.3, 7.9, 9.5, 0, 1.8]);
+    ['#a9c6e8', '#a9c6e8', '#262b4e', '#24305a', '#24305a', '#1b1c20'].forEach((c, i) => { const z = 8.16 + i * 0.215, d = i > 2 ? 0.13 : 0.08, l = i > 2 ? 0.72 : 0.64; B(0.4, l, d, 2.05, 1.62 - l, z, c); B(0.03, 0.13, 0.012, 2.05, 1.62, z, '#c9ced3'); for (const s of [-1, 1]) B(0.1, i > 2 ? 0.6 : 0.24, d * 0.8, 2.05 + s * 0.235, 1.58 - (i > 2 ? 0.6 : 0.24), z, c); if (i === 3 || i === 4) B(0.41, 0.02, d + 0.006, 2.05, 1.38, z, '#e8ecf0'); });
+    for (const y of [0.12, 0.62, 1.12, 1.62]) B(0.34, 0.04, 1.22, 1.79, y, 10.5, '#8b929a'); for (const z of [9.87, 11.13]) B(0.36, 1.75, 0.04, 1.79, 0, z, '#6d747c'); W.fest.push([1.6, 1.98, 9.85, 11.15, 0, 1.75]);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const z = 10.1 + i * 0.4; if (r < 2) B(0.28, 0.26 + (i + r) % 2 * 0.08, 0.34, 1.8, 0.16 + r * 0.5, z, ['#b98d5a', '#c79c69', '#a87f50'][(i + r) % 3]); else Z(0.12, 0.14, 0.2, 1.8, 1.16, z, ['#f1f2f0', '#1b1c20', '#f1f2f0'][i], 18); }
     // Regal mit Schuhen und Mützen an der Ostwand
     for (const y of [0.12, 0.62, 1.12, 1.62]) B(0.34, 0.04, 1.7, 9.8, y, 9.3, '#c9ab7c'); for (const z of [8.45, 10.15]) B(0.34, 1.7, 0.04, 9.8, 0, z, '#b4966a'); W.fest.push([9.6, 10, 8.4, 10.2, 0, 1.7]);
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) for (const y of [0.16, 0.66]) { const z = 8.68 + i * 0.31, c = ['#15171b', '#4a3524', '#e8e8e4', '#15171b', '#7a2f2f'][(i + (y > 0.5 ? 2 : 0)) % 5]; B(0.25, 0.07, 0.09, 9.79, y, z + s * 0.055, c); B(0.11, 0.1, 0.09, 9.86, y + 0.07, z + s * 0.055, c); }
@@ -388,7 +396,7 @@ export const UMKLEIDE = {
   }
 };
 function tafelBoden() {   // Dielen
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); ['#b08d63', '#a98459', '#b79569', '#a37f55'].forEach((q, i) => { g.fillStyle = q; g.fillRect(i * 64, 0, 64, 256); g.fillStyle = 'rgba(70,45,20,.4)'; g.fillRect(i * 64, 0, 2, 256); g.fillRect(i * 64, (i * 97) % 256, 64, 2); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 3); return t;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); ['#b08d63', '#a98459', '#b79569', '#a37f55'].forEach((q, i) => { g.fillStyle = q; g.fillRect(i * 64, 0, 64, 256); g.fillStyle = 'rgba(70,45,20,.4)'; g.fillRect(i * 64, 0, 2, 256); g.fillRect(i * 64, (i * 97) % 256, 64, 2); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10.5, 3); return t;
 }
 export const SPIEGEL = { name: 'Spiegel', text: 'Aussehen ändern', x: 8.1, z: 11.4, b: 2.1, y0: 0.12, y1: 2.2,
   vor(W) { return W.x > 6.8 && W.z > 9 && W.x < 9.6 && Math.cos(W.h - PI) > 0.45; },
