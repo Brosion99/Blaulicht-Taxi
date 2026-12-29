@@ -2,6 +2,7 @@
 // Es sind keine Einsätze. Je 100-m-Feld entscheidet ein Würfel (Dichte wie bei den anderen Leuten nach der Bebauung), ob und welche Szene dort läuft;
 // neu gewürfelt wird erst, wenn man weg war. Im Mehrspieler hängt der Würfel an der Lage und der gemeinsamen Uhr, damit alle dieselben Szenen sehen.
 // Jede Bewegung ist eine reine Funktion der Zeit (Klasse Ablauf). Eingebaut in game.js: SZ.init, SZ.bild, SZ.kontakt, SZ.seite.
+import { MENGE } from './menschen.js';
 import * as THREE from 'three';
 const PI = Math.PI, V3 = THREE.Vector3, M4 = THREE.Matrix4, klemm = (v, a, b) => Math.max(a, Math.min(b, v));
 let X = null, GEO = null, PMESH = null;
@@ -366,13 +367,7 @@ function bauen(art, o, rnd) {
 
 // ------------------------------------------------------------ Zeichnen der Leute (Gliederpuppen mit Ellbogen und Knien, je Teil ein InstancedMesh)
 function figurenBauen() {
-  const { colored: c, at, merge, taperBox: tb } = X, box = (w, h, d, x, y, z, f) => c(at(new THREE.BoxGeometry(w, h, d), x, y, z), f), W = '#fff';
-  const haar = c(at(new THREE.SphereGeometry(0.125, 10, 6, 0, PI * 2, 0, PI * 0.55), 0, 1.675, 0.012), W);
-  const g = { rumpf: merge([c(tb(0.33, 0.42, 0.52, 0.2, 0.23, 0.92), W), box(0.40, 0.08, 0.22, 0, 1.47, 0, W)]), huefte: c(tb(0.34, 0.32, 0.17, 0.22, 0.2, 0.80), W),
-    kopf: merge([c(at(new THREE.CylinderGeometry(0.055, 0.06, 0.12, 6), 0, 1.54, 0), W), c(at(new THREE.SphereGeometry(0.115, 10, 8), 0, 1.66, 0), W), box(0.035, 0.05, 0.05, 0, 1.65, -0.115, W)]),
-    haarK: haar, haarL: merge([haar.clone(), box(0.25, 0.30, 0.1, 0, 1.55, 0.08, W)]),
-    ober: c(tb(0.135, 0.155, 0.46, 0.145, 0.17, -0.45), W), unter: merge([c(tb(0.115, 0.13, 0.43, 0.12, 0.14, -0.41), W), box(0.13, 0.08, 0.27, 0, -0.4, -0.05, '#3a3a3a')]),
-    oarm: c(tb(0.095, 0.11, 0.31, 0.105, 0.12, -0.3), W), uarm: merge([c(tb(0.08, 0.095, 0.3, 0.085, 0.1, -0.29), W)]), hand: box(0.075, 0.09, 0.08, 0, -0.33, 0, W) };
+  const G = MENGE.G, g = { huefte: G.huefte, ober: G.ober, unter: G.unter, oarm: G.oarm, uarm: G.uarm };   // Rumpf, Kopf, Haare und Hände zeichnet MENGE
   PMESH = {}; for (const n in g) { const m = new THREE.InstancedMesh(g[n], new THREE.MeshLambertMaterial({ vertexColors: true }), CAP * (/ober|unter|arm|hand/.test(n) ? 2 : 1)); m.count = 0; m.frustumCulled = false; m.castShadow = true; X.scene.add(m); PMESH[n] = m; }
 }
 const _a = new M4(), _b = new M4(), _c = new M4(), _t = new M4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new V3(), _s = new V3(), _y = new V3(0, 1, 0);
@@ -380,15 +375,14 @@ const dreh3 = (m, x, y, z, rx, ry, rz) => { _t.makeRotationFromEuler(_e.set(rx, 
 function zeichne(p, i) {
   const M = PMESH, H = p.H; p.mB.compose(_v.set(p.x, p.gy, p.z), _q.setFromAxisAngle(_y, p.h), _s.setScalar(p.sc)); X.fallMat(p.mB, p, p.x, p.gy, p.z, false);
   _b.copy(p.mB); dreh3(_b, 0, H[0], 0, 0, 0, 0); M.huefte.setMatrixAt(i, _b);
-  p.mO.copy(_b); dreh3(p.mO, 0, 0.85, 0, H[1], 0, 0); dreh3(p.mO, 0, -0.85, 0, 0, 0, 0); M.rumpf.setMatrixAt(i, p.mO);
-  _a.copy(p.mO); dreh3(_a, 0, 1.55, 0, H[2], H[3], 0); dreh3(_a, 0, -1.55, 0, 0, 0, 0); M.kopf.setMatrixAt(i, _a); M.haarK.setMatrixAt(i, p.long ? NULL : _a); M.haarL.setMatrixAt(i, p.long ? _a : NULL);
-  M.rumpf.setColorAt(i, p.top); M.huefte.setColorAt(i, p.pants); M.kopf.setColorAt(i, p.skin); M.haarK.setColorAt(i, p.hair); M.haarL.setColorAt(i, p.hair);
+  p.mO.copy(_b); dreh3(p.mO, 0, 0.85, 0, H[1], 0, 0); dreh3(p.mO, 0, -0.85, 0, 0, 0, 0); p.mT = p.mO; p.mK = p.mK || new M4(); p.mH = p.mH || [new M4(), new M4()];
+  _a.copy(p.mO); dreh3(_a, 0, 1.55, 0, H[2], H[3], 0); dreh3(_a, 0, -1.55, 0, 0, 0, 0); p.mK.copy(_a);
+  M.huefte.setColorAt(i, p.pants);
   for (const s of [0, 1]) { const x = s ? 1 : -1, j = 2 * i + s, o = 4 + s * 3, b = 10 + s * 2;
-    _a.copy(p.mO); dreh3(_a, x * 0.25, 1.44, 0, H[o], 0, H[o + 1]); M.oarm.setMatrixAt(j, _a); const m = s ? p.mR : p.mL; m.copy(_a); dreh3(m, 0, -0.29, 0, H[o + 2], 0, 0); M.uarm.setMatrixAt(j, m); M.hand.setMatrixAt(j, m);
+    _a.copy(p.mO); dreh3(_a, x * 0.25, 1.44, 0, H[o], 0, H[o + 1]); M.oarm.setMatrixAt(j, _a); const m = s ? p.mR : p.mL; m.copy(_a); dreh3(m, 0, -0.29, 0, H[o + 2], 0, 0); M.uarm.setMatrixAt(j, m); p.mH[s].copy(m);
     _a.copy(_b); dreh3(_a, x * 0.09, 0.88, 0, H[b], 0, 0); M.ober.setMatrixAt(j, _a); dreh3(_a, 0, -0.44, 0, H[b + 1], 0, 0); M.unter.setMatrixAt(j, _a);
-    M.oarm.setColorAt(j, p.top); M.uarm.setColorAt(j, p.top); M.hand.setColorAt(j, p.skin); M.ober.setColorAt(j, p.pants); M.unter.setColorAt(j, p.pants); }
+    M.oarm.setColorAt(j, p.top); M.uarm.setColorAt(j, p.top); M.ober.setColorAt(j, p.pants); M.unter.setColorAt(j, p.pants); }
 }
-const NULL = new M4().makeScale(0, 0, 0);
 
 export const SZ = {
   szenen: [], leute: [], t: 0, uhr: 0, max: 4, R: 200, anteil: [0.03, 0.22], seed: Math.floor(Math.random() * 1e6), an: true, felder, ART, HALT,
@@ -402,7 +396,7 @@ export const SZ = {
   },
   stufe(lite) { this.max = lite ? 3 : 4; this.R = lite ? 150 : 200; },
   weg(s) { s.weggeben(); this.szenen = this.szenen.filter(q => q !== s); },
-  leeren() { for (const s of this.szenen) s.weggeben(); this.szenen = []; this.leute.length = 0; for (const f of felder.values()) f.ep = -1; if (PMESH) for (const n in PMESH) PMESH[n].count = 0; },
+  leeren() { for (const s of this.szenen) s.weggeben(); this.szenen = []; this.leute.length = 0; for (const f of felder.values()) f.ep = -1; if (PMESH) for (const n in PMESH) PMESH[n].count = 0; MENGE.melden('szene', []); },
   stell(art, o, rnd = i => wuerfel(i, 77)) { const s = bauen(art, o, rnd); if (s) this.szenen.push(s); return s; },   // für Tests
   suchen(px, pz) {
     const neu = Object.keys(VOR).find(n => !GEO[n]); if (neu) { geo(neu); return; }   // erst alle Vorlagen bauen, je Durchgang eine, damit nichts ruckelt
@@ -445,7 +439,7 @@ export const SZ = {
         m.matrixWorldNeedsUpdate = true;
       }
     }
-    for (const q in PMESH) { const im = PMESH[q]; im.count = n * (/ober|unter|arm|hand/.test(q) ? 2 : 1); if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
+    MENGE.melden('szene', this.leute); for (const q in PMESH) { const im = PMESH[q]; im.count = n * (/ober|unter|arm|hand/.test(q) ? 2 : 1); if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
   },
   hindernisse(l) { for (const s of this.szenen) for (const a of s.autos) l.push(a); },   // für den Verkehr: links vorbei
   // Seitlich ausweichen: p mit x, z, h und bisheriger Versetzung alt (rechts positiv); liefert die neue
