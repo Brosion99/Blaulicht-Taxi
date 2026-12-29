@@ -1,6 +1,6 @@
 // Motorgeräusche der Streifenwagen (Nutzer 29.12.: für jedes Fahrzeug ein eigenes; später am Tag: blecherner, die reinen Töne davor klangen nach Sci-Fi und
-// Aufziehauto; danach: Vito, S-Max und Tourneo wieder mit dem ursprünglichen ruhigen Brummen (brumm, siehe unten), die beiden BMW weniger blechern als Porsche und
-// Motorrad). Alles künstlich erzeugt, keine Aufnahmen. Die blechernen aufgebaut wie ein echter Motor statt aus einzelnen Tönen:
+// Aufziehauto; danach: Vito, S-Max und Tourneo wieder mit dem ursprünglichen ruhigen Brummen (brumm, siehe unten), die beiden BMW weniger blechern; zuletzt:
+// Audi wie der BMW-Streifenwagen, Motorrad mit dessen früherem Klang). Alles künstlich erzeugt, keine Aufnahmen. Die blechernen aufgebaut wie ein echter Motor statt aus einzelnen Tönen:
 //  1. Jede Zündung ist ein Druckstoss mit etwas Rauschen, jeder Zylinder und jeder Takt fällt leicht anders aus (kein sauberer Dauerton).
 //  2. Der Stoss läuft durch ein Auspuffrohr mit Topf (feste Resonanzen, die bei steigender Drehzahl stehen bleiben).
 //  3. Dazu schlagen Einspritzung und Ventile auf Blech: viele kurze, verstimmte Eigenfrequenzen von Haube, Block und Hitzeschild.
@@ -14,13 +14,14 @@ export const KLANG = (() => {
   const basis = { zuend: [0, 180, 360, 540], bank: [1, 0.86, 0.95, 0.9], streu: 0.12, stoss: 60, fauch: 0.3, rohr: 2.9, dumpf: 700, hart: 1.6, blech: [480, 4200, 6.1], klapper: [0.8, 1], tick: 0.35, mit: 0.3, aus: [0.7, 1], hell: [6000, 2300], wind: 1, pfeif: 1, pegel: 1.1,
     R: [5.503, 3.333, 2.315, 1.661, 1.211, 1.0, 0.865, 0.717, 0.601], fd: 3.27, r: 0.34, idle: 750, max: 4400, hoch: [1500, 1250], runter: [900, 1250], schlupf: 1000 };
   const brumm = { brumm: true, hoehe: 1, grolle: 1, pfeif: 1, wind: 1, hell: [4200, 1700], pegel: 1, R: basis.R, fd: basis.fd, r: basis.r, idle: 750, max: 4400, hoch: basis.hoch, runter: basis.runter, schlupf: 1000 };
+  const zivil = { ...basis, pegel: 1.2, zuend: sechs, bank: [1, 0.95, 0.98, 0.93, 0.99, 0.95], streu: 0.08, stoss: 55, rohr: 2.5, dumpf: 1000, hart: 2.2, blech: [600, 4600, 4.4], klapper: [0.2, 0.33], tick: 0.15, mit: 0.12, aus: [0.75, 1.2], hell: [6500, 2400], R: acht, fd: 2.65, r: 0.345, idle: 680, max: 4900, hoch: [1500, 2200], runter: [950, 1500] };
+  const sechser = { ...zivil, pegel: 1.25, klapper: [0.1, 0.16], tick: 0.08, mit: 0.06 };
   return {
     vito: { ...brumm }, smax: { ...brumm, hoehe: 1.06, grolle: 0.85, pfeif: 1.6 }, tourneo: { ...brumm, hoehe: 0.94, grolle: 1.2 },   // Diesel-Vierzylinder: Vito genau der ursprüngliche Klang, S-Max eine Spur höher, Tourneo eine Spur tiefer (hoehe = Tonhöhe, grolle = Anteil Grollen), mit Absicht nur minimal
-    bmw: { ...basis, pegel: 1.6, bank: [1, 0.94, 0.98, 0.92], stoss: 55, rohr: 1.9, dumpf: 900, hart: 2.3, blech: [650, 5200, 5.0], klapper: [0.17, 0.24], tick: 0.15, mit: 0.12, aus: [0.7, 1.25], hell: [7000, 2500], pfeif: 1.4, R: acht, fd: 2.81, r: 0.325, idle: 800, max: 4900, hoch: [1600, 2300], runter: [1000, 1600] },   // sportlicher Diesel, dreht höher
-    zivil: { ...basis, pegel: 1.2, zuend: sechs, bank: [1, 0.95, 0.98, 0.93, 0.99, 0.95], streu: 0.08, stoss: 55, rohr: 2.5, dumpf: 1000, hart: 2.2, blech: [600, 4600, 4.4], klapper: [0.2, 0.33], tick: 0.15, mit: 0.12, aus: [0.75, 1.2], hell: [6500, 2400], R: acht, fd: 2.65, r: 0.345, idle: 680, max: 4900, hoch: [1500, 2200], runter: [950, 1500] },   // Reihen-Sechszylinder: dicht und ruhig
+    bmw: sechser, audi: { ...sechser },   // wie der Zivilwagen, nur weniger blechern; der Audi klingt auf Wunsch genauso, nicht mehr elektrisch
+    zivil,   // Reihen-Sechszylinder: dicht und ruhig
     porsche: { ...basis, pegel: 0.5, zuend: sechs, bank: [1, 0.62, 0.95, 0.66, 0.98, 0.6], streu: 0.12, stoss: 50, fauch: 0.45, rohr: 1.25, dumpf: 2400, hart: 4.5, blech: [900, 6500, 5.0], klapper: [1.1, 1.9], tick: 0.9, aus: [0.7, 1.4], hell: [9500, 3400], pfeif: 0.8, R: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], fd: 3.39, r: 0.36, idle: 820, max: 7200, hoch: [2200, 4300], runter: [1300, 2600], schlupf: 1500 },   // Boxer: zwei Bänke, heiser, Ventilrasseln
-    motorrad: { ...basis, pegel: 0.95, zuend: [0, 360], bank: [1, 0.88], streu: 0.16, stoss: 75, fauch: 0.4, rohr: 1.05, dumpf: 1900, hart: 3.8, blech: [800, 6000, 5.5], klapper: [1, 1], tick: 1.1, aus: [0.8, 1.35], hell: [8500, 8500], wind: 2, pfeif: 0, R: [2.438, 1.714, 1.296, 1.059, 0.943, 0.848], fd: 4.8, r: 0.32, idle: 1100, max: 7800, hoch: [2600, 3900], runter: [1700, 2900], schlupf: 1800 },   // Boxer-Zweizylinder, luftig, klappert
-    audi: { ...basis, pegel: 1, elektro: true, hell: [6000, 2300], R: [1], fd: 11.5, r: 0.36, idle: 0, max: 17000, hoch: [1e9, 0], runter: [-1, -1], schlupf: 0 }                        // elektrisch: im Stand still, sonst Abrollen, Getriebe und leises Surren
+    motorrad: { ...basis, pegel: 1.6, bank: [1, 0.94, 0.98, 0.92], stoss: 55, rohr: 1.9, dumpf: 900, hart: 2.3, blech: [650, 5200, 5.0], klapper: [0.17, 0.24], tick: 0.15, mit: 0.12, aus: [0.7, 1.25], hell: [7000, 7000], pfeif: 1.4, R: acht, fd: 2.81, r: 0.325, idle: 800, max: 4900, hoch: [1600, 2300], runter: [1000, 1600] }   // auf Wunsch der frühere Klang des BMW-Streifenwagens samt Gängen, ohne Dämpfung in der Ich-Ansicht
   };
 })();
 // Brummen von v9s2: nur gerade Motorordnungen als Sinustöne unter fester Klangfarbe (Resonanzen bei 105 und 225 Hz), Phasen nach Schroeder verteilt,
@@ -67,9 +68,6 @@ export function buildEngine(a, dest, p) {
     n.rLP = bq('lowpass', 320, 0.6); n.rLP2 = bq('lowpass', 520, 0.5); n.rumG = G(); n.midG = G(); n.turbG = G(); ton.connect(eng);
     noise.connect(bq('highpass', 38, 0.7)).connect(n.rLP).connect(n.rLP2).connect(bq('peaking', 105, 1.3, 5)).connect(bq('peaking', 225, 1.6, 4)).connect(n.rumG).connect(eng);   // Grollen
     noise.connect(bq('bandpass', 905, 2.5)).connect(n.midG).connect(eng); noise.connect(bq('bandpass', 2300, 3)).connect(n.turbG).connect(eng);
-  } else if (p.elektro) {   // Zahneingriff mit unruhigem Lauf (schmales Rauschen statt Pfeifton) und ein leises tiefes Summen
-    n.mahl = [[1, 7, 1], [2.02, 9, 0.5], [3.4, 8, 0.28]].map(([k, Q, g]) => { const f = bq('bandpass', 200, Q), v = G(g * Q * 0.5); noise.connect(f).connect(v).connect(eng); return { k, f }; });
-    const o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = 40; n.summ = G(); o.connect(n.summ).connect(eng); n.o = o; quellen.push(o);
   } else {
     const id = JSON.stringify([p.zuend, p.bank, p.streu, p.stoss, p.fauch, p.rohr, p.dumpf, p.blech, p.tick, sr]); let v = VORRAT.get(id);
     if (!v) { v = [...schleifen(p, sr), energie1(rohr(p, sr)), energie1(blech(p, sr))].map(puffer); VORRAT.set(id, v); }
@@ -90,9 +88,6 @@ export function setEngine(n, a, rpm, load, v, inside, vol, k) {   // k: Zeitkons
     rpm *= p.hoehe; for (const q of n.ord) { const f = q.k * rpm / 60; T(q.o.frequency, f); T(q.g.gain, (f > 1800 ? 0 : farbe(f, load)) * (q.k === 2 ? 0.6 : 1) * 0.11); }
     T(n.ton.gain, 0.75 + 0.45 * load); T(n.rLP.frequency, 380 + rpm * 0.06 + 200 * load); T(n.rLP2.frequency, 1400 + rpm * 0.1 + 400 * load); T(n.rumG.gain, p.grolle * (0.55 + 0.5 * load + rpm / 9000));
     T(n.midG.gain, 0.05 + 0.05 * load); T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500) * p.pfeif); T(n.eng.gain, p.pegel * (0.55 + 0.35 * load + rpm / 12000));
-  } else if (p.elektro) {
-    const f = Math.max(30, rpm / 60 * 2.6), an = Math.min(1, v / 6);
-    for (const q of n.mahl) T(q.f.frequency, Math.min(9000, f * q.k)); T(n.o.frequency, Math.min(220, 38 + v * 3.2)); T(n.summ.gain, 0.05 * an * (0.4 + 0.6 * load)); T(n.eng.gain, p.pegel * an * (0.35 + 0.65 * load));
   } else {
     const d = rpm / p.max; T(n.aus.playbackRate, rpm / BASIS); T(n.schlag.playbackRate, rpm / BASIS); T(n.druck.gain, 0.45 + 0.75 * load);
     T(n.ausG.gain, m(p.aus, load) * 0.16); T(n.blechG.gain, m(p.klapper, load) * (0.2 + 0.2 * load) * (0.7 + 0.9 * d)); T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500) * p.pfeif); T(n.eng.gain, p.pegel * (0.5 + 0.4 * load + 0.4 * d));
