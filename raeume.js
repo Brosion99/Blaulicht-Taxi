@@ -65,7 +65,7 @@ export const RAEUME = {
 };
 // Logo der Polizei Münster ohne Schrift, nach der kleinen Vorlage als Linien nachgezeichnet, damit es am Boden scharf bleibt. Maße in Einheiten der Vorlage (1476 x 1042).
 export function logo(g, w, h) {
-  g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(70,100,130,0.012)'; g.fillRect(0, 0, w, h); g.save(); g.scale(w / 1476, h / 1042); g.translate(-2, -79); g.lineCap = g.lineJoin = 'round';
+  g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(205,205,200,0.008)'; g.fillRect(0, 0, w, h); g.save(); g.scale(w / 1476, h / 1042); g.translate(-2, -79); g.lineCap = g.lineJoin = 'round';
   const F = (d, c) => { g.fillStyle = c; g.fill(new Path2D(d)); }, ROT = '#dc2a1b', GRUEN = '#00a658';
   g.fillStyle = '#006bad'; g.beginPath(); g.arc(1060, 600, 402, 0, 7); g.fill();
   g.save(); g.clip(); g.fillStyle = '#fff'; [[592, 855], [527, 793], [462, 855], [462, 793], [462, 855], [527, 793], [592, 855]].forEach(([a, b], i) => g.fillRect(1147 + i * 38.7, a, 24, b - a)); g.restore();
