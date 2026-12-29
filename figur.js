@@ -1,6 +1,6 @@
 // Eigene Spielfigur (Nutzer 29.12.2026): Geschlecht, Größe, Statur, Gesicht, Haare, Bart, Schminke und Brille selbst einstellen.
 // Gilt für die Figur im Wachraum, auf dem Motorrad und für die Hände am Schießstand. Aus denselben Bauteilen macht menschen.js alle anderen Leute.
-// Kleidung kommt weiter vom Ausrüster: koerper() verformt die fertige Figur samt Uniform nach Höhe, deshalb passt jedes Kleidungsstück auf jede Statur.
+// Kleidung kommt weiter vom Ausrüster: koerper() dehnt die fertige Figur samt Uniform in Breite und Tiefe, deshalb passt jedes Kleidungsstück auf jede Statur.
 // Stil (Nutzer 29.12.): gewollt einfach und aus einem Guss. Runde Körperteile, glatter Kopf, flächiges Gesicht ohne Verläufe, Haare und Bärte als wenige klare Formen.
 // Haare enden genau an der Haarlinie und haben dort eine runde Kante. Unter Mütze und Helm werden sie angedrückt.
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ const linie = (p, x) => { if (x <= p[0][0]) return p[0][1]; for (let i = 1; i < 
 const bogig = (p, x) => { for (let i = 1; i < p.length; i++) if (x <= p[i][0]) return mix(p[i - 1][1], p[i][1], sanft((x - p[i - 1][0]) / (p[i][0] - p[i - 1][0]))); return p[p.length - 1][1]; };   // wie linie, aber ohne Ecken
 
 // ---------------------------------------------------------- Auswahl. Die Nummern stecken im Spielstand und im Spielstand-Code: Neues nur hinten anfügen
-export { FRISUR, BART, VORGABE, formen, haare, bart, kopfnetz, druecken, malen, hautF, haarF, profil, linie, tiefe, zuege, normiert, KOPF };
+export { FRISUR, BART, VORGABE, formen, haare, bart, kopfnetz, druecken, malen, hautF, haarF, profil, linie, tiefe, zuege, normiert, KOPF, KOPFMITTE };
 export const HAUT = ['#fbe3d3', '#f5d6bd', '#f1c9a5', '#e8bd97', '#e0ac85', '#cf9a6e', '#b57f55', '#96643f', '#74492d', '#54331f'];
 const HAARF = [['Dunkelbraun', '#4a3423'], ['Schwarz', '#17130f'], ['Schwarzbraun', '#2b1d14'], ['Braun', '#6b472b'], ['Kastanie', '#6e3320'], ['Hellbraun', '#8f6a42'], ['Dunkelblond', '#a98a58'], ['Blond', '#d3b06a'], ['Platinblond', '#ecdcb4'], ['Kupfer', '#b4552a'], ['Rot', '#8c2318'], ['Graumeliert', '#6f6c69'], ['Silbergrau', '#aeb0b2'], ['Weiß', '#ececea'], ['Blau', '#2f5fc4'], ['Grün', '#2f8a4c'], ['Pink', '#d8559a'], ['Lila', '#7a45b0']];
 const AUGEN = [['Braun', '#6a4426'], ['Dunkelbraun', '#3a2417'], ['Blau', '#3f78b8'], ['Hellblau', '#7fb2d9'], ['Grün', '#4f8a54'], ['Grau', '#76828c'], ['Bernstein', '#a8742a']];
@@ -35,8 +35,9 @@ const weibl = f => [0, 1, 0.5][f.g], hautF = f => f.hautC || HAUT[f.haut], haarF
 
 // ---------------------------------------------------------- Kopf: Mitte 0, Gesicht nach -z, Radius 0,12. phi = Winkel von vorn (+ = +x), y = Höhe
 const pkt = (y, phi, r = R) => { const c = klemm(y / R, -1, 1), s = Math.sqrt(1 - c * c); return [s * Math.sin(phi) * r, c * r, -s * Math.cos(phi) * r]; };
+const FORMEN = [[0.15, 0.13, 0], [0.03, 0.05, 0.05], [0.04, 0.13, 0.02], [0.2, 0.19, -0.06]];   // je Gesichtsform: schmaler, Kinn länger, breiter
 function formen(f) {   // Gesichtsform: unterhalb der Augen schmaler, Kinn etwas länger; oben bleibt es rund, damit Mütze und Helm sitzen
-  const w = weibl(f), st = f.st / 100, [a, c, b] = [[0.15, 0.13, 0], [0.03, 0.05, 0.05], [0.04, 0.13, 0.02], [0.2, 0.19, -0.06]][f.form], eng = a + 0.05 * w - 0.1 * Math.max(0, st) + 0.04 * Math.max(0, -st), breit = b + 0.06 * Math.max(0, st), eck = f.form === 2 ? 0.12 : 0.05;
+  const w = weibl(f), st = f.st / 100, [a, c, b] = FORMEN[f.form], eng = a + 0.05 * w - 0.1 * Math.max(0, st) + 0.04 * Math.max(0, -st), breit = b + 0.06 * Math.max(0, st), eck = f.form === 2 ? 0.12 : 0.05;
   return p => { const t = klemm(-p[1] / R, 0, 1.6), u = Math.min(1, t), q = 1 + breit * sanft((0.02 - p[1]) / 0.05) - eng * u ** 1.6 + eck * u * (1 - u) * 2; p[0] *= q * 0.95; if (p[2] < 0) p[2] *= 1 - 0.05 * u; p[1] *= 1 + c * u * (p[2] < 0 ? 1 : 0.4); return p; };
 }
 function gitter(P, n, m, rund, I = []) {   // Netz aus n Spalten und m Reihen; rund = letzte Spalte schließt an die erste an
@@ -69,8 +70,8 @@ function strang(P, dick, n = 8, lang = 14) {   // Schlauch durch die Punkte, dic
 }
 const zufall = n => { let q = n * 7919 + 13; return () => (q = (q * 9301 + 49297) % 233280) / 233280; };
 
-// Haarlinie: Höhe je Winkel von vorn (Stirn, Kotelette, Ohr, Nacken)
-const LINIE = [[0, 0.056], [0.55, 0.054], [0.85, 0.044], [1.0, 0.034], [1.1, -0.006], [1.22, -0.007], [1.36, 0.028], [1.78, 0.026], [2.3, -0.068], [PI, -0.076]], am = (T, d = 0) => p => bogig(T, Math.abs(p)) + (typeof d === 'function' ? d(p) : d);
+// Haarlinie: Höhe je Winkel von vorn (Stirn, Kotelette, Nacken), ohne Bogen fürs Ohr
+const LINIE = [[0, 0.056], [0.55, 0.054], [0.85, 0.044], [1.0, 0.034], [1.1, -0.004], [1.24, -0.011], [1.5, -0.014], [1.9, -0.034], [2.3, -0.068], [PI, -0.076]], am = (T, d = 0) => p => bogig(T, Math.abs(p)) + (typeof d === 'function' ? d(p) : d);
 function haare(f, F, o) {   // Liste [Geometrie, Farbe]; o.zb / o.zv = Tiefe von Rücken und Brust (Kopfkoordinaten), damit Zöpfe vor der Kleidung liegen
   const c = haarF(f), stop = f.stopC || misch(hautF(f), c, 0.6), L = [], normal = am(LINIE), oben = y => sanft((y - 0.02) / 0.09), helm = o.art === 'helm', kappe = o.art === 'muetze';
   const gummi = (x, y, z, r, rx) => L.push([new THREE.TorusGeometry(r, 0.008, 8, 16).rotateX(rx).translate(x, y, z), '#1c1f27']), perlen = (P, r) => { const K = new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(...p))), n = Math.round(K.getLength() / (r * 0.95)); for (let i = 0; i <= n; i++) { const q = K.getPointAt(i / n); L.push([kugel(q.x, q.y, q.z, r * (1 - 0.3 * i / n), [1.12, 0.92, 0.9], 2), c]); } return K.getPointAt(1); };
@@ -78,7 +79,7 @@ function haare(f, F, o) {   // Liste [Geometrie, Farbe]; o.zb / o.zv = Tiefe von
   const glatt = () => L.push([haube(F, normal, y => 0.012 + 0.003 * oben(y)), c]), rasur = () => L.push([haube(F, normal, () => 0.0035, { rand: 0.005 }), stop]);
   const pony = p => 0.028 + 0.006 * Math.cos(p * 2), offen = (tief, hinten) => { const T = [[0, 0.056], [0.6, 0.05], [0.8, 0.035], [0.98, tief], [1.95, tief], [2.25, hinten], [PI, hinten - 0.012]]; return p => { const a = Math.abs(p); return f.hs === 15 || f.hs === 17 ? (a < 0.8 ? pony(p) : linie([[0.8, pony(0.8)], ...T.slice(3)], a)) : bogig(T, a); }; };
   // Gel und Wellen: feine Rillen in Kämmrichtung; zurueck(ab) legt langes Haar über den Rücken, schweif() bindet es unter dem Helm zusammen
-  const GEL = [[0, 0.066], [0.6, 0.064], [0.95, 0.05], [1.12, 0.012], [1.24, 0.01], [1.4, 0.032], [1.78, 0.028], [2.3, -0.066], [PI, -0.074]], nass = f.haarC || heller(c, 0.86), rille = (x, z) => 0.0055 * Math.cos(x * 165 + z * 14), strähne = (p, x, y) => 0.0026 * Math.cos(mix(p * 17, x * 150, oben(y))), welle = (y, p) => Math.sin(y * 92 + Math.sin(p * 4) * 1.3);
+  const GEL = [[0, 0.066], [0.6, 0.064], [0.95, 0.05], [1.12, 0.014], [1.24, 0.004], [1.5, -0.006], [1.9, -0.03], [2.3, -0.066], [PI, -0.074]], nass = f.haarC || heller(c, 0.86), rille = (x, z) => 0.0055 * Math.cos(x * 165 + z * 14), strähne = (p, x, y) => 0.0026 * Math.cos(mix(p * 17, x * 150, oben(y))), welle = (y, p) => Math.sin(y * 92 + Math.sin(p * 4) * 1.3);
   const zurueck = (ab, vorn = 0) => (p, y, phi, k) => { const a = sanft((Math.abs(phi) - ab) / 0.4) * sanft((-y - 0.02) / 0.1); if (p[2] > -0.02) p[2] = mix(p[2], Math.max(p[2] * 0.5, 0) + (o.zb + 0.012 + (k > 0.5 ? 0.02 : 0)) * 0.5, a); };
   const schweif = () => L.push([strang([[0, -0.1, 0.1], [0, -0.135, 0.125], [0, -0.18, o.zb + 0.012], [0, -0.28, o.zb + 0.016]], t => 0.022 + 0.014 * Math.sin(PI * Math.min(1, t)) - 0.012 * (1 - kante((1.001 - t) / 0.2)), 14).scale(2.6, 1, 1), c]);
   switch (FRISUR[f.hs]) {
@@ -106,11 +107,11 @@ function haare(f, F, o) {   // Liste [Geometrie, Farbe]; o.zb / o.zv = Tiefe von
     case 'Zurückgegelt kurz': L.push([haube(F, am(GEL), (y, p, x, Y, z) => 0.008 + oben(y) * (0.007 + 0.05 * klemm(-z, 0, 0.1)) + strähne(p, x, y), { n: 112, m: 20 }), nass]); break;
     case 'Zurückgegelt mittel': L.push([haube(F, am([...GEL.slice(0, 6), [2.2, -0.075], [PI, -0.096]]), (y, p, x, Y, z) => 0.012 + oben(y) * (0.012 + 0.09 * klemm(-z, 0, 0.1)) + strähne(p, x, y) + 0.02 * sanft((-y - 0.03) / 0.06) * sanft((z - 0.02) / 0.05), { n: 112, m: 24 }), nass]); break;
     case 'Zurückgegelt lang': if (helm) { glatt(); schweif(); break; } L.push([haube(F, am([[0, 0.066], [0.6, 0.064], [0.95, 0.052], [1.2, 0.036], [1.5, 0.034], [1.75, 0.01], [2.0, -0.17], [2.4, -0.215], [PI, -0.225]]), (y, p, x, Y, z) => 0.012 + oben(y) * (0.008 + 0.06 * klemm(-z, 0, 0.1)) + strähne(p, x, y) + 0.006 * sanft(-y / 0.09), { hang: true, nach: zurueck(1.6), n: 104, m: 24 }), nass]); break;
-    case 'Mittelscheitel': L.push([haube(F, am([[0, 0.066], [0.3, 0.056], [0.75, 0.02], [0.98, -0.022], [1.2, -0.026], [1.42, 0.012], [1.8, 0.016], [2.3, -0.07], [PI, -0.08]]), (y, p, x) => 0.014 + 0.006 * oben(y) + 0.013 * sanft(Math.abs(x) / 0.026) * sanft((y - 0.0) / 0.06), { n: 96, m: 22 }), c]); break;
+    case 'Mittelscheitel': L.push([haube(F, am([[0, 0.066], [0.3, 0.056], [0.75, 0.02], [0.98, -0.022], [1.2, -0.03], [1.5, -0.034], [1.9, -0.046], [2.3, -0.07], [PI, -0.08]]), (y, p, x) => 0.014 + 0.006 * oben(y) + 0.013 * sanft(Math.abs(x) / 0.026) * sanft((y - 0.0) / 0.06), { n: 96, m: 22 }), c]); break;
     case 'Fransen': L.push([haube(F, p => { const a = Math.abs(p); return a < 0.92 ? 0.036 + 0.011 * Math.abs(((p * 3.6 + 40) % 2) - 1) : normal(p); }, (y, p, x, Y, z) => 0.012 + oben(y) * 0.016 + 0.005 * Math.sin(p * 11 + y * 60) * sanft((y - 0.01) / 0.04), { n: 112, m: 22 }), c]); break;
     case 'Pilzkopf': L.push([haube(F, am([[0, 0.026], [0.7, 0.024], [1.05, 0.004], [1.5, -0.014], [2.1, -0.05], [PI, -0.066]]), y => 0.022 + 0.007 * oben(y), { n: 80, m: 20, rand: 0.022 }), c]); break;
     case 'Bürstenschnitt': rasur(); L.push([haube(F, am([[0, 0.06], [0.7, 0.062], [1.1, 0.07], [2.2, 0.072], [PI, 0.05]]), () => 0.014, { n: 96, m: 22, nach: (q, y, p, k) => { const w = sanft((y - 0.058) / 0.03) * k; q[1] = mix(q[1], 0.158, w); q[0] *= 1 + 0.08 * w; q[2] *= 1 + 0.08 * w; } }), c]); break;
-    case 'Vokuhila': if (helm) { glatt(); schweif(); break; } L.push([haube(F, am([[0, 0.05], [0.55, 0.05], [0.85, 0.044], [1.0, 0.034], [1.1, -0.004], [1.22, -0.006], [1.36, 0.028], [1.7, 0.02], [2.0, -0.12], [2.4, -0.17], [PI, -0.18]]), (y, p, x, Y, z) => 0.014 + oben(y) * (0.012 + 0.05 * klemm(-z, 0, 0.12)) + 0.005 * Math.sin(p * 9 + y * 40) * sanft((y + 0.02) / 0.08) + 0.008 * sanft(-y / 0.09), { hang: true, nach: zurueck(1.75), n: 104, m: 24 }), c]); break;
+    case 'Vokuhila': if (helm) { glatt(); schweif(); break; } L.push([haube(F, am([[0, 0.05], [0.55, 0.05], [0.85, 0.044], [1.0, 0.034], [1.1, -0.004], [1.24, -0.011], [1.45, -0.014], [1.7, -0.03], [2.0, -0.12], [2.4, -0.17], [PI, -0.18]]), (y, p, x, Y, z) => 0.014 + oben(y) * (0.012 + 0.05 * klemm(-z, 0, 0.12)) + 0.005 * Math.sin(p * 9 + y * 40) * sanft((y + 0.02) / 0.08) + 0.008 * sanft(-y / 0.09), { hang: true, nach: zurueck(1.75), n: 104, m: 24 }), c]); break;
     case 'Mittellang wellig': L.push([haube(F, offen(-0.05, helm ? -0.09 : -0.125), (y, p) => 0.018 + 0.006 * oben(y) + 0.012 * sanft(-y / 0.08) + 0.0065 * welle(y, p), { hang: true, n: 104, m: 26 }), c]); break;
     case 'Lang gewellt': if (helm) { L.push([haube(F, offen(-0.1, -0.1), () => 0.018, { hang: true, n: 96, m: 20 }), c]); schweif(); break; } L.push([haube(F, offen(-0.12, -0.27), (y, p) => 0.018 + 0.005 * oben(y) + 0.012 * sanft(-y / 0.09) + 0.0085 * welle(y, p) * sanft((0.07 - y) / 0.06), { hang: true, nach: zurueck(1.9, 0.12), n: 112, m: 34 }), c]); break;
     case 'Pixie': L.push([haube(F, p => Math.abs(p) < 1.0 ? 0.03 - 0.026 * Math.sin((p + 0.15) * 1.3) + 0.006 * Math.sin(p * 13) : normal(p) - (Math.abs(p) > 2.2 ? -0.004 : 0.004), (y, p, x) => 0.013 + oben(y) * (0.016 - 0.05 * klemm(x, 0, 0.1)) + 0.004 * Math.sin(p * 12 + y * 50) * sanft(y / 0.05), { n: 108, m: 22 }), c]); break;
@@ -166,22 +167,23 @@ function kopfnetz(F) {
 export function kopf(o, head, X, mat) {   // hängt den Kopf mit Gesicht an und liefert die übrigen Teile (Ohren, Nase, Haare, Bart, Brille) mit Farbe
   const f = o.fig, F = formen(f), haut = hautF(f), st = f.st / 100, w = weibl(f), L = [];
   if (STUFE) L.push([kopfnetz(F), haut], ...zuege(f, F)); else { const m = new THREE.Mesh(kopfnetz(F), gesicht(f, o.platz || 'ich')); m.castShadow = true; m.userData.kleid = true; head.add(m); }
-  for (const s of [-1, 1]) L.push([kugel(s * (0.114 + 0.006 * Math.max(0, st)), -0.004, 0.008, 0.026, [0.5, 1, 0.72], 3), haut]);
   const art = o.helm || o.haube ? 'helm' : o.muetze ? 'muetze' : '', h = [...haare(f, F, { ...tiefe(o), art }), ...bart(f, F)]; if (art) for (const q of h) druecken(q[0], art); L.push(...h);
   const Q = (b, a, d, x, y, z, ry = 0) => new THREE.BoxGeometry(b, a, d).rotateY(ry).translate(x, y, z), ring = (r, d, x, y, z, k = 1, n = 20) => new THREE.TorusGeometry(r, d, 5, n).scale(1, k, 1).rotateY(Math.asin(klemm(-x / 0.2, -1, 1))).translate(x, y, z);
   if (f.brille) { const c = ['', '#17181b', '#17181b', '#b08d3c', '#121316', '#b9975a', '#5a1f33'][f.brille], z = -0.1235, y = AUGE[1];
     for (const s of [-1, 1]) { const x = s * 0.0425, dr = -s * 0.2;
       if (f.brille === 1) L.push([ring(0.0225, 0.0021, x, y, z + 0.004), c]); else if (f.brille === 2) L.push([Q(0.05, 0.0045, 0.004, x, y + 0.0165, z + 0.004, dr), c], [Q(0.05, 0.0035, 0.004, x, y - 0.0165, z + 0.004, dr), c], [Q(0.0042, 0.034, 0.004, x - 0.0235, y, z + 0.004 + (s < 0 ? 0.005 : -0.005), dr), c], [Q(0.0042, 0.034, 0.004, x + 0.0235, y, z + 0.004 + (s < 0 ? -0.005 : 0.005), dr), c]);
       else if (f.brille === 5) L.push([kugel(x + s * 0.002, y - 0.005, z + 0.005, 0.03, [0.98, 0.92, 0.17], 3), '#3a4336'], [Q(0.056, 0.0035, 0.004, x, y + 0.0215, z + 0.001, dr), c]); else if (f.brille === 6) L.push([ring(0.0225, 0.0028, x, y - 0.001, z + 0.004, 0.8), c], [stab([s * 0.05, y + 0.013, z + 0.004], [s * 0.071, y + 0.023, z + 0.013], 0.0038), c]); else if (f.brille === 3) L.push([ring(0.024, 0.0014, x, y - 0.002, z + 0.004, 0.86), c]); else L.push([kugel(x, y - 0.002, z + 0.005, 0.029, [1, 0.82, 0.18], 3), '#15181f']);
-      const bx = 0.108 + 0.006 * Math.max(0, st); L.push([stab([s * 0.063, y + 0.011, -0.1125], [s * bx, y + 0.01, -0.052], 0.0022), c], [stab([s * bx, y + 0.01, -0.053], [s * (bx + 0.006), y + 0.008, 0.004], 0.0022), c]); }
+      const bx = 0.108 + 0.006 * Math.max(0, st); L.push([stab([s * 0.063, y + 0.011, -0.1125], [s * bx, y + 0.01, -0.052], 0.0022), c], [stab([s * bx, y + 0.01, -0.053], [s * (bx + 0.004), y + 0.008, 0.012], 0.0022), c]); }
     L.push([Q(0.04, 0.0042, 0.0042, 0, y + 0.006, z - 0.001), c]); }
-  if (f.ohr) for (const s of [-1, 1]) { const x = s * (0.122 + 0.006 * Math.max(0, st)), y = -0.022, z = 0.004; if (f.ohr === 1) L.push([kugel(x, y, z, 0.0045), '#d8dde3']); else if (f.ohr === 2) L.push([new THREE.TorusGeometry(0.0125, 0.0018, 5, 16).rotateY(PI / 2).translate(x, y - 0.012, z), '#d9ae45']); else L.push([kugel(x, y - 0.002, z, 0.0062, [1, 1, 1], 2), '#f3efe6']); }
+  if (f.ohr) for (const s of [-1, 1]) { const [x, y, z] = F(pkt(-0.038, s * 1.55, R + 0.0015));   // ohne Ohren (Nutzer 29.12.): Ohrringe liegen am Kopf an
+      if (f.ohr === 1) L.push([kugel(x, y, z, 0.0045), '#d8dde3']); else if (f.ohr === 2) L.push([new THREE.TorusGeometry(0.0125, 0.0018, 5, 16).rotateY(PI / 2).translate(x, y - 0.012, z), '#d9ae45']); else L.push([kugel(x, y - 0.002, z, 0.0062, [1, 1, 1], 2), '#f3efe6']); }
   return L.map(([q, c]) => X.colored(q, c));
 }
 export function muetzeHoch(l, netze) { for (const g of l) g.translate(0, 0.016, 0); for (const m of netze) m.position.y += 0.016; return l; }   // sitzt etwas höher als bei den Kollegen, damit der Schirm die Augen nicht verdeckt
 const TIEFE = { jacke: 0.158, leder: 0.15, moto: 0.164 }, WESTE = { jacke: 0.195, leder: 0.18, moto: 0.188 };
-const normiert = g => { g.scale(KOPF, KOPF, KOPF); return g.translate(0, 1.645 + 0.12 * (KOPF - 1), 0); };   // Kopfteil an seinen Platz auf einer Figur von 1,76 m
-function tiefe(o) { const f = o.fig, h = KOPF * (f.cm / 176) ** -0.5, t = (o.weste ? WESTE[o.kleid] || 0.16 : TIEFE[o.kleid] || 0.126); return { zb: t * linie(profil(f).hinten, 1.36) / h, zv: t * linie(profil(f).vorn, 1.4) / h }; }
+const HALS = 1.496, formLang = f => FORMEN[f.form][1], KOPFMITTE = HALS + R * KOPF * 1.13;   // Höhe des Kinns, Länge des Kinns je Gesichtsform
+const normiert = g => { g.scale(KOPF, KOPF, KOPF); return g.translate(0, KOPFMITTE, 0); };   // Kopfteil an seinen Platz auf einer Figur von 1,76 m
+function tiefe(o) { const f = o.fig, h = KOPF * (f.cm / 176) ** -0.5, t = (o.weste ? WESTE[o.kleid] || 0.16 : TIEFE[o.kleid] || 0.126); return { zb: t * profil(f).tiefe / h, zv: t * profil(f).tiefe / h }; }
 
 function zuege(f, F) {   // Brauen, Lidschatten, Lippenstift und Bartschatten als dünne Auflagen für alle, die kein eigenes Gesichtsbild haben
   const L = [], [ax, ay] = AUGE, haar = haarF(f), auf = (x, y, d) => F(pkt(y, Math.asin(klemm(x / Math.sqrt(R * R - y * y), -1, 1)), R + d)), netz = (P, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
@@ -234,50 +236,17 @@ function bemalen(c, f, { P, M, punkt, strich, weg, bogen }) {   // Gesichtsbemal
   }
 }
 
-// ---------------------------------------------------------- Körper: Breite und Tiefe je Höhe, linear zwischen den Stützhöhen
-const HOCH = [0.9, 0.965, 1.04, 1.12, 1.22, 1.32, 1.4, 1.47, 1.512, 1.545];
-function profil(f) {
-  const w = weibl(f), st = f.st / 100, d = Math.max(0, st), s = Math.max(0, -st), m = f.mu / 100;
-  const B = [[0.05, 0.2, 0.08, 0], [0.045, 0.24, 0.1, 0], [-0.04, 0.32, 0.13, -0.01], [-0.12, 0.34, 0.14, -0.02], [-0.1, 0.28, 0.12, 0.03], [-0.06, 0.2, 0.1, 0.1], [-0.07, 0.15, 0.09, 0.13], [-0.1, 0.11, 0.08, 0.13], [-0.1, 0.1, 0.08, 0.11], [-0.05, 0.12, 0.08, 0.12]];
-  const V = [[0.04, 0.24, 0.06, 0], [0.02, 0.42, 0.08, 0], [-0.02, 0.66, 0.1, 0], [-0.05, 0.74, 0.12, 0], [0.04, 0.6, 0.12, 0.04], [0.3, 0.36, 0.1, 0.14], [0.24, 0.24, 0.08, 0.16], [0.02, 0.12, 0.05, 0.06], [-0.03, 0.06, 0.04, 0.04], [-0.05, 0.1, 0.05, 0.08]];
-  const H = [[0.14, 0.24, 0.08, 0], [0.12, 0.24, 0.1, 0], [0.02, 0.22, 0.12, 0], [-0.06, 0.22, 0.12, 0], [-0.05, 0.22, 0.1, 0.05], [-0.04, 0.2, 0.08, 0.1], [-0.04, 0.18, 0.08, 0.1], [-0.04, 0.12, 0.05, 0.06], [-0.04, 0.08, 0.04, 0.04], [-0.05, 0.1, 0.05, 0.08]];
-  const p = T => T.map((q, i) => [HOCH[i], 1 + q[0] * w + q[1] * d - q[2] * s + q[3] * m]); return { breite: p(B), vorn: p(V), hinten: p(H), arm: 1 - 0.1 * w + 0.34 * d - 0.16 * s + 0.22 * m, bein: 1 + 0.02 * w + 0.3 * d - 0.15 * s + 0.1 * m };
-}
-const GETEILT = new Map();
-function verformen(m, stufen, fn) {   // Dreiecke an den Stützstellen (je Achse) teilen, dann jede Ecke verschieben: übereinanderliegende Teile bleiben übereinander
-  m.updateMatrix(); const alt = m.geometry.applyMatrix4(m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); const g = alt.index ? alt.toNonIndexed() : alt, N = Object.keys(g.attributes).filter(k => k !== 'normal'), G = N.map(k => g.attributes[k].itemSize), ip = N.indexOf('position'), op = G.slice(0, ip).reduce((a, b) => a + b, 0);
-  let H = 17, H2 = 5; for (const l of [...N.map(k => g.attributes[k].array), ...stufen]) for (const x of l) { const v = Math.round(x * 1e5); H = Math.imul(H ^ v, 16777619); H2 = Math.imul(H2, 31) + v | 0; } const key = `${H},${H2},${g.attributes.position.count}`;   // Zerlegung merken: sie hängt nur an der Kleidung, nicht an der Statur
-  let T = GETEILT.get(key); if (!T) { T = []; for (let i = 0; i < g.attributes.position.count; i++) { const e = []; N.forEach((k, j) => { for (let q = 0; q < G[j]; q++) e.push(g.attributes[k].array[i * G[j] + q]); }); T.push(e); }
-  stufen.forEach((l, achse) => { for (const h of l) { const U = [], oy = op + achse; for (let i = 0; i < T.length; i += 3) { const t = [T[i], T[i + 1], T[i + 2]], s = t.map(e => e[oy] - h), o = s.filter(q => q > 1e-6).length, u = s.filter(q => q < -1e-6).length; if (!o || !u) { U.push(...t); continue; }
-      const P = []; for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], sa = s[k], sb = s[(k + 1) % 3]; P.push([a, sa]); if (sa > 1e-6 && sb < -1e-6 || sa < -1e-6 && sb > 1e-6) { const q = sa / (sa - sb); P.push([a.map((x, j) => x + (b[j] - x) * q), 0]); } }
-      for (const seite of [1, -1]) { const l = P.filter(q => q[1] * seite > -1e-6).map(q => q[0]); for (let k = 2; k < l.length; k++) U.push(l[0], l[k - 1], l[k]); } } T = U; } }); if (GETEILT.size > 120) GETEILT.clear(); GETEILT.set(key, T); }
-  const r = new THREE.BufferGeometry(); let o = 0; N.forEach((k, j) => { const a = new Float32Array(T.length * G[j]); T.forEach((e, i) => { for (let q = 0; q < G[j]; q++) a[i * G[j] + q] = e[o + q]; if (k === 'position') { const v = fn(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); a.set(v, i * 3); } }); r.setAttribute(k, new THREE.BufferAttribute(a, G[j])); o += G[j]; });
-  const A = new Float32Array(T.length * 3); T.forEach((e, i) => A.set(e.slice(op, op + 3), i * 3)); normalen(r, A, fn); m.geometry = r; alt.dispose();
-}
-const NP = new THREE.Vector3(), NA = new THREE.Vector3(), NB = new THREE.Vector3(), NC = new THREE.Vector3(), NM = new THREE.Vector3();
-function normalen(g, A, fn) {   // Normalen aus der Verformung selbst, damit runde Teile ruhig schattiert sind; an sanften Knicken gemittelt, echte Kanten bleiben scharf
-  const n = A.length / 3, N = new Float32Array(A.length), Q = g.attributes.position.array, K = new Map(), l = new Array(n), dif = v => { const E = Math.abs(v.y) > 0.9 ? 0.014 : 3e-4, d = (v, s) => fn(NP.x + v.x * E * s, NP.y + v.y * E * s, NP.z + v.z * E * s); const a = d(v, 1), b = d(v, -1); return v.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
-  for (let i = 0; i < n; i += 3) { NM.set(0, 0, 0); for (let k = 0; k < 3; k++) NM.add(NP.fromArray(A, (i + k) * 3)); NM.divideScalar(3); NA.fromArray(A, i * 3 + 3).sub(NP.fromArray(A, i * 3)); NB.fromArray(A, i * 3 + 6).sub(NP); const nx = NC.crossVectors(NA, NB).normalize().clone(), ta = Math.abs(nx.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(nx).normalize() : new THREE.Vector3(1, 0, 0).cross(nx).normalize(), tb = nx.clone().cross(ta);
-    for (let k = 0; k < 3; k++) { const o = (i + k) * 3; NP.fromArray(A, o); NP.x = mix(NP.x, NM.x, 0.15); NP.z = mix(NP.z, NM.z, 0.15); NP.y = mix(NP.y, NM.y, 0.03); NC.crossVectors(dif(NA.copy(ta)), dif(NB.copy(tb))).normalize().toArray(N, o); const s = (Math.round(Q[o] * 5e3) + 16384) * 1073741824 + (Math.round(Q[o + 1] * 5e3) + 16384) * 32768 + Math.round(Q[o + 2] * 5e3) + 16384; let q = K.get(s); if (!q) K.set(s, q = []); q.push(o); l[i + k] = q; } }
-  const M = new Float32Array(N.length); for (let i = 0; i < n; i++) { const o = i * 3; let x = 0, y = 0, z = 0; for (const q of l[i]) if (N[o] * N[q] + N[o + 1] * N[q + 1] + N[o + 2] * N[q + 2] > 0.64) { x += N[q]; y += N[q + 1]; z += N[q + 2]; } const e = Math.hypot(x, y, z) || 1; M[o] = x / e; M[o + 1] = y / e; M[o + 2] = z / e; }
-  g.setAttribute('normal', new THREE.BufferAttribute(M, 3));
-}
-const rund = (x, z, a, b, n) => { const u = Math.abs(x) / a, v = Math.abs(z) / b, m = Math.max(u, v); return m < 1e-6 ? 1 : m / (u ** n + v ** n) ** (1 / n); };   // Kasten zu gerundetem Querschnitt; Schichten bleiben in ihrer Reihenfolge
-const beide = (l, k) => l.flatMap(q => q ? [-q * k, q * k] : [0]);
-export function koerper(g, o) {   // fertige Figur mit Ellbogen und Knien (WR.figur) auf Größe und Statur bringen und abrunden
-  const f = o.fig, p = profil(f), u = g.userData, bl = p.breite, ka = p.arm, kb = p.bein, mu = f.mu / 100;
-  const RX = beide([[0, 0.2, 0.4, 0.6, 0.78, 0.93], [0, 0.55, 0.87], [0, 0.5, 0.86]][STUFE], 0.21), RZ = beide([[0, 0.6, 0.88], [0.62], [0.5]][STUFE], 0.12), RY = [[...HOCH, 1.27, 1.36, 1.38, 1.42, 1.44, 1.455, 1.485, 1.5], [1.0, 1.12, 1.22, 1.34, 1.42, 1.46, 1.49], [1.04, 1.18, 1.32, 1.42, 1.48]][STUFE], RG = [[0, 0.5, 0.86], [0.6], [0.45]][STUFE], teilen = T => T.filter((_, i) => STUFE < 1 || (STUFE < 2 ? i % 2 || T.length < 8 : i % 4 === 1));
-  for (const m of g.children) if (m.isMesh) verformen(m, [RX, RY, RZ], (x, y, z) => {
-    const s = y > 1.44 && Math.abs(x) < 0.0505 && Math.abs(z) < 0.0505 ? rund(x, z, 0.05, 0.05, 2) : mix(rund(x, z, 0.21, 0.12, 3.2), 1, sanft((y - 1.465) / 0.015) * (1 - sanft((Math.abs(x) - 0.1) / 0.05))), ax = Math.min(1.15, Math.abs(x) / 0.21), sch = sanft((y - 1.3) / 0.19);
-    return [x * s * linie(bl, y) * (1 - 0.07 * sch), y - 0.045 * sch * ax ** 2.2, z * s * linie(z < 0 ? p.vorn : p.hinten, y) * (1 - 0.24 * sanft((y - 1.38) / 0.12) * sanft(ax / 0.6))]; });
-  const A = [[-0.647, mix(1, ka, 0.3) * 0.5], [-0.636, mix(1, ka, 0.3) * 0.8], [-0.615, mix(1, ka, 0.3) * 1.02], [-0.58, mix(1, ka, 0.3) * 1.08], [-0.555, mix(1, ka, 0.4)], [-0.5, mix(1, ka, 0.55) * 0.94], [-0.38, mix(1, ka, 0.95) + 0.03 * mu], [-0.29, mix(1, ka, 0.8)], [-0.16, ka + 0.08 * mu], [-0.07, ka + 0.05 * mu], [-0.045, ka * 0.94], [-0.022, ka * 0.82], [-0.004, ka * 0.64], [0.012, ka * 0.36]];
-  const B = [[-0.86, mix(1, kb, 0.25)], [-0.78, mix(1, kb, 0.4) * 0.9], [-0.58, mix(1, kb, 0.8) * 0.96], [-0.43, mix(1, kb, 0.75) * 0.98], [-0.2, kb * 1.03], [0.02, kb]];
-  const glied = (gr, T, ab, a, b, n, schuh) => { for (const m of gr.children) if (m.isMesh && m !== u.pad) verformen(m, [beide(RG, a), [...teilen(T).map(q => q[0] - ab), ...(schuh ? [-0.8 - ab, -0.818 - ab] : [])], [...beide(RG, b), ...(schuh ? [-0.11, -0.15, -0.17] : [])]], (x, y, z) => {
-    const Y = y + ab, k = linie(T, Y); const s = rund(x, z, a, b, n), w = schuh ? sanft((-0.8 - Y) / 0.018) : 0; if (!w) return [x * s * k, y, z * s * k]; const c = z + 0.05, q = rund(x, c, 0.075, 0.135, 2.8); return [x * mix(s, q, w) * k, y - 0.022 * w * sanft((-z - 0.05) / 0.14) * sanft((Y + 0.9) / 0.06), mix(z * s * k, c * q * mix(1, k, 0.4) - 0.05, w)]; }); };
-  u.arms.forEach((a, i) => { glied(a, A, 0, 0.063, 0.068, 2.5); if (u.ellb) glied(u.ellb[i], A, -0.29, 0.063, 0.068, 2.5); a.position.x = (i ? 1 : -1) * (0.247 + 0.195 * (linie(bl, 1.46) - 1) + 0.06 * (ka - 1)); });
-  u.legs.forEach((b, i) => { glied(b, B, 0, 0.075, 0.08, 2.7, true); if (u.knie) glied(u.knie[i], B, -0.43, 0.075, 0.08, 2.7, true); b.position.x = (i ? 1 : -1) * Math.max(0.1 * linie(bl, 0.93), 0.078 * kb); });
-  const h = f.cm / 176; g.scale.setScalar(h); u.head.scale.setScalar(KOPF * h ** -0.5); u.head.position.y = 1.645 + 0.12 * (KOPF - 1); u.hoch = h; if (o.sc) { const [a, b, c] = o.sc; g.scale.set(a * h, b * h, c * h); u.head.scale.y *= a / b; }   // sc: Special Kollegen besonders klein oder groß, der Kopf bleibt rund
-  u.handX = Math.max(0.3, 0.21 * Math.max(...bl.slice(0, 5).map(q => q[1])) + 0.09 + 0.05 * (ka - 1)); return g;
+// ---------------------------------------------------------- Körper: der alte Kastenkörper aus makeFigure (Nutzer 29.12.), Statur nur über Breite und Tiefe
+function profil(f) { const w = weibl(f), st = f.st / 100, d = Math.max(0, st), s = Math.max(0, -st), m = f.mu / 100; return { breite: 1 - 0.07 * w + 0.24 * d - 0.13 * s + 0.09 * m, tiefe: 1 - 0.05 * w + 0.42 * d - 0.14 * s + 0.06 * m, arm: 1 - 0.09 * w + 0.24 * d - 0.14 * s + 0.24 * m, bein: 1 + 0.24 * d - 0.12 * s + 0.07 * m }; }
+const dehnen = (m, x, z) => { m.updateMatrix(); m.geometry.applyMatrix4(m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.geometry.scale(x, 1, z); };
+export function koerper(g, o) {   // fertige Figur samt Kleidung (auch mit Ellbogen und Knien, WR.figur) auf Größe und Statur bringen
+  const f = o.fig, p = profil(f), u = g.userData, teile = (l, k) => { for (const m of l) if (m.isMesh && m !== u.pad) dehnen(m, k, k); };
+  for (const m of g.children) if (m.isMesh) dehnen(m, p.breite, p.tiefe);
+  u.arms.forEach((a, i) => { teile(a.children, p.arm); if (u.ellb) teile(u.ellb[i].children, p.arm); a.position.x = (i ? 1 : -1) * (0.212 * p.breite + 0.063 * p.arm); });
+  u.legs.forEach((b, i) => { teile(b.children, p.bein); if (u.knie) teile(u.knie[i].children, p.bein); b.position.x = (i ? 1 : -1) * Math.max(0.1 * mix(1, p.breite, 0.75), 0.079 * p.bein); });
+  const h = f.cm / 176; g.scale.setScalar(h); u.head.scale.setScalar(KOPF * h ** -0.5); u.hoch = h; if (o.sc) { const [a, b, c] = o.sc; g.scale.set(a * h, b * h, c * h); u.head.scale.y *= a / b; }   // sc: Special Kollegen besonders klein oder groß, der Kopf bleibt rund
+  u.head.position.y = HALS + R * u.head.scale.y * (1 + formLang(f));   // kurzer Hals: das Kinn sitzt bei jeder Größe knapp über den Schultern
+  u.handX = Math.max(0.3, 0.21 * p.breite + 0.09 + 0.05 * (p.arm - 1)); return g;
 }
 
 // ---------------------------------------------------------- Editor
