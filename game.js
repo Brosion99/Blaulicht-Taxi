@@ -4920,7 +4920,7 @@ FAHND.init({
 });
 WR.haendler = HAENDLER;
 WR.ausruester = AUSRUESTER;
-AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
+AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); }, figur: raum => FIGUR.probe(raum) });
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
 XP.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, alt: () => (loadSave() || {}).done, feier: n => ERFOLGE.melden(null, n) });

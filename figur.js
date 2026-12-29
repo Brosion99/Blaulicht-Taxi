@@ -315,6 +315,10 @@ export const FIGUR = {
     const { X } = this, t = X.tracht(), o = { ...X.farben, officer: true, cap: false, ...t, ...this.o(this.e, 'probe') }; if (!this.kopfb) { o.muetze = false; o.helm = false; } this.leeren(this.ich); const g = this.ich = X.WR.figur.call({ X: X.WR.X, G: { makeFigure: X.makeFigure }, mat: X.mat, raum: this.S }, o);
     X.WR.beine(g, ''); for (const i of [0, 1]) X.WR.arm(g, i, new THREE.Vector3((i ? 1 : -1) * g.userData.handX, 0.93, -0.06), 9); this.neu = true;
   },
+  probe(raum) {   // die gespeicherte Figur mit der ausgewählten Kleidung, für die Vorschau beim Ausrüster
+    const { X } = this, g = X.WR.figur.call({ X: X.WR.X, G: { makeFigure: X.makeFigure }, mat: X.mat, raum }, { ...X.farben, officer: true, cap: false, ...X.tracht(), ...this.o(this.f, 'probe') });
+    X.WR.beine(g, ''); for (const i of [0, 1]) X.WR.arm(g, i, new THREE.Vector3((i ? 1 : -1) * g.userData.handX, 0.93, -0.06), 9); return g;
+  },
   leeren(g) { if (!g) return; g.removeFromParent(); g.traverse(m => m.geometry && m.geometry.dispose()); },
   bilder() {   // kleine Vorschaubilder für Frisuren und Bärte, eins je Bild, damit nichts stockt
     const q = this.warte && this.warte.shift(); if (!q) return; const [k, i, c] = q, f = { ...this.e, [k]: i, brille: 0 }, X = this.X.WR.X, g = new THREE.Group(), o = { fig: f, platz: 'klein', kleid: 'hemd' }; if (k === 'hs') f.bart = f.mal = 0;
