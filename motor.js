@@ -13,12 +13,14 @@ export const KLANG = (() => {
   const acht = [5.25, 3.36, 2.172, 1.72, 1.316, 1, 0.822, 0.64], sechs = [0, 120, 240, 360, 480, 600];
   const basis = { zuend: [0, 180, 360, 540], bank: [1, 0.86, 0.95, 0.9], streu: 0.12, stoss: 60, fauch: 0.3, rohr: 2.9, dumpf: 700, hart: 1.6, blech: [480, 4200, 6.1], klapper: [0.8, 1], tick: 0.35, mit: 0.3, aus: [0.7, 1], hell: [6000, 2300], wind: 1, pfeif: 1, pegel: 1.1,
     R: [5.503, 3.333, 2.315, 1.661, 1.211, 1.0, 0.865, 0.717, 0.601], fd: 3.27, r: 0.34, idle: 750, max: 4400, hoch: [1500, 1250], runter: [900, 1250], schlupf: 1000 };
-  const brumm = { brumm: true, hoehe: 1, grolle: 1, pfeif: 1, wind: 1, hell: [4200, 1700], pegel: 1, R: basis.R, fd: basis.fd, r: basis.r, idle: 750, max: 4400, hoch: basis.hoch, runter: basis.runter, schlupf: 1000 };
+  const brumm = { brumm: 1, hoehe: 1, grolle: 1, pfeif: 1, wind: 1, hell: [4200, 1700], R: basis.R, fd: basis.fd, r: basis.r, idle: 750, max: 4400, hoch: basis.hoch, runter: basis.runter, schlupf: 1000 };
   const zivil = { ...basis, pegel: 1.2, zuend: sechs, bank: [1, 0.95, 0.98, 0.93, 0.99, 0.95], streu: 0.08, stoss: 55, rohr: 2.5, dumpf: 1000, hart: 2.2, blech: [600, 4600, 4.4], klapper: [0.2, 0.33], tick: 0.15, mit: 0.12, aus: [0.75, 1.2], hell: [6500, 2400], R: acht, fd: 2.65, r: 0.345, idle: 680, max: 4900, hoch: [1500, 2200], runter: [950, 1500] };
   const sechser = { ...zivil, pegel: 1.25, klapper: [0.1, 0.16], tick: 0.08, mit: 0.06 };
   return {
     vito: { ...brumm }, smax: { ...brumm, hoehe: 1.06, grolle: 0.85, pfeif: 1.6 }, tourneo: { ...brumm, hoehe: 0.94, grolle: 1.2 },   // Diesel-Vierzylinder: Vito genau der ursprüngliche Klang, S-Max eine Spur höher, Tourneo eine Spur tiefer (hoehe = Tonhöhe, grolle = Anteil Grollen), mit Absicht nur minimal
-    bmw: sechser, audi: { ...sechser },   // wie der Zivilwagen, nur weniger blechern; der Audi klingt auf Wunsch genauso, nicht mehr elektrisch
+    bmw: { ...sechser, brumm: 0.45, hoehe: 1, grolle: 1, pegel: 2, zuend: basis.zuend, bank: [1, 0.94, 0.98, 0.92], stoss: 75, dumpf: 550, hart: 1.4, klapper: [0.05, 0.05], tick: 0.04, mit: 0.03, aus: [0.75, 1], hell: [4000, 1800], pfeif: 0.5,
+      R: basis.R, fd: basis.fd, r: basis.r, idle: 750, max: 4600, hoch: [1500, 1550], runter: [900, 1300], schlupf: 1000 },   // Mischung aus Vito (brumm = Anteil Brummen) und Zündstössen, schaltet früher: kaum blechern, nicht sportlich
+    audi: sechser,   // wie der Zivilwagen, nur weniger blechern; auf Wunsch nicht mehr elektrisch
     zivil,   // Reihen-Sechszylinder: dicht und ruhig
     porsche: { ...basis, pegel: 0.5, zuend: sechs, bank: [1, 0.62, 0.95, 0.66, 0.98, 0.6], streu: 0.12, stoss: 50, fauch: 0.45, rohr: 1.25, dumpf: 2400, hart: 4.5, blech: [900, 6500, 5.0], klapper: [1.1, 1.9], tick: 0.9, aus: [0.7, 1.4], hell: [9500, 3400], pfeif: 0.8, R: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], fd: 3.39, r: 0.36, idle: 820, max: 7200, hoch: [2200, 4300], runter: [1300, 2600], schlupf: 1500 },   // Boxer: zwei Bänke, heiser, Ventilrasseln
     motorrad: { ...basis, pegel: 1.6, bank: [1, 0.94, 0.98, 0.92], stoss: 55, rohr: 1.9, dumpf: 900, hart: 2.3, blech: [650, 5200, 5.0], klapper: [0.17, 0.24], tick: 0.15, mit: 0.12, aus: [0.7, 1.25], hell: [7000, 7000], pfeif: 1.4, R: acht, fd: 2.81, r: 0.325, idle: 800, max: 4900, hoch: [1600, 2300], runter: [1000, 1600] }   // auf Wunsch der frühere Klang des BMW-Streifenwagens samt Gängen, ohne Dämpfung in der Ich-Ansicht
@@ -61,14 +63,15 @@ export function buildEngine(a, dest, p) {
   const quelle = b => { const s = a.createBufferSource(); s.buffer = b; s.loop = true; return s; };
   // Rauschen aus langen Puffern (13 s und 17 s): eine kurze Schleife ist als wiederkehrendes „Wuschen“ hörbar
   if (!rauschen[0] || rauschen[0].sampleRate !== sr) [13, 17].forEach((s, i) => { rauschen[i] = puffer(Float32Array.from({ length: Math.round(sr * s) }, () => Math.random() * 2 - 1)); });
-  const noise = quelle(rauschen[0]), noise2 = quelle(rauschen[1]), eng = G(p.brumm ? 1 : 0), quellen = [noise, noise2], n = { p, quellen, eng };
+  const noise = quelle(rauschen[0]), noise2 = quelle(rauschen[1]), eng = G(), quellen = [noise, noise2], n = { p, quellen, eng };
   if (p.brumm) {
-    const f0 = p.idle / 60, t0 = a.currentTime + 0.02, ton = n.ton = G(1);
+    const f0 = p.idle / 60, t0 = a.currentTime + 0.02, ton = n.ton = G(1), engB = n.engB = G(1);
     n.ord = ORDNUNG.map((k, i) => { const o = a.createOscillator(), g = G(); o.type = 'sine'; o.frequency.value = k * f0; o.connect(g).connect(ton); const ph = Math.PI * (i + 1) * i / ORDNUNG.length; o.start(t0 + ((((-ph / (2 * Math.PI)) % 1) + 1) % 1) / (k * f0)); o.laeuft = true; quellen.push(o); return { k, o, g }; });
-    n.rLP = bq('lowpass', 320, 0.6); n.rLP2 = bq('lowpass', 520, 0.5); n.rumG = G(); n.midG = G(); n.turbG = G(); ton.connect(eng);
-    noise.connect(bq('highpass', 38, 0.7)).connect(n.rLP).connect(n.rLP2).connect(bq('peaking', 105, 1.3, 5)).connect(bq('peaking', 225, 1.6, 4)).connect(n.rumG).connect(eng);   // Grollen
-    noise.connect(bq('bandpass', 905, 2.5)).connect(n.midG).connect(eng); noise.connect(bq('bandpass', 2300, 3)).connect(n.turbG).connect(eng);
-  } else {
+    n.rLP = bq('lowpass', 320, 0.6); n.rLP2 = bq('lowpass', 520, 0.5); n.rumG = G(); n.midG = G(); n.turbB = G(); ton.connect(engB);
+    noise.connect(bq('highpass', 38, 0.7)).connect(n.rLP).connect(n.rLP2).connect(bq('peaking', 105, 1.3, 5)).connect(bq('peaking', 225, 1.6, 4)).connect(n.rumG).connect(engB);   // Grollen
+    noise.connect(bq('bandpass', 905, 2.5)).connect(n.midG).connect(engB); noise.connect(bq('bandpass', 2300, 3)).connect(n.turbB).connect(engB);
+  }
+  if (p.zuend) {
     const id = JSON.stringify([p.zuend, p.bank, p.streu, p.stoss, p.fauch, p.rohr, p.dumpf, p.blech, p.tick, sr]); let v = VORRAT.get(id);
     if (!v) { v = [...schleifen(p, sr), energie1(rohr(p, sr)), energie1(blech(p, sr))].map(puffer); VORRAT.set(id, v); }
     const aus = n.aus = quelle(v[0]), schlag = n.schlag = quelle(v[1]), falte = b => { const c = a.createConvolver(); c.normalize = false; c.buffer = b; return c; }; quellen.push(aus, schlag);
@@ -80,15 +83,16 @@ export function buildEngine(a, dest, p) {
   const roll = bq('lowpass', 420, 0.5), hiss = bq('lowpass', 2400, 0.5), wind = bq('bandpass', 1100, 0.5); n.rollG = G(); n.hissG = G(); n.windG = G();   // Reifen, helles Abrollen, Fahrtwind
   n.cam = bq('lowpass', 3000, 0.6); const hp = bq('highpass', p.brumm ? 28 : 45, 0.7); n.out = G();
   noise2.connect(roll).connect(n.rollG).connect(n.cam); noise2.connect(hiss).connect(n.hissG).connect(n.cam); noise2.connect(wind).connect(n.windG).connect(n.cam);
-  eng.connect(n.cam); n.cam.connect(hp).connect(n.out).connect(dest); quellen.forEach(o => { if (!o.laeuft) o.start(a.currentTime); }); return n;
+  eng.connect(n.cam); if (n.engB) n.engB.connect(n.cam); n.cam.connect(hp).connect(n.out).connect(dest); quellen.forEach(o => { if (!o.laeuft) o.start(a.currentTime); }); return n;
 }
 export function setEngine(n, a, rpm, load, v, inside, vol, k) {   // k: Zeitkonstante
   const t = a.currentTime, p = n.p, T = (q, x) => q.setTargetAtTime(x, t, k), m = (q, x) => q[0] + (q[1] - q[0]) * x;
   if (p.brumm) {
-    rpm *= p.hoehe; for (const q of n.ord) { const f = q.k * rpm / 60; T(q.o.frequency, f); T(q.g.gain, (f > 1800 ? 0 : farbe(f, load)) * (q.k === 2 ? 0.6 : 1) * 0.11); }
-    T(n.ton.gain, 0.75 + 0.45 * load); T(n.rLP.frequency, 380 + rpm * 0.06 + 200 * load); T(n.rLP2.frequency, 1400 + rpm * 0.1 + 400 * load); T(n.rumG.gain, p.grolle * (0.55 + 0.5 * load + rpm / 9000));
-    T(n.midG.gain, 0.05 + 0.05 * load); T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500) * p.pfeif); T(n.eng.gain, p.pegel * (0.55 + 0.35 * load + rpm / 12000));
-  } else {
+    const dreh = rpm * p.hoehe; for (const q of n.ord) { const f = q.k * dreh / 60; T(q.o.frequency, f); T(q.g.gain, (f > 1800 ? 0 : farbe(f, load)) * (q.k === 2 ? 0.6 : 1) * 0.11); }
+    T(n.ton.gain, 0.75 + 0.45 * load); T(n.rLP.frequency, 380 + dreh * 0.06 + 200 * load); T(n.rLP2.frequency, 1400 + dreh * 0.1 + 400 * load); T(n.rumG.gain, p.grolle * (0.55 + 0.5 * load + dreh / 9000));
+    T(n.midG.gain, 0.05 + 0.05 * load); T(n.turbB.gain, 0.012 * load * Math.min(1, dreh / 2500) * p.pfeif); T(n.engB.gain, p.brumm * (0.55 + 0.35 * load + dreh / 12000));
+  }
+  if (p.zuend) {
     const d = rpm / p.max; T(n.aus.playbackRate, rpm / BASIS); T(n.schlag.playbackRate, rpm / BASIS); T(n.druck.gain, 0.45 + 0.75 * load);
     T(n.ausG.gain, m(p.aus, load) * 0.16); T(n.blechG.gain, m(p.klapper, load) * (0.2 + 0.2 * load) * (0.7 + 0.9 * d)); T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500) * p.pfeif); T(n.eng.gain, p.pegel * (0.5 + 0.4 * load + 0.4 * d));
   }
