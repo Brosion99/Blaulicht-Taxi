@@ -6,6 +6,7 @@ import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden.js';   // Häuser nach Referenzfotos (Nutzer 29.12.)
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
+import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
@@ -403,6 +404,7 @@ async function loadTile(key, i, j) {
   LUECKEN.bau(grp, key, MATS);
   PARKDECK.bau(grp, key, MATS);
   await FASSADEN.bau(grp, key);
+  BRUECKEN.bau(grp, key, MATS);
   HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
