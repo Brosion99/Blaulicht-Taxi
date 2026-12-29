@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '93a29655b1d3';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '6e8b71063740';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -345,11 +345,13 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt nurkamp solo" id="dgopt" hidden><span>Dienstgruppe</span><div class="seg" id="dgmenu"></div></div>
 <div class="opt nurkamp solo"><span>Special Kollegen <small id="dgzahl"></small></span><div class="seg"><button id="dgalbum" type="button">Album ansehen</button></div></div>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
-<div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Rückkehr<span class="nurspiel">; gilt ab der nächsten Rückkehr zur Wache</span>)</small></label><div class="seg"><select id="gwache"></select></div></div>
-<div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button></div></div>
+<div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Neustart)</small></label><div class="seg"><select id="gwache"></select></div></div>
+<div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button><button data-d="3">Zufall</button></div></div>
+<p class="sst">Zufall: meist bekannte Orte und Hauptstraßen, jeder dritte bis vierte Einsatz in einer kleinen Straße.</p>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
 <p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Tipp der Leitstelle 25, Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet bei jedem Öffnen 50 Punkte, jeder Unfall 25 Punkte und 10 XP. Abgezogen wird vom laufenden Einsatz, höchstens bis 0. Gesammelte Punkte und Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. In der Pause kostet nichts etwas.</p>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gtipp" class="solo">Tipp von der Leitstelle (G)</button><button id="gskip">Einsatz überspringen (X)</button><button id="gpause" class="solo nurkamp">Einsatz abbrechen, Pause (X halten)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
+<div class="opt nurspiel" id="seltrow" style="display:none"><label for="gselten">Seltener Einsatz</label><div class="seg"><select id="gselten"><option value="">Zufällig</option></select></div></div>
 <div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Special Kollegen der Dienstgruppe nacheinander abholen</button></div></div>
 </section>
 <section class="solo nurspiel"><h3>Spielstand</h3>
@@ -377,7 +379,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> im Freien Lernen neuer Einsatz, in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, nochmal <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album.</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> im Freien Lernen neuer Einsatz, in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, nochmal <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
@@ -409,7 +411,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <p class="nurkamp">Die Leitstelle nennt dir per Funk Adressen: Kollegen abholen, dann Einsätze, bei denen jeweils zwei aussteigen. Wie viele mitfahren, hängt vom Fahrzeug ab. <span class="kbdonly">Mit <kbd>T</kbd> schaltest du eine Hilfe zu, mit <kbd>G</kbd> fragst du die Leitstelle nach einem Tipp, mit <kbd>Esc</kbd> öffnest du das Menü.</span></p>
 <div id="dgrow" class="nurkamp" hidden><p class="slab">Dienstgruppe, deren Special Kollegen du sammelst</p><div class="row" id="dgstart"></div></div>
 <p class="slab">Einsatzentfernung</p>
-<div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button></div>
+<div class="row" id="diff"><button data-d="0" aria-pressed="false">Nah</button><button data-d="1" aria-pressed="true">Mittel</button><button data-d="2" aria-pressed="false">Weit</button><button data-d="3" aria-pressed="false">Zufall</button></div>
 <button id="dsel">Stadtteile: alle</button>
 <div id="wrow" style="display:none"><label for="swache">Start-Wache</label><select id="swache"></select></div>
 <p class="touchonly tblock stipp">Handy quer halten. Links lenken, rechts Gas und Bremse.</p>
@@ -440,7 +442,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <p class="slab">Deine Farbe</p><div id="mpfarben"></div>
 <div id="mpbildrow"><button type="button" id="mpbildk">Profilbild wählen</button><button type="button" id="mpbildweg" style="display:none">Entfernen</button><input type="file" id="mpbild" accept="image/*" hidden><small>Sehen nur die Mitspieler in diesem Raum, es wird nicht gespeichert.</small></div>
 <label class="sfeld" for="mpmodus">Spielmodus<select id="mpmodus"></select></label>
-<div id="mpchef"><p class="slab">Einsatzentfernung</p><div class="row" id="mpdiff"><button type="button" data-d="0">Nah</button><button type="button" data-d="1">Mittel</button><button type="button" data-d="2">Weit</button></div><button type="button" id="mpdist">Stadtteile wählen</button></div>
+<div id="mpchef"><p class="slab">Einsatzentfernung</p><div class="row" id="mpdiff"><button type="button" data-d="0">Nah</button><button type="button" data-d="1">Mittel</button><button type="button" data-d="2">Weit</button><button type="button" data-d="3">Zufall</button></div><button type="button" id="mpdist">Stadtteile wählen</button></div>
 <button type="button" class="sgross" id="mpstart">Starten</button><p id="mpwart">Der Gastgeber startet das Spiel. Du kannst auch später noch einsteigen.</p>
 <button type="button" class="szur" id="mpraus">Raum verlassen</button>
 </div>
@@ -453,7 +455,7 @@ if (window.SM_APP || (window.matchMedia && matchMedia('(display-mode: standalone
 if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) { a.href = 'app.html#iphone'; a.textContent = 'Auf den Home-Bildschirm legen'; t.textContent = '(eigenes Symbol, ohne Browserleiste)'; }
 else if (!/Android/i.test(u)) { a.href = 'app.html#pc'; a.textContent = 'Als App installieren'; t.textContent = '(eigenes Fenster, Startmenü)'; }
 document.getElementById('applink').style.display = ''; })();</script>
-<p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0). Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener" style="color:inherit">youtube.com/@m4beats</a>).</p>
+<p class="note">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Adressen, Luftbild, Bäume und Landbedeckung: Geobasis NRW (dl-de/zero-2-0), Baumkataster: Stadt Münster. Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener" style="color:inherit">youtube.com/@m4beats</a>).</p>
 </div>
 </div></div>
 <script>(function () {   // alle Programmdateien tragen den Stand in der Adresse: nach einem Update passen sie immer zusammen (Nutzer 26.12.)
@@ -466,6 +468,11 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./tipp.js'] = './tipp.js' + v;
   m['./kollegen.js'] = './kollegen.js' + v;
   m['./szenen.js'] = './szenen.js' + v;
+  m['./lernpc.js'] = './lernpc.js' + v;
+  m['./lernkarte.js'] = './lernkarte.js' + v;
+  m['./npcautos.js'] = './npcautos.js' + v;
+  m['./friesenring.js'] = './friesenring.js' + v;
+  m['./einsaetze.js'] = './einsaetze.js' + v;
   m['./fahrzeuge.js'] = './fahrzeuge.js' + v;
   var i = d.createElement('script'); i.type = 'importmap'; i.textContent = JSON.stringify({ imports: m }); d.body.appendChild(i);
   var los = function () { if (los.an) return; los.an = 1; var g = d.createElement('script'); g.type = 'module'; g.src = 'game.js' + v; d.body.appendChild(g); };
