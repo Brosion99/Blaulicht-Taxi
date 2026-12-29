@@ -139,6 +139,20 @@ export const FASSADEN = {
       const w = q.w[wi], f = farbe ? hex(farbe) : HELL, x = typ % 8 / 8, y = 1 - ((typ >> 3) + 1) / 4, r = 0.5 / N / 8, t = 0.5 / N / 4;
       netz('f').viereck(ort(w, s0, y0, d), ort(w, s1, y0, d), ort(w, s1, y1, d), ort(w, s0, y1, d), f, x + r, y + t, x + 1 / 8 - r, y + 1 / 4 - t);
     }
+    for (const [wi, mat, farbe, m, d, r, y0, y1, dach, form, hh, typ, reihen, fh, gew] of q.t || []) {   // achteckige Erker und Ecktürme mit Haube
+      const w = q.w[wi], f = hex(farbe), g = hex(gew), df = hex(dach), n = netz(mat), k = netz('g'), b = 2 * r * Math.tan(Math.PI / 8), R = r / Math.cos(Math.PI / 8);
+      const e = (i, y, q = R) => { const a = (i + 0.5) * Math.PI / 4; return ort(w, m + Math.sin(a) * q, y, d + Math.cos(a) * q); };
+      const ring = (y, h, q) => { for (let i = 0; i < 8; i++) { k.viereck(e(i - 1, y, q), e(i, y, q), e(i, y + h, q), e(i - 1, y + h, q), g); k.viereck(e(i - 1, y + h, q), e(i, y + h, q), e(i, y + h, R), e(i - 1, y + h, R), g); k.viereck(e(i - 1, y, R), e(i, y, R), e(i, y, q), e(i - 1, y, q), g); } };
+      for (let i = 0; i < 8; i++) {
+        n.viereck(e(i - 1, y0), e(i, y0), e(i, y1), e(i - 1, y1), f, 0, y0 / 2, b / 2, y1 / 2); if (y0 > 1) k.viereck(e(i - 1, y0 - r * 0.6, R * 0.35), e(i, y0 - r * 0.6, R * 0.35), e(i, y0), e(i - 1, y0), g);
+        const a = i * Math.PI / 4; if (Math.cos(a) < -0.1 && d < r * 0.6 && form !== 'frei') continue;
+        const x = typ % 8 / 8, y = 1 - ((typ >> 3) + 1) / 4, s = Math.sin(a), c = Math.cos(a), o = 0.5 / N / 8, u = 0.5 / N / 4, z = (v, h, t) => ort(w, m + s * (r + t) + c * v, h, d + c * (r + t) - s * v), br = b * 0.36;
+        for (const h of reihen) { k.viereck(z(-br - 0.12, h - 0.12, 0.04), z(br + 0.12, h - 0.12, 0.04), z(br + 0.12, h + fh + 0.12, 0.04), z(-br - 0.12, h + fh + 0.12, 0.04), g); netz('f').viereck(z(-br, h, 0.07), z(br, h, 0.07), z(br, h + fh, 0.07), z(-br, h + fh, 0.07), HELL, x + o, y + u, x + 1 / 8 - o, y + 1 / 4 - u); }
+      }
+      ring(y1 - 0.12, 0.3, R + 0.22);
+      const H = { spitz: [[1.12, 0], [0, 1]], haube: [[1.1, 0], [1.14, 0.14], [1, 0.36], [0.62, 0.56], [0.24, 0.66], [0.2, 0.76], [0.1, 0.84], [0, 1]], kuppel: [[1.08, 0], [1.02, 0.3], [0.78, 0.6], [0.4, 0.85], [0.06, 0.93], [0, 1]], flach: [[1.1, 0], [0, 1]] }[form === 'frei' ? 'haube' : form];
+      for (let j = 1; j < H.length; j++) for (let i = 0; i < 8; i++) k.viereck(e(i - 1, y1 + 0.18 + H[j - 1][1] * hh, R * H[j - 1][0]), e(i, y1 + 0.18 + H[j - 1][1] * hh, R * H[j - 1][0]), e(i, y1 + 0.18 + H[j][1] * hh, R * H[j][0]), e(i - 1, y1 + 0.18 + H[j][1] * hh, R * H[j][0]), df);
+    }
     for (const k in M) grp.add(M[k].mesh(S[k]));
   },
 };
