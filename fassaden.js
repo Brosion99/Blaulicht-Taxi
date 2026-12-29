@@ -1,7 +1,7 @@
 // Fassaden markanter Häuser nach Referenzfotos (Nutzer 29.12.): eine Haut aus Wandfläche, Fenstern, Gesimsen und Giebeln dicht vor den Wänden der Kachel.
-// Daten in ms/fassaden.json, erzeugt von patches/fassaden/bau.py aus haeuser.py (dort steht je Haus eine Zeile). Maße in Metern, Koordinaten der Wand: s entlang, y hoch, d nach außen.
+// Daten in ms/fassaden/<Kachel>.json, erzeugt von patches/fassaden/bau.py aus haeuser.py (dort steht je Haus eine Zeile). Maße in Metern, Koordinaten der Wand: s entlang, y hoch, d nach außen.
 import * as THREE from 'three';
-let D = {}, STOFF = null;
+let D = new Set(), ORDNER = '', STOFF = null;
 // Farbton so wählen, dass er nach Licht und Tonemapping ungefähr so aussieht wie angegeben (ACES macht Ziegelrot sonst dunkel und grell)
 const M1 = [[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]], M2 = [[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]];
 const mal = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]), lin = c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -118,9 +118,10 @@ class Netz {
 }
 const HELL = [0.85, 0.85, 0.85];
 export const FASSADEN = {
-  async start(url) { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); D = await r.json(); } catch (e) { console.warn('fassaden.json', e); D = {}; } },
-  bau(grp, key) {
-    const q = D[key]; if (!q) return; const S = stoffe(), M = {}, netz = k => M[k] || (M[k] = new Netz());
+  async start(url) { ORDNER = url; try { const r = await fetch(url + 'liste.json'); if (!r.ok) throw new Error(r.status); D = new Set(await r.json()); } catch (e) { console.warn('fassaden', e); D = new Set(); } },
+  async bau(grp, key) {   // je Kachel eine Datei, erst beim Laden der Kachel geholt
+    if (!D.has(key)) return; let q; try { const r = await fetch(`${ORDNER}${key}.json`); if (!r.ok) throw new Error(r.status); q = await r.json(); } catch (e) { console.warn('fassaden', key, e); return; }
+    const S = stoffe(), M = {}, netz = k => M[k] || (M[k] = new Netz());
     const ort = (w, s, y, d) => [w[0] + w[2] * s + w[4] * d, y, w[1] + w[3] * s + w[5] * d];
     for (const [wi, mat, farbe, d, tiefe, P, T] of q.p) {   // Vielecke in der Wandebene, mit tiefe > 0 als Körper
       const w = q.w[wi], n = netz(mat), f = hex(farbe), a = n.p.length / 3; for (let i = 0; i < P.length; i += 2) n.ecke(ort(w, P[i], P[i + 1], d), f, P[i] / 2, P[i + 1] / 2);

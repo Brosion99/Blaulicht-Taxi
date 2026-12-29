@@ -203,7 +203,7 @@ export const EREIG = {
       if (o.hund) this.hundBild(o, dt);
     }
     if (this.k) this.ablauf(dt); if (this.frage && (v > 2 || Math.hypot(this.frage.o.s.x - st.x, this.frage.o.s.z - st.z) > NAH + 6 || F.verdeckt())) this.frageZu();
-    let b = null, bd = NAH; if (an && !this.k && !this.frage && v < 0.6 && !F.verdeckt() && !FAHND.ziel && !FAHND.k) for (const o of this.l) if (!o.fertig) { const d = Math.hypot(o.s.x - st.x, o.s.z - st.z); if (d < bd) { bd = d; b = o; } } this.zeig(b);
+    let b = null, bd = NAH; if (an && !this.k && !this.frage && v < (this.ziel ? 2.5 : 0.6) && !F.verdeckt() && !FAHND.ziel && !FAHND.k) for (const o of this.l) if (!o.fertig) { const d = Math.hypot(o.s.x - st.x, o.s.z - st.z); if (d < bd) { bd = d; b = o; } } this.zeig(b);
   },
   zeig(o) { this.ziel = o; if (o) this.pop.classList.remove('an'); const b = this.knopf, t = F.touch(), s = o ? o.A.knopf + t : ''; if (!b || b.dataset.s === s) return; b.dataset.s = s; b.style.display = o ? 'block' : 'none'; b.textContent = ''; if (o) { if (!t) b.append(el('kbd', '', 'K'), ' '); b.append(o.A.knopf); } },
   // ---------------------------------------------------------- Knopf gedrückt
@@ -219,7 +219,7 @@ export const EREIG = {
     const lang = w => { let s = 0, a = von; for (const p of w) { s += Math.hypot(p[0] - a[0], p[1] - a[1]); a = p; } return s; };
     return l.filter(q => !k.some(c => schneidet(q, q, c)) && !o.s.leute.some(p => p.x && Math.hypot(p.x - q[0], p.z - q[1]) < 0.6)).map(q => umweg(von, q, k)).sort((a, b) => lang(a) - lang(b))[0] || [von];
   },
-  ablauf(dt) { const k = this.k, st = F.st; k.t += dt; if (Math.abs(st.v) > 2 || Math.hypot(st.x - k.x, st.z - k.z) > 3.5) { this.abbruch(); return; } if (k.da === null ? k.t < 25 : k.t < k.da + k.o.A.amt.t) return; this.k = null; this.erledigt(k.o); this.heim(k); },
+  ablauf(dt) { const k = this.k, st = F.st; k.t += dt; k.los = Math.abs(st.v) > 2 ? (k.los || 0) + dt : 0; if (k.los > 0.8 || Math.hypot(st.x - k.x, st.z - k.z) > 3.5) { this.abbruch(); return; } if (k.da === null ? k.t < 25 : k.t < k.da + k.o.A.amt.t) return; this.k = null; this.erledigt(k.o); this.heim(k); },
   heim(k) { const a = k.a; if (!F.gibt(a)) return; if (k.o.hund) k.o.hund.folgt = a; FAHND.gehen(a, umweg([a.x, a.z], F.tuer(), this.kisten(k.o)), () => F.gibt(a) && F.entfernen(a)); setTimeout(() => F.gibt(a) && F.entfernen(a), 14000); },
   abbruch() { const k = this.k; if (!k) return; this.k = null; if (F.gibt(k.a)) F.entfernen(k.a); },
   erledigt(o, zusatz) {
