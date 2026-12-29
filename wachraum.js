@@ -7,8 +7,7 @@ import { AUSRUESTER, SCHNITTE, arm as uniArm, bein as uniBein, unterarm } from '
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
 import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-// Reihenfolge wie EGGS in game.js. '\x53': build_site.py ersetzt den Vornamen sonst durch „Nutzer“, hier ist er aber ein Name im Spiel.
-const LEUTE = [['Malin', 'am Wasserspender'], ['Richard', 'auf der Schießbahn'], ['Julia', 'in der Asservatenecke'], ['Ron', 'schreibt eine Anzeige'], ['Maik', 'am Boxsack'], ['Ceyda', 'an der Stadtkarte'], ['\x53imon', 'am Laptop']];
+import { GRUPPE, LEUTE, ALT } from './kollegen.js';   // Dienstgruppen (Nutzer 29.12.)
 const H = 3.3, AUS = [0, 6.25], START = [0, 3.7];
 const dreh = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), sanft = x => { x = klemm(x, 0, 1); return x * x * (3 - 2 * x); };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -28,15 +27,15 @@ export const WR = {
   laden() {
     let l = lies('sm_kollegen', null);
     if (!Array.isArray(l)) {   // vor dem Wachraum nicht mitgeschrieben: Wer im aktuellen Durchgang des Beutels (sm_egg = noch nicht dran) schon kam, gilt als abgeholt
-      const b = lies('sm_egg', null); l = Array.isArray(b) ? LEUTE.map((_, i) => i).filter(i => !b.includes(i)) : []; this.geholt = new Set(l); this.sichern(); return;
+      const b = lies('sm_egg', null); l = Array.isArray(b) ? LEUTE.map((_, i) => i).filter(i => i < ALT && !b.includes(i)) : []; this.geholt = new Set(l); this.sichern(); return;
     }
     this.geholt = new Set(l.filter(i => LEUTE[i]));
   },
   sichern() { try { localStorage.setItem('sm_kollegen', JSON.stringify([...this.geholt])); } catch (e) { } },
   alle() { return DEBUG.an ? new Set([...LEUTE.keys()].filter(i => !DEBUG.zu.has('k' + i))) : this.geholt; },   // im Debug-Modus sind alle freigeschaltet, ohne es zu speichern
-  abgeholt(i) { if (!LEUTE[i] || this.alle().has(i)) return; if (DEBUG.an) DEBUG.zu.delete('k' + i); else { this.geholt.add(i); this.sichern(); } setTimeout(() => { if (!this.an) this.G.toast(`Neu im Wachraum: ${LEUTE[i][0]}`); }, 2600); },
-  maske() { let m = 0; for (const i of this.geholt) m |= 1 << i; return m | AUSRUESTER.maske() << 8; },
-  dazu(m) { for (let i = 0; i < LEUTE.length; i++) if (m >> i & 1) this.geholt.add(i); this.sichern(); AUSRUESTER.dazu(m >> 8); },   // aus einem Spielstand-Code
+  abgeholt(i) { if (!LEUTE[i] || this.alle().has(i)) return; if (DEBUG.an) DEBUG.zu.delete('k' + i); else { this.geholt.add(i); this.sichern(); } setTimeout(() => { if (!this.an) this.G.toast(`Neu im Wachraum: ${LEUTE[i].name}`); }, 2600); },
+  maske() { let m = 0; for (const i of this.geholt) if (i < ALT) m |= 1 << i; return m | AUSRUESTER.maske() << 8; },
+  dazu(m, d) { for (let i = 0; i < ALT; i++) if (m >> i & 1) this.geholt.add(i); if (Array.isArray(d) && Array.isArray(d[1])) for (const i of d[1]) if (LEUTE[i]) this.geholt.add(i); this.sichern(); AUSRUESTER.dazu(m >> 8); GRUPPE.dazu(d); },   // aus einem Spielstand-Code
   // ---------------------------------------------------------- Kreise vor den Wachen
   kreise() {   // an den Eingängen der Wachen (EINGANG); ohne festen Platz 14 m vor dem Startplatz in Fahrtrichtung auf der Fahrspur
     for (const w of this.X.wachen()) {
@@ -69,8 +68,8 @@ export const WR = {
     setTimeout(() => {
       if (n !== this.nr) return; this.wechsel = false; if (!X.darf()) { $('fade').style.opacity = 0; X.weiterZeit(this.zeit); return; }
       if (!this.raum) this.bauen(); this.besetzen(); Object.assign(this, { x: START[0], z: START[1], h: 0, yaw: 0, pitch: 0.16, vx: 0, vz: 0, tuer: false, wer: null, redet: null, gang: 0, weit: 3.1 }); this.an = true;
-      document.body.classList.add('wr'); $('wrkopf').children[0].textContent = o.label; $('wrkopf').children[1].textContent = `Special Kollegen: ${this.alle().size} von ${LEUTE.length}`;
-      this.bild(0.001, performance.now()); $('fade').style.opacity = 0; if (!this.alle().size) setTimeout(() => { if (this.an) G.toast('Noch niemand da: Hol Special Kollegen ab'); }, 900);
+      document.body.classList.add('wr'); $('wrkopf').children[0].textContent = o.label; this.kopf();
+      this.bild(0.001, performance.now()); $('fade').style.opacity = 0; if (!GRUPPE.frei().length) setTimeout(() => { if (this.an) G.toast(GRUPPE.nr < 0 ? 'Schalte an der Tafel eine Dienstgruppe frei' : 'Noch niemand da: Hol Special Kollegen ab'); }, 900);
     }, 850);
   },
   hin() {   // Debug-Menü: ohne Fahrt in den Raum der nächsten Wache
@@ -176,14 +175,11 @@ export const WR = {
   },
   malErfolge() { neu(this.erfolge, (c, w, h) => ERFOLGE.tafel(c, w, h, schrift)); },
   vorBoard() { return this.x > -2 && this.x < 2.4 && this.z < -4.9; },
-  belegt() { return this.zu() || ERFOLGE.offen; },   // irgendein Menü offen
-  malTafel() {
-    neu(this.tafel, (c, w, h) => { c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Special Kollegen', 34, 42, 44, '#ffd23f', 'left'); schrift(c, `${this.alle().size} von ${LEUTE.length}`, w - 34, 42, 32, '#fff', 'right');
-      LEUTE.forEach(([n, wo], i) => { const x = 24 + i * 140, da = this.alle().has(i), e = this.X.EGGS[i], m = x + 66; c.fillStyle = da ? '#24508f' : '#1a2c4a'; c.fillRect(x, 84, 132, 292); c.strokeStyle = da ? '#ffd23f' : '#33486c'; c.lineWidth = 3; c.strokeRect(x, 84, 132, 292);
-        c.fillStyle = da ? (e.vest || e.top) : '#33486c'; c.beginPath(); c.arc(m, 268, 48, PI, 0); c.fill(); if (da && e.hs !== 'short') { c.fillStyle = e.hair; c.fillRect(m - 34, 168, 68, 74); } c.fillStyle = da ? e.skin : '#33486c'; c.beginPath(); c.arc(m, 184, 31, 0, 7); c.fill();
-        if (da) { c.fillStyle = e.hair; c.beginPath(); c.arc(m, 178, 34, PI, 0); c.fill(); if (e.beard) { c.fillStyle = e.bc; c.globalAlpha = e.beard === 'full' ? 1 : 0.45; c.beginPath(); c.arc(m, 190, 27, 0.25, PI - 0.25); c.fill(); c.globalAlpha = 1; } if (e.glasses) { c.strokeStyle = '#111'; c.lineWidth = 3; c.strokeRect(m - 24, 180, 19, 13); c.strokeRect(m + 5, 180, 19, 13); } } else schrift(c, '?', m, 186, 44, '#8fa3c4');
-        schrift(c, da ? n : '???', m, 300, 30, '#fff'); umbruch(c, da ? wo : 'noch nicht abgeholt', m, 330, 118, 19, da ? '#cfe0f8' : '#8fa3c4'); }); });
-  },
+  belegt() { return this.zu() || ERFOLGE.offen || GRUPPE.offen; },   // irgendein Menü offen
+  malTafel() { neu(this.tafel, (c, w, h) => GRUPPE.tafel(c, w, h, schrift, umbruch)); },
+  kopf() { $('wrkopf').children[1].textContent = GRUPPE.nr < 0 ? 'Noch keine Dienstgruppe freigeschaltet' : `${GRUPPE.name()}: ${GRUPPE.frei().length} von ${GRUPPE.leute().length} Special Kollegen`; },
+  neuBesetzen() { if (!this.an || !this.raum) return; this.redet = this.wer = null; this.besetzen(); this.kopf(); },   // andere Dienstgruppe gewählt
+  vorAlbum() { return this.x > 8.3 && this.x < 10 && this.z > -6.6 && this.z < -2.2 && Math.abs(dreh(this.h, -PI / 2)) < 1; },   // vor der Tafel an der Ostwand, Blick zu ihr
   // ---------------------------------------------------------- Figuren mit Ellbogen und Knien
   figur(o) {
     const { X, G } = this, g = G.makeFigure(o), u = g.userData, q = (w, h, d, x, y, z, c) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return X.colored(e, c); }, netz = (l, p) => { const m = new THREE.Mesh(X.merge(l), this.mat); m.castShadow = true; p.add(m); return m; }; u.ellb = []; u.knie = []; u.hand = [];
@@ -207,7 +203,7 @@ export const WR = {
   besetzen() {
     if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); ERFOLGE.pruefe(); this.malErfolge(); const S = this.raum, { colored, merge } = this.X;
     const ding = (p, l) => { const m = new THREE.Mesh(merge(l.map(([w, h, d, x, y, z, c]) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return colored(e, c); })), this.mat); m.castShadow = true; S.add(m); p.req.push(m); return m; };
-    const hd = this.haendler, wer = [...this.alle()].map(i => [i, this.X.EGGS[i], LEUTE[i][0]]); if (hd) wer.push([7, { v: { g: 'm', p: 0.95, r: 1.05 }, ...hd.figur, ...(hd.v ? { v: hd.v } : {}), t: hd.spruch || '' }, hd.name]);
+    const hd = this.haendler, wer = GRUPPE.frei().filter(i => GRUPPE.platz(i) < 7).map(i => [GRUPPE.platz(i), this.X.EGGS[i], LEUTE[i].name]); if (hd) wer.push([7, { v: { g: 'm', p: 0.95, r: 1.05 }, ...hd.figur, ...(hd.v ? { v: hd.v } : {}), t: hd.spruch || '' }, hd.name]);
     wer.push([8, { ...AUSRUESTER.figur, v: AUSRUESTER.v, t: AUSRUESTER.spruch }, AUSRUESTER.name]); this.umziehen();
     this.stand.visible = !!hd; for (const [i, e, name] of wer) { const p = { i, e, name, g: this.figur(e), req: [], t: 0, hx: 0, ...ORTE[i], bekannt: false, k: 0, ph: i * 1.7 }; p.h = p.ho = p.h0; p.x0 = p.x; p.z0 = p.z; this.X.vorladen(e);
       if (i === 0) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.026, 0.085, 14), new THREE.MeshLambertMaterial({ color: '#f6fbff' })); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 6), new THREE.MeshBasicMaterial({ color: '#9bd4ff' })); S.add(c, w); p.req.push(c, w); }
@@ -261,11 +257,11 @@ export const WR = {
   schreiben(wer, n) {
     const zeilen = (c, x, y, w, zahl, max, col) => { c.fillStyle = col; for (let i = 0; i < Math.min(zahl, max); i++) { const l = i === zahl - 1 ? (n / 3 % 12) / 12 : 0.72 + (i * 37 % 26) / 100; c.fillRect(x, y + i * 11, w * l, 4); } };
     if (wer !== 6) neu(this.pc, (c, w, h) => { const z = 1 + Math.floor(n / 36) % 8; c.fillStyle = '#e9edf2'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f4fa0'; c.fillRect(0, 0, w, 26); schrift(c, 'Strafanzeige', 10, 14, 18, '#fff', 'left'); c.fillStyle = '#fff'; c.fillRect(10, 34, w - 20, h - 42); schrift(c, 'Sachverhalt', 18, 46, 13, '#1f4fa0', 'left'); zeilen(c, 18, 58, w - 40, z, 8, '#5b6470'); });
-    if (wer !== 3) neu(this.lap, (c, w, h) => { const z = 1 + Math.floor(n / 36) % 7; c.fillStyle = '#cfd6de'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(34, 8, w - 68, h - 8); schrift(c, 'Bachelorarbeit', w / 2, 34, 23, '#111'); schrift(c, 'Seite 3 von 60', w / 2, 56, 13, '#667'); zeilen(c, 50, 74, w - 100, z, 8, '#7b828c'); });
+    if (wer !== 3) neu(this.lap, (c, w, h) => { const z = 1 + Math.floor(n / 36) % 7; c.fillStyle = '#cfd6de'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(34, 8, w - 68, h - 8); schrift(c, (LEUTE[GRUPPE.leute()[6]] || {}).laptop || 'Einsatzbericht', w / 2, 34, 23, '#111'); schrift(c, 'Seite 3 von 60', w / 2, 56, 13, '#667'); zeilen(c, 50, 74, w - 100, z, 8, '#7b828c'); });
   },
   zu() { return !!(this.haendler && this.haendler.offen) || AUSRUESTER.offen; },   // Menü des Autohändlers offen
   ansprechen() {
-    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
+    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
@@ -297,7 +293,7 @@ export const WR = {
   },
   anzeige(touch) {
     const n = $('wrname'), b = $('wrf'), p = this.redet, w = this.wer; if (p) { _a.set(p.x, (p.akt === 'sitz' ? 1.42 : 1.95 * p.g.scale.y + (p.g.scale.y > 1.2 ? -0.25 : 0.06)), p.z).project(this.cam); n.style.display = _a.z < 1 ? 'block' : 'none'; n.style.left = klemm((_a.x + 1) / 2 * innerWidth, 70, innerWidth - 70) + 'px'; n.style.top = klemm((1 - _a.y) / 2 * innerHeight, 70, innerHeight * 0.7) + 'px'; } else n.style.display = 'none';
-    const sp = SP.zone(this.x, this.z), bo = !w && this.vorBoard(), zeig = (w || sp || bo) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
+    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || al) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : al ? 'Album' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
   taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },

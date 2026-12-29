@@ -2,6 +2,7 @@
 // Gezählt wird nur im Einzelspieler. Freigeschaltetes und Schießergebnisse liest pruefe() einmal je Sekunde aus den anderen Modulen;
 // neue Wagen oder Kleidungsstücke zählen dadurch von selbst mit. Eine erreichte Stufe bleibt, auch wenn „alle“ später mehr werden.
 import { DEBUG } from './debug.js';
+import { GRUPPE } from './kollegen.js';   // Dienstgruppen (Nutzer 29.12.)
 import { WR } from './wachraum.js';
 import { SP } from './schiess.js';
 import { WAGEN, HAENDLER } from './fahrzeuge.js';
@@ -24,7 +25,8 @@ const LISTE = [
   { id: 'bezirk', setz: (n, ort) => { D.v = { [ort]: n }; }, name: 'Bezirksbeamter', ziele: BEZIRK, wert: () => Math.max(0, ...ORTE.map(o => D.v[o] || 0)), was: 'Einsätze', text: 'Schließe 15, 40, 80 Einsätze in einem Viertel ab. Jedes Viertel hat eigene Medaillen.', bild: 'M2.5 20.5h19M5 20.5V9.5l7-5.5 7 5.5v11M10 20.5v-6h4v6' },
   { id: 'ub01', setz: n => { D.unfall = n; }, name: 'UB01', ziele: [50, 80, 120], wert: () => D.unfall, was: 'Unfälle', text: 'Verursache 50, 80, 120 Unfälle.', bild: 'M12 2.5l2.2 5.2 5-2.6-1.6 5.4 4.4 2.5-5 1.6 1.2 5.2-4.6-2.6-2.6 4.6-1.6-5-5.4.6 3.6-3.9L3 9.3l5.4-.4z' },
   { id: 'blau', setz: n => { D.blau = n * 60; }, roh: () => Math.round(D.blau / 6) / 10, vor: z => z - 0.2, name: 'Blaulicht Junkie', ziele: [10, 30, 60], wert: () => D.blau / 60, was: 'Minuten', text: 'Fahre insgesamt 10, 30, 60 Minuten mit Blaulicht durch die Gegend.', bild: 'M6.5 16.5v-4a5.5 5.5 0 0 1 11 0v4M4 20.5h16v-4H4zM12 2v2.2M4.3 5.3l1.7 1.6M19.7 5.3L18 6.9' },
-  { id: 'fang', setz: n => { sperren([0, 1, 2, 3, 4, 5, 6].map(i => 'k' + i), n); }, name: 'Gotta catch them all', ziele: [2, 4, 7], wert: () => WR.alle().size, was: 'Kollegen', text: 'Schalte 2, 4, 7 Special Kollegen frei.', bild: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M16 4.3a3.5 3.5 0 0 1 0 6.4M18 13.8a5 5 0 0 1 3.5 4.7V20' },
+  { id: 'fang', setz: n => { GRUPPE.sperre(n); }, vor: z => z - 0.01, name: 'Gotta catch them all', ziele: [1, Math.min(2, GRUPPE.alle.length), GRUPPE.alle.length], wert: () => GRUPPE.voll(), was: 'Dienstgruppen', eins: 'Dienstgruppe',
+    text: 'Sammle alle Special Kollegen von 1, 2, allen Dienstgruppen.', extra: () => GRUPPE.nr < 0 ? 'Dienstgruppen schaltest du an der Tafel im Wachraum mit einem Code frei.' : GRUPPE.sichtbar().map(g => `${GRUPPE.name(g)}: ${GRUPPE.frei(g).length} von ${GRUPPE.leute(g).length}`).join(' · '), bild: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M16 4.3a3.5 3.5 0 0 1 0 6.4M18 13.8a5 5 0 0 1 3.5 4.7V20' },
   { id: 'koenig', setz: n => { D.p = Math.min(100, n); SP.werte().p = 0; }, name: 'Schützenkönig', ziele: [70, 80, 90], wert: () => D.p, was: 'Punkte', text: 'Erziele 70, 80, 90 Punkte am Schießstand in der Übung „Präzision“.', bild: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 11.3a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4z' },
   { id: 'luke', setz: n => { D.k = n; SP.werte().k = 0; }, name: 'Lucky Luke', ziele: [10, 18, 25], wert: () => D.k, was: 'Punkte', text: 'Erziele 10, 18, 25 Punkte am Schießstand in der Übung „Klappscheiben“.', bild: 'M2.5 15.5c3 4 16 4 19 0-1.5-.2-3 .3-4.2.8C17 11.5 16.5 6 14.5 6c-1 0-1.5.9-2.5.9S10.5 6 9.5 6c-2 0-2.5 5.5-2.8 10.3-1.2-.5-2.7-1-4.2-.8z' },
   { id: 'dienst', setz: n => { sperren(teile.map(q => q.id), n); }, name: 'Shopping Queen', ziele: [1, 2, teile.length], wert: () => anzahl(teile, AUSRUESTER), was: 'Uniformteile', text: `Schalte 1, 2, alle ${teile.length} Uniformteile beim Ausrüster frei.`, bild: 'M8.5 3.5L2.8 7l2 4L7 10v10.5h10V10l2.2 1 2-4-5.7-3.5a3.5 3.5 0 0 1-7 0z' },
@@ -67,10 +69,10 @@ export const ERFOLGE = {
     else { Object.assign(D, JSON.parse(this.echt)); this.echt = null; } XP.gold = !!D.gold; XP.debug(an);
   },
   setzen(l, n) {   // nur Debug-Modus: Stand einer Reihe; tiefere Werte nehmen Stufe und goldenen Stern zurück, höhere lösen die Freischaltung aus
-    if (!DEBUG.an || !Number.isFinite(n)) return; l.setz(Math.max(0, l.id === 'blau' ? n : Math.floor(n)), this.ort); XP.probe = 0; for (const q of LISTE) D.st[q.id] = Math.min(D.st[q.id], stufe(q.wert(), q.ziele));
+    if (!DEBUG.an || !Number.isFinite(n)) return; l.setz(Math.max(0, l.id === 'blau' || l.id === 'fang' ? n : Math.floor(n)), this.ort); XP.probe = 0; for (const q of LISTE) D.st[q.id] = Math.min(D.st[q.id], stufe(q.wert(), q.ziele));
     D.gold = +this.alleGold(); XP.gold = !!D.gold; this.pruefe(); XP.malen(); if (WR.raum) { WR.malErfolge(); WR.malTafel(); } if (this.offen) this.malen();
   },
-  alleGold: () => LISTE.every(l => D.st[l.id] > 2),
+  alleGold: () => LISTE.every(l => D.st[l.id] > 2 || l.id === 'fang' && GRUPPE.voll() > 0),   // eine vollständige Dienstgruppe reicht, damit neue Gruppen niemandem den Stern verbauen
   // ---------------------------------------------------------- Zählen
   einsatz(viertel, ohneHilfe) {   // Einsatzort erreicht (Abholen und Teleport zählen nicht)
     if (!this.X.zaehlt()) return; D.heilmax = Math.max(D.heilmax, ++D.heil); if (ohneHilfe) D.beste = Math.max(D.beste, ++D.serie);
@@ -98,7 +100,7 @@ export const ERFOLGE = {
   klang(s) { const a = this.X.ton(); if (!a || a.state !== 'running') return; [523, 659, 784, 1047].slice(0, Math.min(3, s) + 1).forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + 0.02 + i * 0.11; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.55); }); },
   probe() { const n = this.nr = (this.nr ?? -1) + 1, l = LISTE[n % LISTE.length]; this.melden(l, n % 3 + 1, l.id === 'bezirk' ? 'Kreuzviertel' : ''); },   // Debug-Menü: Einblendungen der Reihe nach ansehen
   // ---------------------------------------------------------- Texte
-  stand(l) { const n = l.wert(), s = this.stufe(l); if (l.id === 'bezirk' && s) { const n = ORTE.filter(o => D.v[o] >= BEZIRK[s - 1]).length; return `${STUFEN[s - 1]} in ${n} von ${ORTE.length} Vierteln`; } if (s > 2) return 'Alles geschafft'; const z = l.ziele[s]; return `${zahl(Math.floor(n))} von ${zahl(z)} ${z === 1 ? 'Uniformteil' : l.was} bis ${STUFEN[s]}`; },
+  stand(l) { const n = l.wert(), s = this.stufe(l); if (l.id === 'bezirk' && s) { const n = ORTE.filter(o => D.v[o] >= BEZIRK[s - 1]).length; return `${STUFEN[s - 1]} in ${n} von ${ORTE.length} Vierteln`; } if (s > 2) return 'Alles geschafft'; const z = l.ziele[s]; return `${zahl(Math.floor(n))} von ${zahl(z)} ${z === 1 ? l.eins || 'Uniformteil' : l.was} bis ${STUFEN[s]}`; },
   anteil(l) { const s = this.stufe(l); return s > 2 ? 1 : Math.min(1, l.wert() / l.ziele[s]); },
   tafel(c, w, h, schrift) {   // Board im Raum: vier Zeilen mit je drei Feldern, das letzte zeigt den Dienstgrad
     c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Errungenschaften', 30, 46, 58, '#ffd23f', 'left'); const z = [1, 2, 3].map(s => LISTE.filter(l => this.stufe(l) === s).length);
@@ -122,6 +124,7 @@ export const ERFOLGE = {
     }
     addEventListener('keydown', this.taste, true); this.ui.style.display = 'flex'; this.malen(); this.liste.scrollTop = 0; this.zuB.focus({ preventScroll: true });
   },
+  malen0() { if (WR.raum) WR.malErfolge(); if (this.offen) this.malen(); },
   wechseln(an) { this.viertel = an; this.malen(); this.liste.scrollTop = 0; (an ? this.zurB : this.liste.querySelector('.evb')).focus({ preventScroll: true }); },
   schliessen() { if (!this.offen) return; this.offen = false; removeEventListener('keydown', this.taste, true); this.ui.style.display = 'none'; if (this.ui.contains(document.activeElement)) document.activeElement.blur(); const v = this.vorher; if (v && v !== document.body && v.offsetParent) v.focus(); },
   malen() {
