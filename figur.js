@@ -213,7 +213,7 @@ export function kopf(o, head, X, mat) {   // hängt den Kopf mit Gesicht an und 
   return L.map(([q, c]) => X.colored(q, c));
 }
 export function muetzeHoch(l, netze) { for (const g of l) g.translate(0, 0.016, 0); for (const m of netze) m.position.y += 0.016; return l; }   // sitzt etwas höher als bei den Kollegen, damit der Schirm die Augen nicht verdeckt
-const TIEFE = { jacke: 0.158, leder: 0.15, moto: 0.164 }, WESTE = { jacke: 0.195, leder: 0.18, moto: 0.188 };
+const TIEFE = { jacke: 0.158, leder: 0.15, moto: 0.164, hjacke: 0.16 }, WESTE = { jacke: 0.195, leder: 0.18, moto: 0.188, hjacke: 0.193 };
 const HALS = 1.496, formLang = f => FORMEN[f.form][1], KOPFMITTE = HALS + R * KOPF * 1.13;   // Höhe des Kinns, Länge des Kinns je Gesichtsform
 const normiert = g => { g.scale(KOPF, KOPF, KOPF); return g.translate(0, KOPFMITTE, 0); };   // Kopfteil an seinen Platz auf einer Figur von 1,76 m
 function tiefe(o) { const f = o.fig, h = KOPF * (f.cm / 176) ** -0.5, t = (o.weste ? WESTE[o.kleid] || 0.16 : TIEFE[o.kleid] || 0.126); return { zb: t * profil(f).tiefe / h, zv: t * profil(f).tiefe / h }; }
@@ -337,7 +337,7 @@ export const FIGUR = {
     if (this.offen) return; this.offen = true; this.seit = performance.now(); this.vorher = document.activeElement; this.e = { ...this.f }; this.seite = this.seite || 0; this.k = SEITEN[this.seite][1]; this.dreh = -0.35; this.zoom = 1; this.kopfb = false; this.w = this.h = 0;
     if (!this.ui) this.aufbau(); this.ui.style.display = 'flex'; addEventListener('keydown', this.taste, true); if (!this.S) this.buehne();
     try { const c = el('canvas'); this.halt.prepend(c); this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.halt.classList.remove('ohne'); } catch (e) { this.r = null; this.halt.classList.add('ohne'); }   // ohne zweite 3D-Fläche geht die Auswahl trotzdem
-    const t = this.X.tracht(); this.kb.hidden = !(t.muetze || t.helm); this.kb.setAttribute('aria-pressed', false); this.kb.textContent = t.helm ? 'Helm aufsetzen' : 'Mütze aufsetzen'; this.bauen(); this.malen(); this.schritt(); this.fertig.focus({ preventScroll: true });
+    const t = this.X.tracht(); this.kb.hidden = !(t.muetze || t.helm); this.kb.setAttribute('aria-pressed', false); this.kb.textContent = t.helm ? 'Helm aufsetzen' : t.muetze === 'barett' ? 'Barett aufsetzen' : 'Mütze aufsetzen'; this.bauen(); this.malen(); this.schritt(); this.fertig.focus({ preventScroll: true });
   },
   schliessen(speichern) {
     if (!this.offen) return; this.offen = false; cancelAnimationFrame(this.raf); removeEventListener('keydown', this.taste, true); this.ui.style.display = 'none'; this.warte = null; this.leeren(this.ich); this.ich = null; if (this.r) { const c = this.r.domElement; this.r.dispose(); this.r.forceContextLoss(); c.remove(); this.r = null; }
