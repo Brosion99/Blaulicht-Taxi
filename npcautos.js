@@ -303,10 +303,11 @@ export function lackmaterial(map, color = '#fff') {
   m.customProgramCacheKey = () => 'npcauto'; return m;
 }
 // Lage von Kennzeichen [x, y, z] vorn und hinten sowie der rechten Rückleuchte [x, y, z, Breite, Höhe] auf der Außenfläche, im Koordinatensystem des Netzes (Bug bei -z)
+const kasten = (P, grenze) => { const X = P.map(p => p[0]), Y = P.map(p => p[1]), a = Math.min(...X), b = Math.min(grenze, Math.max(...X)), c = Math.min(...Y), d = Math.max(...Y); return [(a + b) / 2, (c + d) / 2, b - a, d - c]; };   // Mitte und Größe eines Umrisses
 function lagen(o) {
   const T = formen(o).T, hinten = y => { for (let x = 0; x < o.L; x += 0.005) if (kurve(T, x) >= y) return x; return 0; }, vorn = y => { for (let x = o.L; x > 0; x -= 0.005) if (kurve(T, x) >= y) return x; return o.L; };
   const X = o.rh.map(p => p[0]), Y = o.rh.map(p => p[1]), x0 = Math.min(...X), x1 = Math.min(o.W / 2 * 0.9, Math.max(...X)), y0 = Math.min(...Y), y1 = Math.max(...Y), y = (y0 + y1) / 2, z = x => o.L / 2 - x;
-  return { kz: { v: [0, o.schildV, z(vorn(o.schildV))], h: [o.schildX || 0, o.schildH, z(hinten(o.schildH))] }, rl: [(x0 + x1) / 2, y, z(hinten(y)), x1 - x0, y1 - y0] };
+  return { kz: { v: [0, o.schildV, z(vorn(o.schildV))], h: [o.schildX || 0, o.schildH, z(hinten(o.schildH))] }, rl: [(x0 + x1) / 2, y, z(hinten(y)), x1 - x0, y1 - y0], ax: o.ax, r: o.r, fl: o.vf.length ? kasten(o.vf, o.W / 2 * 0.93) : (([x, y, r]) => [x, y, r * 2, r * 2])(o.rund_v[0]) };
 }
 // Alle Modelle; body = volles Netz, grob = Netz für die Ferne. mat gibt es je Modell einmal, farbig(c) macht ein eigenes Material für einzelne Autos
 export function bauModelle(px = 1024) {

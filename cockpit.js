@@ -144,7 +144,7 @@ export const COCKPIT = {
   // nach der Stadt aufrufen; X = { renderer, camera, scene, car, id, st, rpm (0..1), kleid, haut, blau }
   zeichnen(X) {
     const { renderer: r, camera: c, scene, car, id } = X, N = this.bauen(id, car), moto = id === 'motorrad'; this.innen.clear();
-    const F = moto ? N : N.userData, weg = moto ? car.userData.fahrer : []; this.innen.add(moto ? N.N : N); this.innen.position.copy(car.position); this.innen.rotation.copy(car.rotation); F.kleiden(X.kleid, X.haut); F.bild(X.st, X.rpm); if (moto) N.m.visible = true; for (const k of weg) k.visible = false; this.blau.intensity = X.blau ? 1.6 : 0;
+    const F = moto ? N : N.userData, weg = moto && car.userData.fahrer || []; this.innen.add(moto ? N.N : N); this.innen.position.copy(car.position); this.innen.rotation.copy(car.rotation); F.kleiden(X.kleid, X.haut); F.bild(X.st, X.rpm); if (moto) N.m.visible = true; for (const k of weg) k.visible = false; this.blau.intensity = X.blau ? 1.6 : 0;
     const { near, far } = c, sicht = car.visible; c.near = 0.04; c.far = 30; c.updateProjectionMatrix(); r.autoClear = false; r.clearDepth(); this.S.add(car); car.visible = true;
     try { r.render(this.S, c); } finally { scene.add(car); car.visible = sicht; if (moto) N.m.visible = false; for (const k of weg) k.visible = true; r.autoClear = true; c.near = near; c.far = far; c.updateProjectionMatrix(); }
   }
