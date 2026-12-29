@@ -3307,7 +3307,7 @@ const PAUSE = { an: false, t: 0, HALTEN: 700 };
 function pauseText() {
   const m = $('msg'); m.textContent = ''; m.append(Object.assign(document.createElement('b'), { textContent: 'Pause' }), `: Du fährst ohne Einsatz, nichts kostet Punkte. ${TOUCH_UI ? 'Tippe auf den Einsatz-Knopf' : 'Drücke X'} für den nächsten Einsatz.`); $('timer').textContent = '';
 }
-function pauseSetzen(an) { PAUSE.an = an; clearTimeout(PAUSE.t); document.body.classList.toggle('pause', an); $('tX').setAttribute('aria-label', an ? 'Nächster Einsatz' : LERN.an ? 'Neuer Einsatz (diesen überspringen)' : 'Gedrückt halten: Einsatz abbrechen und Pause'); }
+function pauseSetzen(an) { PAUSE.an = an; clearTimeout(PAUSE.t); document.body.classList.toggle('pause', an); $('tX').setAttribute('aria-label', an ? 'Nächster Einsatz' : LERN.an ? 'Neuer Einsatz (diesen überspringen)' : 'Neuer Einsatz (diesen überspringen), gedrückt halten: Pause'); }
 function pauseBeginnen() {
   if (PAUSE.an || MP.on || LERN.an || START.an || REVP.open) return; const lief = mission && !mission.ok;
   clearTimeout(nextT); serieRiss(); RADIO.id++; try { speechSynthesis.cancel(); } catch (e) { }
@@ -3315,11 +3315,11 @@ function pauseBeginnen() {
   pauseSetzen(true); pauseText(); updateHint(true); toast(lief ? 'Einsatz abgebrochen, Pause' : 'Pause');
 }
 function pauseEnden() { if (!PAUSE.an) return; pauseSetzen(false); toast('Weiter geht es'); $('msg').textContent = 'Warte auf Einsatz …'; newMission(); }
-function xTaste() {   // Kampagne: antippen erklärt, halten pausiert; im Debug-Modus überspringt Antippen weiterhin
+function xTaste() {   // Kampagne: antippen überspringt (beim Loslassen, siehe xLos), halten pausiert
   if (PAUSE.an) { pauseEnden(); return; }
-  clearTimeout(PAUSE.t); PAUSE.t = setTimeout(() => { PAUSE.t = 0; if (!menuOpen && !mapOpen) pauseBeginnen(); }, PAUSE.HALTEN); if (!DEBUG.an) toast('Gedrückt halten: Einsatz abbrechen und Pause');
+  clearTimeout(PAUSE.t); PAUSE.t = setTimeout(() => { PAUSE.t = 0; if (!menuOpen && !mapOpen) pauseBeginnen(); }, PAUSE.HALTEN);
 }
-function xLos() { if (!PAUSE.t) return; clearTimeout(PAUSE.t); PAUSE.t = 0; if (DEBUG.an && !PAUSE.an && mission && !menuOpen) { serieRiss(); toast('Neuer Einsatz'); newMission(); } }
+function xLos() { if (!PAUSE.t) return; clearTimeout(PAUSE.t); PAUSE.t = 0; if (!PAUSE.an && mission && !menuOpen && !mapOpen && !WR.an) { serieRiss(); toast('Neuer Einsatz'); newMission(); } }
 function serieRiss() {   // Errungenschaft Ortskenntnisse: Karte, Hilfe, Teleport oder Überspringen auf dem Weg zum Einsatz beendet die Serie
   const m = mission; if (!m || m.ok || m.riss || m.kind !== 'deliver') return; m.riss = true; ERFOLGE.riss();
 }
@@ -4798,7 +4798,8 @@ function touchUI() {
   $('thb').addEventListener('contextmenu', e => e.preventDefault());
   // v9z12 (Nutzer 20.12.): Knoepfe auch druecken, waehrend ein anderer Finger Gas gibt oder lenkt. Mit einem zweiten Finger
   // loesen Android und iOS kein 'click' aus, deshalb schon beim Aufsetzen (pointerdown) ausloesen.
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('tX').addEventListener(n, () => xLos());
+  $('tX').addEventListener('pointerup', () => xLos());
+  for (const n of ['pointercancel', 'lostpointercapture', 'pointerleave']) $('tX').addEventListener(n, () => { clearTimeout(PAUSE.t); PAUSE.t = 0; });
   for (const b of document.querySelectorAll('#tc [data-a]')) {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (b.dataset.a === 'Menu') { if (W && $('start').style.display === 'none') openMenu(!menuOpen); } else onKey({ code: b.dataset.a, preventDefault() { } }); });
     b.addEventListener('click', e => e.preventDefault());
@@ -4995,7 +4996,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   };
   for (const b of document.querySelectorAll('#start [data-zu]')) b.addEventListener('click', () => lernModus(b.dataset.modus === 'lernen'));
   for (const id of ['gerf', 'xpf']) $(id).closest('.opt').classList.add('nurkamp'); $('gscode').closest('section').classList.add('nurkamp'); $('grestart').classList.add('nurkamp');
-  $('ghint').closest('.opt').classList.add('nurspiel'); $('gskip').classList.add('ueber');
+  $('ghint').closest('.opt').classList.add('nurspiel');
   $('gpause').onclick = () => { openMenu(false); if (PAUSE.an) pauseEnden(); else pauseBeginnen(); };
   MP.init(G);
   function dienstBeginn(mp) { startPlay();
