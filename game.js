@@ -11,6 +11,7 @@ import { KLEIDER } from './uniformen.js';   // Kleidung der Mitspieler auf dem M
 import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
+import { SZ } from './szenen.js';           // Zufallsszenen am Straßenrand (Nutzer 29.12.)
 import { DEBUG } from './debug.js';         // Debug-Modus hinter Passwort (Nutzer 27.12.)
 import { START } from './startbild.js';     // 3D-Startbildschirm am Prinzipalmarkt (Nutzer 24.12.)
 
@@ -975,6 +976,7 @@ function updateDensity(x, z) {
   DENS.f = [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)];   // Autos, Fussgaenger, Raeder
   TRAFFIC.max = Math.min(TRAFFIC.cap, Math.round(TRAFFIC.base * DENS.f[0]));
   PEDS.max = Math.min(PEDS.cap, Math.round(PEDS.base * DENS.f[1]));
+  PEDS.max = Math.max(Math.ceil(PEDS.max * 0.6), PEDS.max - SZ.leute.length);   // Leute in Zufallsszenen zählen mit
   BIKES.max = Math.min(BIKES.cap, Math.round(BIKES.base * DENS.f[2]));
 }
 function overMax(list, max, px, pz, rmin) {   // zu viele (Gegend wird leerer): je Bild hoechstens einen entfernten aus dem Blick nehmen
@@ -1115,6 +1117,7 @@ function updateTraffic(dt, px, pz) {
   const counts = CARMODELS.map(() => 0);   // v9z34: vorher [0, 0, 0, 0] -> Modelle 4 und 5 (Limousine, Kleinwagen) blieben unsichtbar
   // v9s: Autos am Einsatzort stehen schon bei der Anfahrt; NPCs fahren langsam links daran vorbei statt hindurch
   const OB = []; for (const B of [ACT.scene, ACT.prep]) for (const o of B.props) if (o.userData.obst) OB.push(o.position);
+  SZ.hindernisse(OB);
   for (const c of T.cars) {
     let e = E[c.e];
     // Abstand zum Vordermann auf derselben Kante / zum Streifenwagen
@@ -1365,7 +1368,7 @@ function updatePeds(dt, px, pz, t) {
     const l = p.l, neu = p.gx === undefined, ax = p.x, az = p.z;
     if (yl && !p.ys) { glLinie(l, p.s, p.dir, 1.2, 0, _gl); p.ys = ((_gl.x - st.x) * -_gl.dz + (_gl.z - st.z) * _gl.dx) >= 0 ? 1 : -1; }   // weg vom Streifenwagen
     const yo0 = p.yo || 0, yoT = yl ? p.ys * 0.9 : 0; p.yo = yo0 + Math.max(-1.2 * dt, Math.min(1.2 * dt, yoT - yo0)); if (!yl && !p.yo) p.ys = 0;
-    glLinie(l, p.s, p.dir, 1.2, p.off + p.yo, _gl); p.gx = _gl.x; p.x = _gl.x + (p.kx || 0); p.z = _gl.z + (p.kz || 0);   // Bogen statt Sprung an Ecken und beim Umdrehen
+    if (!neu) p.sa = SZ.seite(p, p.sa || 0, dt, false); glLinie(l, p.s, p.dir, 1.2, p.off + p.yo + (p.sa || 0), _gl); p.gx = _gl.x; p.x = _gl.x + (p.kx || 0); p.z = _gl.z + (p.kz || 0);   // Bogen statt Sprung an Ecken und beim Umdrehen
     const h = yl ? Math.atan2(-(st.x - p.x), -(st.z - p.z)) : Math.atan2(-_gl.dx, -_gl.dz);   // beim Ausweichen zum Wagen schauen
     if (neu) p.h = h; else if (!kn) p.h += Math.max(-5 * dt, Math.min(5 * dt, angD(h, p.h) * Math.min(1, dt * 7)));
     const weg = neu || kn ? 0 : Math.min(Math.hypot(p.x - ax, p.z - az), 3 * dt), am0 = p.am === undefined ? 1 : p.am;   // Beine nach dem wirklich zurueckgelegten Weg
@@ -1426,18 +1429,25 @@ function addTilePigeons(key, pos, idx, cx, cz, art, col) {
   }
 }
 const PIGEONPROP = { 'F:bench': 1.1, 'F:bike': 1.1, 'F:picnic': 1.4, 'F:shelter': 2.8, 'F:fountain': 3, 'F:statue': 1.2, 'F:recycling': 1.8, 'F:parcel_locker': 1.8, 'F:bicycle_rental': 2, 'F:litfass': 1, 'F:charging_station': 0.8, 'F:vending_machine': 0.8 };
-function pigeonBoden(f) {   // Dreiecke um den Schwarm aus der geladenen Kachel (genaue Hoehe von Fahrbahn, Gehweg, Platz; Dach darueber) und alles, was im Weg steht
-  f.tri = []; f.hin = []; const R = 6;
+function pigeonBloecke(geo, P, I) {   // Umriss [x0, x1, z0, z1] je 128 Dreiecke
+  let U = geo.userData.bl; if (U) return U; U = geo.userData.bl = new Float32Array(Math.ceil(I.length / 384) * 4);
+  for (let u = 0, i = 0; u < U.length; u += 4) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const n = Math.min(I.length, i + 384); i < n; i++) { const x = P[I[i] * 3], z = P[I[i] * 3 + 2]; if (x < a) a = x; if (x > b) b = x; if (z < c) c = z; if (z > d) d = z; } U[u] = a; U[u + 1] = b; U[u + 2] = c; U[u + 3] = d; }
+  return U;
+}
+function pigeonBoden(f, R = 6) {   // Dreiecke um den Schwarm aus der geladenen Kachel (genaue Hoehe von Fahrbahn, Gehweg, Platz; Dach darueber) und alles, was im Weg steht
+  f.tri = []; f.hin = [];
   for (const p of W.props || []) if (Math.abs(p[1] - f.x) < R + 3 && Math.abs(p[2] - f.z) < R + 3) f.hin.push([p[1], p[2], PIGEONPROP[p[0]] || (p[0][0] === 'F' ? 0.6 : 0.25)]);
-  for (let a = Math.floor((f.x - 9) / PARK.GC); a <= Math.floor((f.x + 9) / PARK.GC); a++) for (let b = Math.floor((f.z - 9) / PARK.GC); b <= Math.floor((f.z + 9) / PARK.GC); b++)
-    for (const i of PARK.grid.get(a * 100000 + b) || []) if (Math.abs(PARK.x[i] - f.x) < 9 && Math.abs(PARK.z[i] - f.z) < 9) for (const k of [-1.5, 0, 1.5]) f.hin.push([PARK.x[i] - Math.sin(PARK.h[i]) * k, PARK.z[i] - Math.cos(PARK.h[i]) * k, 1.4]);
+  const Q = R + 3; for (let a = Math.floor((f.x - Q) / PARK.GC); a <= Math.floor((f.x + Q) / PARK.GC); a++) for (let b = Math.floor((f.z - Q) / PARK.GC); b <= Math.floor((f.z + Q) / PARK.GC); b++)
+    for (const i of PARK.grid.get(a * 100000 + b) || []) if (Math.abs(PARK.x[i] - f.x) < Q && Math.abs(PARK.z[i] - f.z) < Q) for (const k of [-1.5, 0, 1.5]) f.hin.push([PARK.x[i] - Math.sin(PARK.h[i]) * k, PARK.z[i] - Math.cos(PARK.h[i]) * k, 1.4]);
   const bm = (im, r) => { const M = im.instanceMatrix.array; for (let k = 0; k < im.count * 16; k += 16) { const q = r(M, k); if (q && Math.abs(M[k + 12] - f.x) < R + q && Math.abs(M[k + 14] - f.z) < R + q) f.hin.push([M[k + 12], M[k + 14], q]); } };
   for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
     if (m.geometry === TREE.trunk) bm(m, () => 0.6); else if (m.geometry === TREE.leaf) bm(m, (M, k) => M[k + 13] - M[k + 5] < 0.6 ? M[k] * 1.05 + 0.2 : 0);   // Stamm; Busch oder tiefe Krone
     if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
     const bs = m.geometry.boundingSphere; if (bs && Math.hypot(bs.center.x - f.x, bs.center.z - f.z) > bs.radius + R) continue;
     const P = m.geometry.attributes.position.array, I = m.geometry.index.array, C = m.geometry.attributes.color.array;
+    const U = pigeonBloecke(m.geometry, P, I);
     for (let i = 0; i < I.length; i += 3) {
+      if (i % 384 === 0) { const u = i / 96; if (U[u] > f.x + R || U[u + 1] < f.x - R || U[u + 2] > f.z + R || U[u + 3] < f.z - R) { i += 381; continue; } }
       const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
       if (Math.min(P[a], P[b], P[c]) > f.x + R || Math.max(P[a], P[b], P[c]) < f.x - R || Math.min(P[a + 2], P[b + 2], P[c + 2]) > f.z + R || Math.max(P[a + 2], P[b + 2], P[c + 2]) < f.z - R) continue;
       const D = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]); if (Math.abs(D) > 1e-3) f.tri.push([P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], D, C[a + 2] > C[a + 1] * 1.3 && P[a + 1] < 0.6]);
@@ -1452,6 +1462,19 @@ function pigeonPlatz(f, x, z) {   // Bodenhoehe an der Stelle; null = kein Platz
     const y = u * ay + v * by + (1 - u - v) * cy; if (y > g + 0.4) return null; if (y > h) { h = y; nass = w; }
   }
   return nass ? null : h > g - 1 ? h : g + 0.08;
+}
+function szenenInit() {   // Zugänge für szenen.js
+  SZ.init({ scene, st, GFX, MP, START, colored, merge, at, taperBox, figMat, TOPS, PANTS, SKIN, HAIR, pdist, collide, obbHit, polVel, setPolVel, fallMat, welt: () => W, netz: () => TRAFFIC.net, kante: nearestEdge,
+    boden: pigeonBoden, platz: pigeonPlatz, surf: (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0, deckOben: (x, z) => LEVG.size > 0 && surfAt(x, z, 1e3) - surfAt(x, z, -1e3) > 0.5, jetzt: () => NOW, sirene: () => siren, bereit: G.kachelBereit,
+    knock: (p, dt) => { const k = knockStep(p, dt); if (p.dodge > 0) p.dodge -= dt; return k; }, punkt: (e, s, dir) => ({ ...edgePos(e, s, dir, 0, {}) }), tauben: (x, z, F, fn) => pigeonNear(x + F / 2, z + F / 2, F / 2, q => { fn(q); return false; }),
+    belebt: (x, z) => Math.min(1, nb9(DENS.A, Math.floor(x / DENS.GC) * 100000 + Math.floor(z / DENS.GC)) / DENS.refA) ** 0.8,
+    kanten: (x, z, R) => { const { E, grid, GC } = TRAFFIC.net, l = [], da = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of grid.get((Math.floor(x / GC) + a) * 100000 + Math.floor(z / GC) + b) || []) { if (da.has(i)) continue; da.add(i); const e = E[i], p = e.p; for (let k = 2; k < p.length; k += 2) if (pdist(x, z, p[k - 2], p[k - 1], p[k], p[k + 1]) < R + e.cw / 2) l.push([p[k - 2], p[k - 1], p[k], p[k + 1], e.v < 3 ? 1.5 : e.cw / 2]); } return l; },
+    radwege: (x, z, R) => { const l = []; for (const ls of BIKES.lines.values()) for (const q of ls) for (let k = 3; k < q.length; k += 2) if (pdist(x, z, q[k - 2], q[k - 1], q[k], q[k + 1]) < R) l.push([q[k - 2], q[k - 1], q[k], q[k + 1]]); return l; },
+    gehwege: (x, z, R, fn) => { for (const [key, ls] of PEDS.lines) { const [, i, j] = key.split('_').map(Number), [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) > 560 || Math.abs(cz - z) > 560) continue;
+      for (const q of ls) for (let k = 3; k < q.length; k += 2) { const dx = q[k] - q[k - 2], dz = q[k + 1] - q[k - 1], L = Math.hypot(dx, dz); if (L < 1 || q[0] < 0) continue; for (let s = Math.min(6, L / 2); s < L; s += 14) { const a = q[k - 2] + dx / L * s, b = q[k - 1] + dz / L * s; if (Math.abs(a - x) < R && Math.abs(b - z) < R) for (const o of [0.7, -0.7]) fn(a - dz / L * o, b + dx / L * o, dx / L, dz / L); } } } },
+    tuer: (x, z) => { const w = nearestWall(x, z, 2.5); if (!w) return null; let nx = x - w[0], nz = z - w[1]; const l = Math.hypot(nx, nz); if (l < 0.3) return null; return [w[0], w[1], nx / l, nz / l]; },
+    // nicht am Einsatz- oder Abholort, an den Wachen und auf dem laufenden Tatort
+    erlaubt: (x, z) => !(mission && mission.S && Math.hypot(mission.S[0] - x, mission.S[1] - z) < 40) && !WACHEN.some(w => Math.hypot(w.S[0] - x, w.S[1] - z) < 45) && !WR.orte.some(o => Math.hypot(o.x - x, o.z - z) < 25) && ![ACT.scene, ACT.prep].some(b => (b.actors.length || b.props.length) && Math.hypot(b.x - x, b.z - z) < 45) });
 }
 function initPigeons() {
   const P = PIGEONS; P.R = GFX.lite ? 110 : 150; P.max = GFX.lite ? 2 : 3; P.per = GFX.lite ? 14 : 22;
@@ -1637,7 +1660,7 @@ function updateBikes(dt, px, pz) {
     } else {
       const { E } = TRAFFIC.net; if (!MP.on) { b.s += b.cv * dt; glVoraus(b, 20, (i, j) => E[j].v <= 16 && !BIKES.nb.has(j) && !E[j].lg); }
       const yo0 = b.yo || 0; b.yo = yo0 + Math.max(-0.6 * dt, Math.min(0.6 * dt, (yl ? 0.35 : 0) - yo0));
-      glBahn(b.f || b, b.i, b.s + 0.5, 6, e => (e.ow ? e.cw / 2 - 0.8 : e.cw / 2 - 0.7) + b.yo, _ep); by = _ep.y;
+      if (!neu) b.sa = SZ.seite(b, b.sa || 0, dt, true); glBahn(b.f || b, b.i, b.s + 0.5, 6, e => (e.ow ? e.cw / 2 - 0.8 : e.cw / 2 - 0.7) + b.yo + (b.sa || 0), _ep); by = _ep.y;
     }
     glZiehen(b, _ep, 1.05, 0.5, dt); if (!kn) b.h = b.gh;
     b.gy = neu || Math.abs(by - b.gy) > 2 ? by : b.gy + (by - b.gy) * Math.min(1, dt * 10); by = b.gy;
@@ -2379,7 +2402,7 @@ function npcContacts(dt) {
       c.stun = 2 + Math.random() * 1.5; worst = Math.max(worst, -vn); wk = 'car';
     }
   }
-  for (const [list, R, m] of [[PEDS.list, 0.32, 0.08], [BIKES.list, 0.45, 0.1]]) for (const p of list) {
+  for (const [list, R, m] of [[PEDS.list, 0.32, 0.08], [BIKES.list, 0.45, 0.1], [SZ.leute, 0.32, 0.08]]) for (const p of list) {
     const px = p.x, pz = p.z; if (Math.abs(px - st.x) > 16 || Math.abs(pz - st.z) > 16 || p.down) continue;
     const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = px - st.x, rz = pz - st.z;
     if (st.v > 4 && !(p.dodge > 0)) {   // ausweichen: wer den Wagen kommen sieht, springt zur Seite (nicht jeder reagiert rechtzeitig)
@@ -2400,6 +2423,7 @@ function npcContacts(dt) {
       const j = m * kv; setPolVel(vx - j / M_POL * nx, vz - j / M_POL * nz); if (worst < vn) { worst = vn; if (wk !== 'car') wk = 'soft'; }
     } else if (vn > 0) { p.kvx = (p.kvx || 0) + nx * vn; p.kvz = (p.kvz || 0) + nz * vn; }
   }
+  { const sw = SZ.kontakt(CAR_HL, CAR_HW); if (sw > worst) { worst = sw; wk = 'car'; } }
   { const pw = parkedContacts(); if (pw > worst) { worst = pw; wk = 'car'; } }   // v9z32: geparkte Autos
   if (worst > (wk === 'soft' ? 2.2 : 3)) { bump(worst, wk); if (MP.on) MP.unfall(v0); }   // kein Abzug, wenn man im Stand angefahren wird
   if (worst > (wk === 'soft' ? 2.2 : 3) && v0 > 2) unfall();   // verursacht: der eigene Wagen fuhr
@@ -4684,7 +4708,7 @@ function resTick(d, now) {   // nur Automatisch + Sparsam, nur waehrend gespielt
   RES.fps = fps;
 }
 function applyGfx(lite, save) {
-  GFX.lite = lite;
+  GFX.lite = lite; SZ.stufe(lite);
   setPR(resTarget());
   scene.fog.near = lite ? 220 : 320; scene.fog.far = lite ? 1000 : 1500;
   camera.far = lite ? 1250 : 2100; camera.updateProjectionMatrix(); sky.scale.setScalar(lite ? 0.62 : 1);
@@ -4816,7 +4840,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { SZ, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4842,7 +4866,7 @@ function loop(t) {
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(NOW);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
-  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updatePigeons(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
+  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updatePigeons(dt, st.x, st.z); SZ.bild(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -4962,7 +4986,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
-  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); WR.kreise(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initPigeons(); initBikes(); initDensity(); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
+  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); WR.kreise(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initPigeons(); szenenInit(); initBikes(); initDensity(); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
   const [b0, b1, b2, b3] = W.bounds;
   // v9t: Bodenebene mit Loch, wo die Einschnitt-Maske (mat 8) den Stencil gesetzt hat
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(b2 - b0 + 4000, b3 - b1 + 4000, 120, 120), new THREE.MeshLambertMaterial({ color: '#9a978e',
