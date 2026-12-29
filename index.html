@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '35ae394aa076';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '0799682c1d4c';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -109,7 +109,7 @@ body:not(.playing) #topc,body:not(.playing) #topc>*{visibility:hidden!important}
 #dlist .kids{margin-left:22px}
 #dlist .sb{font-size:14px;color:#c6d2e6}
 #dlist input{accent-color:var(--blue);width:16px;height:16px;flex:none;transform:translateY(2px)}
-#dmenu .row{margin:4px 0 0}
+#dmenu .row{margin:4px 0 0}#dmenu.lern{z-index:8}#dmenu:not(.lern) .dlern,#dmenu.lern .deins{display:none}#dmenu p.dlern{margin:0;font-size:14px}@media (max-height:460px){#dmenu.lern p.dlern{display:none}}
 #dwarn{display:none;color:#ff8a8a;font-size:14px;margin:4px 0 0}
 #dok{background:var(--acc);color:#111;border:0}
 #dnow{font:600 15px "Barlow Condensed",sans-serif;color:#9fb6dc;margin-bottom:2px}
@@ -291,6 +291,8 @@ body:not(.playing) .hud,body:not(.playing) #topc,body:not(.playing) #topl,body:n
 #smvol{width:110px;height:44px;margin:0;accent-color:var(--acc);cursor:pointer;touch-action:none}#smusik[aria-pressed=false]+#smvol{opacity:.55}
 #spanel #seinst{min-height:46px;font-size:19px;text-align:left;padding:0 18px}
 body.hm #gmenu .nurspiel{display:none}
+.szwei{display:flex;gap:12px}#spanel .szwei button{flex:1 1 0;min-width:0;min-height:46px;font-size:19px;text-align:left;padding:0 14px;white-space:nowrap}
+@media (max-height:480px){#start .szwei{display:contents}#start .sseite[data-s=start]>.drei,#spanel .szwei button{flex:1 1 28%;min-height:44px;font-size:17px;padding:0 8px;text-align:center;justify-content:center;white-space:nowrap}}
 #smusik svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#smusik[aria-pressed=true] .aus,#smusik[aria-pressed=false] .an{display:none}
 .cred{color:#b4c1d8}.cred a{color:inherit}#gmenu .cred{margin:0;font-size:12px}
 body.mp #tTipp{display:none!important}
@@ -340,6 +342,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 </section>
 <section><h3>Einsätze</h3>
 <div class="opt solo"><span>Dienstgrad</span><div id="xpf"><div id="xpk"></div><div><b id="xpr"></b><br><small id="xpt"></small></div></div></div>
+<div class="opt nurspiel"><span>Deine Figur</span><div class="seg"><button id="gfigur" type="button">Aussehen ändern</button></div></div>
 <div class="opt"><span>Errungenschaften</span><div class="seg"><button id="gerf" type="button">Board ansehen</button></div></div>
 <div class="opt nurkamp solo" id="dgopt" hidden><span>Dienstgruppe</span><div class="seg" id="dgmenu"></div></div>
 <div class="opt nurkamp solo"><span>Special Kollegen <small id="dgzahl"></small></span><div class="seg"><button id="dgalbum" type="button">Album ansehen</button></div></div>
@@ -380,15 +383,16 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (diesen überspringen), in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, danach <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
+<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (diesen überspringen), in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, danach <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album, vor dem Spiegel rechts neben den Spinden änderst du dein Aussehen. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
 </div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
 <h2 id="dmh">Stadtteile für Einsätze</h2>
-<p style="margin:0;font-size:14px">Einsätze und Abholungen kommen nur aus den gewählten Stadtteilen. Liegen sie außerhalb der Einsatzentfernung, geht es auch weiter weg. Grenzen laut OpenStreetMap (amtliche Gliederung der Stadt Münster). „teilweise“ heißt: nur zum Teil im Spielgebiet. „Sicher“ zählt Straßen, die du mindestens zweimal ohne Hilfe in der Zeit gefunden hast; was nur mit Hilfe oder zu spät klappte, kommt öfter dran.</p>
+<p class="dlern">Der Lern-PC fragt nur Straßen aus den gewählten Stadtteilen. Vorgewählt ist deine Auswahl für Einsätze. Änderst du sie hier, bleiben die Einsätze, wie sie sind.</p>
+<p class="deins" style="margin:0;font-size:14px">Einsätze und Abholungen kommen nur aus den gewählten Stadtteilen. Liegen sie außerhalb der Einsatzentfernung, geht es auch weiter weg. Grenzen laut OpenStreetMap (amtliche Gliederung der Stadt Münster). „teilweise“ heißt: nur zum Teil im Spielgebiet. „Sicher“ zählt Straßen, die du mindestens zweimal ohne Hilfe in der Zeit gefunden hast; was nur mit Hilfe oder zu spät klappte, kommt öfter dran.</p>
 <div id="dlist"></div>
 <p id="dwarn">Bitte mindestens einen Stadtteil wählen.</p>
-<div class="row"><button id="dall">Alle</button><button id="dnone">Keine</button><button id="dok">Fertig</button></div>
+<div class="row"><button id="dall">Alle</button><button id="dnone">Keine</button><button id="dspiel" class="dlern">Wie bei Einsätzen</button><button id="dok">Fertig</button></div>
 </div></div>
 <div id="start"><div id="smus"><button type="button" id="smusik" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor"/><path class="an" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="aus" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span>Musik</span></button><input type="range" id="smvol" min="0" max="100" step="5" aria-label="Lautstärke der Musik" title="Lautstärke der Musik"></div><div id="spanel">
 <h1>Blaulicht-Taxi</h1>
@@ -397,7 +401,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <button type="button" class="sgross" data-zu="einzel" disabled>Einzelspieler</button>
 <button type="button" class="sgross zwei" data-zu="mehr" disabled>Mehrspieler <small>bis zu 8 Streifenwagen</small></button>
 <button type="button" class="sgross drei" data-zu="debug" disabled>Debug-Modus <small>mit Passwort</small></button>
-<button type="button" id="seinst" disabled>Einstellungen</button>
+<div class="szwei"><button type="button" id="sfigur" disabled>Deine Figur</button><button type="button" id="seinst" disabled>Einstellungen</button></div>
 </div>
 <div class="sseite" data-s="einzel" hidden>
 <button type="button" class="sgross" data-zu="schicht" data-modus="kampagne">Kampagne <small id="kstand"></small></button>
@@ -468,11 +472,13 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./tipp.js'] = './tipp.js' + v;
   m['./museum.js'] = './museum.js' + v;
   m['./kollegen.js'] = './kollegen.js' + v;
+  m['./figur.js'] = './figur.js' + v;
   m['./szenen.js'] = './szenen.js' + v;
   m['./lernpc.js'] = './lernpc.js' + v;
   m['./lernkarte.js'] = './lernkarte.js' + v;
   m['./npcautos.js'] = './npcautos.js' + v;
   m['./friesenring.js'] = './friesenring.js' + v;
+  m['./picasso.js'] = './picasso.js' + v;
   m['./einsaetze.js'] = './einsaetze.js' + v;
   m['./fahrzeuge.js'] = './fahrzeuge.js' + v;
   var i = d.createElement('script'); i.type = 'importmap'; i.textContent = JSON.stringify({ imports: m }); d.body.appendChild(i);
