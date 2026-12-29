@@ -7,7 +7,7 @@ const KEY = 'sm_lernpc', el = (n, k, t) => { const e = document.createElement(n)
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x)), wahl = l => l[Math.floor(Math.random() * l.length)], anz = (n, e, m) => `${n} ${n === 1 ? e : m}`;
 const FEHLT = /^(Burger King|Perfect Wash|Tiefgeragen|Zufahrt |Stützpunkt|Preußenstadion|Tierheim|Lehrerparkplatz|Sankt Franziskus-Hospital|Geländefahr|P\+R|dock14|Kunsthaus|Titus Aachen|Siegelkammer|Zum Mexikaner|Kreuzgang|Umweltspur|Überflieger|Am GAD-Parkhaus|Feuerwehr Straße|Ziegen-Kreisel)/;   // Zufahrten und Betriebe aus den Kartendaten, keine Straßennamen
 const NUMMER = /^[AB] \d/, OHNE = /^([KL] \d|Anschluss)/;   // Autobahn und Bundesstraße lassen sich beim Weg nennen; Kreisstraßennummern und Rampen nur überfahren
-const FARBE = { grund: '#101b2f', gebiet: '#182742', wasser: '#2d5f8f', fern: '#2c3a55', neben: '#51648a', klick: '#c9d6ec', auto: '#e0913a', bund: '#cdb25a', gut: '#43d675', frage: '#ffd23f', falsch: '#ff6a5c' };
+const FARBE = { grund: '#101b2f', gebiet: '#182742', wasser: '#2d5f8f', fern: '#2c3a55', neben: '#51648a', klick: '#c9d6ec', auto: '#e0913a', bund: '#cdb25a', gut: '#43d675', frage: '#ffd23f', falsch: '#ff6a5c', wahl: '#5fd9ff' };
 const ABSTAND = [2, 5, 11], LAENGEN = [['Kurz', 1, 2], ['Mittel', 3, 4], ['Lang', 5, 8]];
 
 // ------------------------------------------------------------ Schreibweise
@@ -113,7 +113,6 @@ export const LERNPC = {
     if (passtZu(d, s.g) && ad > 0) return { art: 'fast' };   // nur wer eine andere Straße genau richtig schreibt, meint auch diese
     if (andere && !ad) return { art: 'falsch', andere }; const a = stamm(e), b = stamm(s.g); if (b !== s.g && abstand(a, b) <= Math.min(1, erlaubt(s.g))) return { art: 'endung', fehlt: a === e }; return { art: 'falsch', andere };
   },
-  suche(text) { const e = glatt(text); if (!e) return []; let l = [], m = 9; for (const s of this.S) { if (!this.nennbar(s)) continue; const d = naehe(e, s.g); if (!passtZu(d, s.g) || d > m) continue; if (d < m) { m = d; l = []; } l.push([s, d]); } return l; },   // beim Weg: welche Straßen können gemeint sein?
 
   // ---------------------------------------------------------- Oberfläche
   oeffnen() {
@@ -124,7 +123,10 @@ export const LERNPC = {
     document.head.append(el('style', '', STIL)); const u = this.ui = el('div'); u.id = 'lpc'; u.setAttribute('role', 'dialog'); u.setAttribute('aria-modal', 'true'); u.setAttribute('aria-label', 'Straßennamen lernen');
     const knopf = (t, k, f) => { const b = el('button', k, t); b.type = 'button'; b.onclick = f; return b; }; this.knopf = knopf;
     const h = this.heim = el('div', 'lheim'), s = this.spiel = el('div', 'lspiel'), k = this.leiste = el('div', 'lkopf'); this.frage = el('div', 'lfrage'); this.zurB = knopf('Übungen', 'lzur', () => this.start()); this.zahl = el('div', 'lzahl');
-    const F = this.form = el('form'), i = this.feld = el('input'), ok = this.okB = el('button', 'lgelb', 'Prüfen'); ok.type = 'submit'; Object.assign(i, { type: 'text', maxLength: 60, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }); i.setAttribute('autocapitalize', 'words'); i.setAttribute('autocorrect', 'off'); i.name = 'lp' + Math.random().toString(36).slice(2); F.autocomplete = 'off'; F.append(i, ok);
+    const F = this.form = el('form'), i = this.feld = el('input'), ok = this.okB = el('button', 'lgelb', 'Prüfen'); ok.type = 'submit'; const zu = this.tastB = knopf('', 'ltast', () => i.blur()); zu.title = 'Tastatur einklappen'; zu.setAttribute('aria-label', zu.title); zu.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="12" rx="2"/><path d="M6 7h.01M10 7h.01M14 7h.01M18 7h.01M8 11h8M9 19l3 3 3-3"/></svg>';
+    i.addEventListener('focus', () => { if (!this.finger()) return; F.classList.add('fok'); this.deckt = false; clearTimeout(this.tastT); this.tastT = setTimeout(() => { if (this.offen && document.activeElement === i && !this.tast) { this.deckt = true; this.passen(); } }, 900); this.passen(); });   // meldet der Browser die Tastatur nicht (Vollbild), gilt die untere Hälfte als verdeckt
+    i.addEventListener('blur', () => { clearTimeout(this.tastT); F.classList.remove('fok'); this.deckt = false; this.passen(); });
+    Object.assign(i, { type: 'text', maxLength: 60, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }); i.setAttribute('autocapitalize', 'words'); i.setAttribute('autocorrect', 'off'); i.name = 'lp' + Math.random().toString(36).slice(2); F.autocomplete = 'off'; F.append(i, zu, ok);
     F.onsubmit = e => { e.preventDefault(); const t = i.value.trim(); if (!t) { i.focus(); return; } if (this.art === 'r') this.wegEingabe(t); else this.nenneEingabe(t); };
     this.knoepfe = el('div', 'lkn'); this.meld = el('div', 'lmeld'); this.meld.setAttribute('role', 'status'); this.kette = el('div', 'lkette'); k.append(this.zurB, this.frage, F, this.knoepfe, this.zahl);
     const m = this.feldK = el('div', 'lkarte'), c = this.c = el('canvas'); c.setAttribute('aria-label', 'Karte von Münster'); const z = el('div', 'lzoom'); const zk = (t, n, f) => { const b = knopf(t, '', f); b.setAttribute('aria-label', n); b.title = n; return b; };
@@ -136,11 +138,21 @@ export const LERNPC = {
     this.zeiger(c); const p = () => this.passen(); addEventListener('resize', p); if (window.visualViewport) { visualViewport.addEventListener('resize', p); visualViewport.addEventListener('scroll', p); }
     if (window.ResizeObserver) new ResizeObserver(() => this.malen()).observe(m);
   },
-  passen() {   // Handy: offene Bildschirmtastatur verkleinert die Fläche, Frage und Eingabe bleiben oben sichtbar
-    if (!this.offen) return; const v = window.visualViewport, u = this.ui, h = v && v.scale < 1.05 ? v.height : innerHeight; u.style.height = h + 'px'; u.style.top = (v && v.scale < 1.05 ? v.offsetTop : 0) + 'px'; u.classList.toggle('eng', h < 250); this.malen();
+  // Handy: Die offene Bildschirmtastatur verkleinert die Fläche. Frage und Eingabe bleiben oben, darunter rückt die gefragte Straße in den freien Streifen.
+  passen() {
+    if (!this.offen) return; const v = window.visualViewport, z = v && v.scale > 1.05, echt = v && !z ? v.height : innerHeight, u = this.ui; if (this.vollB !== innerWidth) { this.vollB = innerWidth; this.voll = 0; } this.voll = Math.max(this.voll, echt);
+    const klein = echt < this.voll - 90, tast = this.finger() && document.activeElement === this.feld && (klein || !!this.deckt); if (klein) this.deckt = false; const h = tast && this.deckt ? this.voll * 0.45 : echt;
+    u.style.height = h + 'px'; u.style.top = (v && !z ? v.offsetTop : 0) + 'px'; u.classList.toggle('eng', tast || h < 250);
+    if (tast && !this.tast) this.vorV = { ...this.v }; const zu = this.tast && !tast; this.tast = tast; if (tast) this.blick(); else if (zu && this.vorV) { this.v = this.vorV; this.vorV = null; }
+    const q = this.zuletztP; if (!tast && q && this.art && performance.now() - q[2] < 1500 && this.groesse()[1] > q[3] + 40) this.passt(q[0], q[1]); this.malen();   // die Tastatur geht erst nach dem Einpassen zu
+  },
+  finger: () => matchMedia('(pointer:coarse)').matches,
+  blick() {   // gefragte Straße über der Tastatur: ganz, wenn sie passt, sonst die angetippte Stelle
+    const s = this.ziel; if (!s || !this.tast) return; const [w, h] = this.groesse(), m = this.meld.textContent ? this.meld.offsetHeight + 4 : 0, b = s.hb, alt = (this.vorV || this.v).sc, voll = Math.min(w * 0.8 / Math.max(60, b[2] - b[0]), (h - m) * 0.7 / Math.max(40, b[3] - b[1])), sc = klemm(voll, alt * 0.4, Math.max(alt, 0.25)), [x, z] = voll >= sc ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] : this.stelle || this.anker(s, -1e9, 1e9, -1e9, 1e9);
+    this.v = { x, z: z + m / 2 / sc, sc }; this.malen();
   },
   fokus() { this.feld.focus({ preventScroll: true }); },
-  sag(t, art = '') { this.meld.textContent = t; this.meld.className = 'lmeld ' + art; },
+  sag(t, art = '') { this.meld.textContent = t; this.meld.className = 'lmeld ' + art; if (this.tast) this.blick(); },
   kopf(klein, gross, unten = '') { this.frage.textContent = ''; this.frage.append(el('small', '', klein), el('b', '', gross)); if (unten) this.frage.append(el('small', 'lunt', unten)); },
   setzKnoepfe(...l) { this.knoepfe.textContent = ''; for (const [t, f, gelb] of l) this.knoepfe.append(this.knopf(t, gelb ? 'lgelb' : '', f)); },
   eingabe(an, platz = '') { this.form.hidden = !an; this.spiel.classList.toggle('tippt', an); if (an) { this.feld.value = ''; this.feld.placeholder = platz; this.feld.setAttribute('aria-label', platz); } else if (document.activeElement === this.feld) this.feld.blur(); },
@@ -162,7 +174,7 @@ export const LERNPC = {
     for (const [was, t] of [['f', `Straße finden (${this.F.size})`], ['b', `Straße benennen (${this.B.size})`], ['w', `Fehler (${this.W.size})`], ['alles', 'Alles']]) { const q = this.knopf(t, '', () => { if (q.dataset.sicher) { this.loeschen(was); this.start(); return; } for (const y of zeile.querySelectorAll('button')) if (y.dataset.sicher) { delete y.dataset.sicher; y.textContent = y.dataset.t; } q.dataset.sicher = 1; q.dataset.t = t; q.textContent = 'Wirklich löschen?'; }); zeile.append(q); } zeile.append(el('small', '', 'Gilt für alle Gebiete. Deine Errungenschaften bleiben.')); r.append(auf, zeile); h.append(r);
   },
   los(art) {
-    this.art = art; this.heim.style.display = 'none'; this.spiel.style.display = ''; this.zeig = []; this.ziel = null; this.sperre = false; this.kette.textContent = ''; this.eingabe(false); this.sag(''); this.klickbar = new Set(art === 'w' ? [] : this.menge()); this.letzte = []; this.gemerkt = new Set(); this.M = this.menge(); this.R = null; this.spiel.classList.toggle('weg', art === 'r'); this.stand2(); this.ganz();
+    this.art = art; this.heim.style.display = 'none'; this.spiel.style.display = ''; this.zeig = []; this.ziel = null; this.sperre = false; this.kette.textContent = ''; this.eingabe(false); this.sag(''); this.klickbar = new Set(art === 'w' ? [] : art === 'r' ? this.S.filter(s => this.nennbar(s)) : this.menge()); this.letzte = []; this.gemerkt = new Set(); this.M = this.menge(); this.R = null; this.spiel.classList.toggle('weg', art === 'r'); this.stand2(); this.ganz();
     if (art === 'f') this.findeNaechste(); else if (art === 'b') this.nenneBereit(); else if (art === 'w') this.wiederNaechste(); else this.wegNeu();
   },
   gut() { return this.art === 'f' ? this.F : this.art === 'b' ? this.B : this.art === 'w' ? null : null; },   // grün auf der Karte
@@ -196,8 +208,8 @@ export const LERNPC = {
     this.stand2(); this.ziel = null; this.sperre = false; this.zeig = []; this.eingabe(false); const l = this.M.filter(s => !this.B.has(s.n)); if (!l.length) { this.fertig('Alle Straßen benannt'); return; }
     this.kopf('Straße benennen', 'Klicke eine Straße an'); this.setzKnoepfe(['Zufällige Straße', () => { this.nenneFrage(this.ziehe(this.M.filter(s => !this.B.has(s.n))), true); }]); this.malen();
   },
-  nenneFrage(s, hin) {
-    this.ziel = s; this.fehl = 0; this.sperre = false; this.sag(''); this.zeig = [[s, 'frage']]; this.kopf(this.art === 'w' ? 'Wie heißt sie?' : 'Straße benennen', 'Wie heißt diese Straße?', this.art === 'w' ? this.punkte(s) : ''); this.eingabe(true, 'Straßenname'); this.setzKnoepfe(['Weiß ich nicht', () => this.nenneLoesung()]); if (hin) this.zeigen(s); else this.malen(); this.fokus();
+  nenneFrage(s, hin, stelle = null) {
+    this.ziel = s; this.stelle = stelle; this.fehl = 0; this.sperre = false; this.sag(''); this.zeig = [[s, 'frage']]; this.kopf(this.art === 'w' ? 'Wie heißt sie?' : 'Straße benennen', 'Wie heißt diese Straße?', this.art === 'w' ? this.punkte(s) : ''); this.eingabe(true, 'Straßenname'); this.setzKnoepfe(['Weiß ich nicht', () => this.nenneLoesung()]); if (hin) this.zeigen(s); else this.malen(); this.fokus();
   },
   nenneEingabe(t) {
     const s = this.ziel; if (!s || this.sperre) return; const v = this.vergleich(t, s);
@@ -233,23 +245,31 @@ export const LERNPC = {
     const M = this.M.filter(s => this.stueck.has(s.i)), [, a, b] = LAENGEN[this.wahlen.laenge], eng = this.wahlen.haupt ? s => s.art > 1 : null; let best = null;
     for (const nur of eng ? [eng, null] : [null]) { for (let k = 0; k < 60; k++) { const x = wahl(M), y = wahl(M); if (x === y || x.n === this.alt) continue; const w = this.kurz(this.huelle(this.stueck.get(x.i)), y, nur); if (!w || !w.length) continue; const d = Math.max(a - w.length, w.length - b, 0); if (!best || d < best.d) best = { d, x, y, w }; if (!d) break; } if (best && !best.d) break; }
     if (!best) { this.kopf('Weg beschreiben', 'Hier gibt es zu wenige verbundene Straßen'); this.setzKnoepfe(['Zu den Übungen', () => this.start(), true]); return; }
-    this.R = { x: best.x, y: best.y, soll: best.w, eng, w: [], da: [this.huelle(this.stueck.get(best.x.i))], hilfe: false }; this.alt = best.x.n; this.sperre = false; this.sag(''); this.kasten2 = this.kasten([best.x, best.y, ...best.w]); this.passt(this.kasten2, 1.25); this.wegStand(true);
+    this.R = { x: best.x, y: best.y, soll: best.w, eng, w: [], da: [this.huelle(this.stueck.get(best.x.i))], hilfe: false }; this.alt = best.x.n; this.sperre = false; this.ziel = null; this.sag(`Tippe auf der Karte die Straße an, die an „${best.x.n}“ anschließt.`, 'info'); this.kasten2 = this.kasten([best.x, best.y]); this.passt(this.kasten2, 1.5); this.wegStand();
   },
-  wegStand(f) {
-    const R = this.R, l = R.w[R.w.length - 1] || R.x; this.kopf('Wie komme ich von X nach Y?', `${R.x.n} → ${R.y.n}`); this.eingabe(true, `Nächste Straße nach ${l.n}`); this.setzKnoepfe(['Zurück', () => { if (!R.w.length) return; R.w.pop(); R.da.pop(); R.tipp = null; this.sag(''); this.wegStand(true); }], ['Tipp', () => this.wegTipp()], ['Auflösen', () => this.wegLoesung()]); this.knoepfe.firstChild.disabled = !R.w.length; this.wegKette(); this.zeig = [...R.w.map(s => [s, 'gut']), ...(R.tipp ? [[R.tipp, 'tipp']] : [])]; this.malen(); if (f) this.fokus();
+  wegStand() {   // erst eine Straße auf der Karte wählen (ziel), dann ihren Namen eintippen
+    const R = this.R, l = R.w[R.w.length - 1] || R.x, s = this.ziel; this.kopf(`Wähle die nächste Straße nach ${l.n}`, `${R.x.n} → ${R.y.n}`); this.eingabe(!!s, 'Wie heißt die blaue Straße?');
+    this.setzKnoepfe(['Zurück', () => { if (this.ziel) this.ziel = null; else { R.w.pop(); R.da.pop(); } this.sag(''); this.wegStand(); }], ['Tipp', () => this.wegTipp()], ['Auflösen', () => this.wegLoesung()]); this.knoepfe.firstChild.disabled = !s && !R.w.length; this.wegKette(); this.zeig = [...R.w.map(q => [q, 'gut']), ...(s ? [[s, 'wahl']] : [])]; this.malen(); if (s) this.fokus();
+  },
+  wegWahl(s, stelle = null) { this.ziel = s; this.stelle = stelle; this.sag(''); this.wegStand(); if (this.tast) this.blick(); },
+  wegKlick(l, dicht, x, z) {   // l: getroffene Straßen; was an die letzte Straße anschließt, geht vor, Hauptstraßen vor kleinen
+    const R = this.R, vor = R.w[R.w.length - 1] || R.x, da = R.da[R.da.length - 1], neu = s => s !== R.x && s !== R.y && !R.w.includes(s), an = l.filter(q => neu(q[0]) && this.trifft(da, q[0])).sort((a, b) => a[1] - b[1] - (a[0].art > 1 ? 8 : 0) + (b[0].art > 1 ? 8 : 0));
+    if (dicht && an.length !== 1 && l.some(q => neu(q[0]))) return false; if (an.length) { this.wegWahl(an[0][0], [x, z]); return true; }
+    const s = l[0][0]; this.sag(s === R.x || R.w.includes(s) ? `Auf „${s.n}“ bist du schon. Wähle eine Straße, die an „${vor.n}“ anschließt.` : s === R.y ? `„${s.n}“ ist das Ziel, trifft aber noch nicht auf „${vor.n}“.` : `Diese Straße schließt nicht an „${vor.n}“ an.`, 'schlecht'); return true;
   },
   wegKette() { const R = this.R, k = this.kette; k.textContent = ''; const q = (t, c) => k.append(el('span', c, t)); q('X ' + R.x.n, 'x'); for (const s of R.w) q(s.n, 'g'); if (!R.fertig) q('…', 'o'); q('Y ' + R.y.n, 'x'); k.scrollLeft = k.scrollWidth; },
   wegEingabe(t) {
-    const R = this.R; if (this.sperre) return; const l = R.w[R.w.length - 1] || R.x, da = R.da[R.da.length - 1], c = this.suche(t); let an = c.filter(q => q[0] !== l && this.trifft(da, q[0])); if (!an.length && c.length && c[0][1] > 0) { const e = glatt(t); an = [...new Set([...da].flatMap(a => [...this.st[a].zu]).map(b => this.st[b].s))].filter(s => s !== l && this.nennbar(s)).map(s => [s, naehe(e, s.g)]).filter(q => passtZu(q[1], q[0].g)).sort((a, b) => a[1] - b[1]); }   // vertippt: eine passende Straße an der Kreuzung geht vor
-    const nein = m => { this.klang(false); this.feld.select(); this.sag(m, 'schlecht'); };
-    if (!c.length) { const e = stamm(glatt(t)), f = [...new Set([...da].flatMap(a => [...this.st[a].zu]).map(b => this.st[b].s))].find(s => stamm(s.g) !== s.g && stamm(s.g) === e); if (f) { this.feld.select(); this.sag(glatt(t) === e ? 'Fast. Da fehlt noch etwas: Straße, Weg, Platz …?' : 'Fast. Der vordere Teil stimmt, die Endung nicht.', 'info'); } else nein(`„${t}“ kenne ich in Münster nicht.`); return; }
-    if (!an.length) { const s = c[0][0]; this.zeig = [...R.w.map(q => [q, 'gut']), ...(s === l || s === R.y ? [] : [[s, 'falsch']])]; this.malen(); nein(s === l ? `Auf „${s.n}“ bist du schon.` : s === R.y ? `„${l.n}“ trifft noch nicht auf „${s.n}“.` : `„${s.n}“ schließt nicht an „${l.n}“ an.`); return; }
-    const [s, d] = an[0]; if (s === R.y) { this.wegFertig(); return; } if (s === R.x || R.w.includes(s)) { nein(`„${s.n}“ hast du schon genannt.`); return; }
-    R.w.push(s); R.da.push(this.hin(da, s)); R.tipp = null; if (this.trifft(R.da[R.da.length - 1], R.y)) { this.wegFertig(d); return; } this.klang(true); this.sag(d ? `Fast richtig geschrieben, zählt: ${s.n}` : `${s.n}, weiter.`, 'gut'); this.wegStand(true); if (!this.sichtbar(s, 0.3)) this.zeigen(s, true);
+    const R = this.R, s = this.ziel; if (this.sperre || !s) return; const v = this.vergleich(t, s);
+    if (v.art === 'genau' || v.art === 'fast') { R.da.push(this.hin(R.da[R.da.length - 1], s)); R.w.push(s); this.ziel = null; if (this.trifft(R.da[R.da.length - 1], R.y)) { this.wegFertig(); return; } this.klang(true); this.wegStand(); this.sag(v.art === 'fast' ? `Fast richtig geschrieben, zählt: ${s.n}` : `${s.n}, weiter.`, 'gut'); return; }
+    this.feld.select(); if (v.art === 'endung') { this.sag(v.fehlt ? 'Fast. Da fehlt noch etwas: Straße, Weg, Platz …?' : 'Fast. Der vordere Teil stimmt, die Endung nicht.', 'info'); return; }
+    this.klang(false); if (s.art) this.fehler(s.n); this.sag(v.andere ? `„${v.andere.n}“ liegt woanders.` : 'So heißt diese Straße nicht.', 'schlecht');
   },
-  wegTipp() { const R = this.R, da = R.da[R.da.length - 1], w = this.kurz(da, R.y, R.eng) || this.kurz(da, R.y); R.hilfe = true; if (!w || !w.length) { this.sag('Von hier geht es nicht weiter. Nimm die letzte Straße zurück.', 'info'); this.fokus(); return; } R.tipp = w[0]; const s = w[0]; this.sag(`Gelb gestrichelt: Sie beginnt mit „${s.n.slice(0, 2)}“ und hat ${s.n.length} Zeichen. Der Weg zählt damit nicht für die Errungenschaft.`, 'info'); this.wegStand(true); if (!this.sichtbar(s, 0.3)) this.zeigen(s, true); },
-  wegLoesung() { const R = this.R, da = R.da[R.da.length - 1], w = this.kurz(da, R.y, R.eng) || this.kurz(da, R.y); R.hilfe = true; R.fertig = true; this.sperre = true; this.eingabe(false); const alt = [...R.w]; if (w) R.w.push(...w); this.wegKette(); this.zeig = R.w.map(s => [s, alt.includes(s) ? 'gut' : 'frage']); this.passt(this.kasten([R.x, R.y, ...R.w]), 1.2); this.kopf('Ein möglicher Weg', `${R.x.n} → ${R.y.n}`); this.sag(`Über ${R.w.map(s => s.n).join(', ')}.`, 'info'); this.wegEnde(); },
-  wegFertig(d) {
+  wegTipp() {
+    const R = this.R, da = R.da[R.da.length - 1]; let s = this.ziel; R.hilfe = true; if (!s) { const w = this.kurz(da, R.y, R.eng) || this.kurz(da, R.y); if (!w || !w.length) { this.sag('Von hier geht es nicht weiter. Nimm die letzte Straße zurück.', 'info'); return; } s = w[0]; if (!this.sichtbar(s, 0.3) || Math.max(s.hb[2] - s.hb[0], s.hb[3] - s.hb[1]) * this.v.sc < 60) this.zeigen(s); this.wegWahl(s); }
+    this.sag(`Die blaue Straße beginnt mit „${s.n.slice(0, 2)}“ und hat ${s.n.length} Zeichen. Der Weg zählt nicht mehr für die Errungenschaft.`, 'info'); this.fokus();
+  },
+  wegLoesung() { const R = this.R, da = R.da[R.da.length - 1], w = this.kurz(da, R.y, R.eng) || this.kurz(da, R.y); R.hilfe = true; R.fertig = true; this.sperre = true; this.ziel = null; this.eingabe(false); const alt = [...R.w]; if (w) R.w.push(...w); this.wegKette(); this.zeig = R.w.map(s => [s, alt.includes(s) ? 'gut' : 'frage']); this.passt(this.kasten([R.x, R.y, ...R.w]), 1.2); this.kopf('Ein möglicher Weg', `${R.x.n} → ${R.y.n}`); this.sag(`Über ${R.w.map(s => s.n).join(', ')}.`, 'info'); this.wegEnde(); },
+  wegFertig() {
     const R = this.R, n = R.w.length; R.fertig = true; this.sperre = true; this.klang(true); this.eingabe(false); if (!R.hilfe && n) { this.wege++; this.sichern(); } this.wegKette(); this.zeig = R.w.map(s => [s, 'gut']); this.passt(this.kasten([R.x, R.y, ...R.w]), 1.2); this.kopf(R.hilfe ? 'Verbunden, mit Hilfe' : 'Verbunden', `${R.x.n} → ${R.y.n}`);
     this.sag(`${n === 1 ? 'Eine Straße' : `${n} Straßen`} dazwischen.${R.soll.length < n ? ` Es geht auch mit ${R.soll.length === 1 ? 'einer' : R.soll.length}: ${R.soll.map(s => s.n).join(', ')}.` : ' Mit weniger geht es nicht.'}`, 'gut'); this.wegEnde();
   },
@@ -257,8 +277,8 @@ export const LERNPC = {
 
   // ---------------------------------------------------------- Karte
   groesse() { const r = this.feldK.getBoundingClientRect(); return [r.width, r.height, r]; },
-  passt(b, f = 1.08) { const [w, h] = this.groesse(), u = Math.min(120, h * 0.25), sc = klemm(Math.min(w / Math.max(400, (b[2] - b[0]) * f), (h - u) / Math.max(300, (b[3] - b[1]) * f)), 0.01, 3); this.v = { x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2 - u * (this.art === 'r' ? 0.25 : 0.4) / sc, sc }; this.malen(); },   // etwas nach unten gerückt, oben liegt die Meldung
-  ganz() { this.passt(this.art === 'r' && this.kasten2 && this.R ? this.kasten2 : this.kasten(this.art === 'w' ? this.S.filter(s => s.art) : this.M), this.art === 'r' ? 1.25 : 1.05); },
+  passt(b, f = 1.08) { const [w, h] = this.groesse(); this.zuletztP = [b, f, performance.now(), h]; const u = Math.min(120, h * 0.25), sc = klemm(Math.min(w / Math.max(400, (b[2] - b[0]) * f), (h - u) / Math.max(300, (b[3] - b[1]) * f)), 0.01, 3); this.vorV = null; this.v = { x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2 - u * (this.art === 'r' ? 0.25 : 0.4) / sc, sc }; this.malen(); },   // etwas nach unten gerückt, oben liegt die Meldung
+  ganz() { this.passt(this.art === 'r' && this.kasten2 && this.R ? this.kasten2 : this.kasten(this.art === 'w' ? this.S.filter(s => s.art) : this.M), this.art === 'r' ? 1.5 : 1.05); },
   zeigen(s, weit) { const b = s.hb, m = weit ? 1500 : 700, dx = Math.max(0, m - (b[2] - b[0])) / 2, dz = Math.max(0, m * 0.7 - (b[3] - b[1])) / 2; if (weit) { this.v.x = (b[0] + b[2]) / 2; this.v.z = (b[1] + b[3]) / 2; this.malen(); return; } this.passt([b[0] - dx, b[1] - dz, b[2] + dx, b[3] + dz], 1.35); },
   ausschnitt(s) { const b = s.hb, q = Math.max(3000, (b[2] - b[0]) * 1.5, (b[3] - b[1]) * 1.5) / 2, v = () => (Math.random() - 0.5) * q * 0.5, x = (b[0] + b[2]) / 2 + v(), z = (b[1] + b[3]) / 2 + v(); this.passt([x - q, z - q, x + q, z + q], 1); },   // Wiederholung: Umgebung der Straße, aber nicht genau in der Mitte
   sichtbar(s, teil = 0) { const [w, h] = this.groesse(), { x, z, sc } = this.v, a = w / 2 / sc, b = h / 2 / sc; if (teil) return Math.abs((s.hb[0] + s.hb[2]) / 2 - x) < a && Math.abs((s.hb[1] + s.hb[3]) / 2 - z) < b; for (const l of s.l) for (let i = 1; i < l.length; i += 2) if (Math.abs(l[i] - x) < a && Math.abs(l[i + 1] - z) < b) return true; return false; },   // teil: Mitte der Straße im Bild, sonst irgendein Punkt
@@ -276,10 +296,10 @@ export const LERNPC = {
     c.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), ...ort(e)); }, { passive: false });
   },
   klick(px, py, maus) {
-    if (this.sperre || this.art === 'r' || this.art === 'w' && !this.form.hidden) return; const [w, h] = this.groesse(), v = this.v, x = v.x + (px - w / 2) / v.sc, z = v.z + (py - h / 2) / v.sc, r = maus ? 10 : 22, R = r / v.sc + 12, l = [];
+    if (this.sperre || this.art === 'r' && !this.R || this.art === 'w' && !this.form.hidden) return; const [w, h] = this.groesse(), v = this.v, x = v.x + (px - w / 2) / v.sc, z = v.z + (py - h / 2) / v.sc, r = maus ? 10 : 22, R = r / v.sc + 12, l = [];
     for (const s of this.klickbar) { if (x < s.bb[0] - R || x > s.bb[2] + R || z < s.bb[1] - R || z > s.bb[3] + R) continue; const d = Math.max(0, this.fern(s, x, z) - s.br / 2) * v.sc; if (d < r) l.push([s, d]); }
-    if (!l.length) return; l.sort((a, b) => a[1] - b[1]); if (l.length > 3 && v.sc < 0.6) { this.zoom(2.6, px, py); this.v.x = x; this.v.z = z; this.malen(); this.sag('Hier liegen viele Straßen dicht beieinander. Jetzt noch einmal genau antippen.', 'info'); return; }
-    if (this.art === 'b') { const s = l[0][0]; if (this.B.has(s.n)) { this.sag(`${s.n}, schon benannt.`, 'gut'); if (this.ziel) this.fokus(); return; } this.nenneFrage(s); } else this.findeKlick(l);
+    if (!l.length) return; l.sort((a, b) => a[1] - b[1]); const dicht = l.length > 3 && v.sc < 0.6; if (this.art === 'r' && this.wegKlick(l, dicht, x, z)) return; if (dicht) { this.zoom(2.6, px, py); this.v.x = x; this.v.z = z; this.malen(); this.sag('Hier liegen viele Straßen dicht beieinander. Jetzt noch einmal genau antippen.', 'info'); return; }
+    if (this.art === 'b') { const s = l[0][0]; if (this.B.has(s.n)) { this.sag(`${s.n}, schon benannt.`, 'gut'); if (this.ziel) this.fokus(); return; } this.nenneFrage(s, false, [x, z]); } else this.findeKlick(l);
   },
   malen() { if (this.raf || !this.offen || !this.art) return; this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.offen && this.art) this.zeichnen(); }); },
   zeichnen() {
@@ -290,11 +310,11 @@ export const LERNPC = {
     const strich = (s, farbe, min, plus = 0) => { g.strokeStyle = farbe; g.lineWidth = Math.max(min, s.br * 0.8 * sc) / sc + plus / sc; g.stroke(s.p); }, eng = sc < 0.12; g.lineCap = g.lineJoin = eng ? 'butt' : 'round'; if (eng) g.lineJoin = 'bevel'; const gruen = [], hell = [];
     for (const s of this.S) { if (!da(s) || zeig.has(s)) continue; if (gut && gut.has(s.n)) { gruen.push(s); continue; } if (this.klickbar.has(s) && this.art !== 'r') { hell.push(s); continue; } const a = /^motorway/.test(s.k), b = /^trunk/.test(s.k) || NUMMER.test(s.n); strich(s, a ? FARBE.auto : b ? FARBE.bund : R && s.art > 1 ? FARBE.klick : R || this.art === 'w' || this.wahlen.haupt && s.art ? FARBE.neben : FARBE.fern, a || b ? 1.6 : R && s.art > 1 ? 1.4 : 0.7); }
     for (const s of hell) strich(s, FARBE.klick, s.art > 1 ? 1.8 : 1.1); g.lineCap = g.lineJoin = 'round'; for (const s of gruen) strich(s, FARBE.gut, 2.6);
-    for (const [s, a] of zeig) { if (!da(s)) continue; if (a === 'tipp') g.setLineDash([12 / sc, 9 / sc]); strich(s, '#0a1322', 5, 5); strich(s, FARBE[a === 'tipp' ? 'frage' : a], 5); g.setLineDash([]); }
+    for (const [s, a] of zeig) { if (!da(s)) continue; strich(s, '#0a1322', 5, 5); strich(s, FARBE[a], 5); }
     // Beschriftung: Stadtteile, Fernstraßen, Gewusstes und Aufgedecktes. Gefragte Straßen bleiben ohne Namen.
     g.setTransform(q, 0, 0, q, 0, 0); const belegt = [], P = (a, b) => [(a - x) * sc + w / 2, (b - z) * sc + h / 2], platz = (a, b, br, ho) => { for (const r of belegt) if (Math.abs(r[0] - a) < (r[2] + br) / 2 && Math.abs(r[1] - b) < (r[3] + ho) / 2) return false; belegt.push([a, b, br, ho]); return true; }; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const name = (s, farbe, immer) => { const px = immer ? 16 : 13; g.font = `700 ${px}px "Barlow Condensed", Arial, sans-serif`; const br = g.measureText(s.n).width; if (!immer && s.ll * sc < br * 0.8) return; const [a, b, wi] = this.anker(s, x0, x1, z0, z1), [X, Y] = P(a, b); if (X < 0 || Y < 0 || X > w || Y > h) return; const co = Math.abs(Math.cos(wi)), si = Math.abs(Math.sin(wi)); if (!platz(X, Y, br * co + px * si, br * si + px * co) && immer !== 1) return; g.save(); g.translate(X, Y); if (immer) g.translate(0, -16); else g.rotate(wi); g.strokeStyle = '#0a1322'; g.lineWidth = 4; g.strokeText(s.n, 0, 0); g.fillStyle = farbe; g.fillText(s.n, 0, 0); g.restore(); };
-    const auf = !this.ziel || this.sperre; for (const [s, a] of [...zeig].sort((u, v) => (u[1] === 'gut') - (v[1] === 'gut'))) if (a !== 'tipp' && da(s) && (s !== this.ziel || auf)) name(s, a === 'gut' ? '#c9ffdb' : a === 'falsch' ? '#ffc4bd' : '#ffe99a', a === 'gut' && zeig.size > 2 ? 2 : 1);
+    const auf = !this.ziel || this.sperre; for (const [s, a] of [...zeig].sort((u, v) => (u[1] === 'gut') - (v[1] === 'gut'))) if (da(s) && (s !== this.ziel || auf)) name(s, a === 'gut' ? '#c9ffdb' : a === 'falsch' ? '#ffc4bd' : '#ffe99a', a === 'gut' && zeig.size > 2 ? 2 : 1);
     for (const s of this.S) if (/^(A 1|A 43|B 51|B 54|B 481|Umgehungsstraße)$/.test(s.n) && da(s) && !zeig.has(s) && !(this.klickbar.has(s) && this.art !== 'r')) name(s, '#f0d9a8'); for (const s of gruen.sort((a, b) => b.art - a.art || b.len - a.len)) name(s, '#c9ffdb');
     if (sc < 0.25) { g.font = '600 13px "Barlow Condensed", Arial, sans-serif'; g.fillStyle = 'rgba(200,214,238,.8)'; for (const L of G.l) { if (!L.use) continue; const [a, b] = P((L.bb[0] + L.bb[2]) / 2, (L.bb[1] + L.bb[3]) / 2), br = g.measureText(L.n).width; if (a > 0 && b > 0 && a < w && b < h && platz(a, b, br + 8, 16)) g.fillText(L.n, a, b); } }
     if (R) for (const [t, s] of [['X', R.x], ['Y', R.y]]) { const [a, b] = this.anker(s, x0, x1, z0, z1), [X, Y] = P(a, b); g.fillStyle = FARBE.frage; g.strokeStyle = '#0a1322'; g.lineWidth = 2; g.beginPath(); g.arc(X, Y + 8, 12, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#111'; g.font = '700 16px "Barlow Condensed", Arial, sans-serif'; g.fillText(t, X, Y + 9); }
@@ -327,4 +347,7 @@ const STIL = `#lpc{position:fixed;left:0;right:0;top:0;height:100vh;display:none
 @media (max-height:460px){#lpc .lheim{padding-top:8px;padding-bottom:8px}#lpc .lhk{margin-bottom:6px}#lpc h2{font-size:25px}#lpc .lopt{margin-bottom:8px}#lpc .lk{min-height:0;padding:8px 12px}#lpc .lk p{margin:2px 0 4px;font-size:14px;line-height:1.25}#lpc .lk b{font-size:20px}#lpc .lkarten{gap:8px}
 #lpc .lkopf{padding-top:5px;padding-bottom:5px;gap:5px 8px;flex-wrap:nowrap}#lpc .lfrage b{font-size:20px}#lpc .lfrage small{font-size:12px}#lpc .lkopf button{padding:0 11px}#lpc .tippt .lfrage{flex:1 1 120px}#lpc .tippt form{flex:2 1 200px}#lpc .weg.tippt .lfrage,#lpc .weg.tippt .lzahl{display:none}#lpc .weg.tippt form{max-width:none}#lpc .lmeld{top:6px;padding:4px 12px;font-size:16px}#lpc .lkette{bottom:6px;flex-wrap:nowrap;max-height:none}#lpc .lkette span{font-size:14px;padding:1px 9px}#lpc .lzoom{bottom:6px;gap:4px}#lpc .lzoom button{min-height:40px;width:44px}}
 @media (max-width:640px){#lpc .lkopf{flex-wrap:wrap!important}#lpc .lheim{padding-left:14px;padding-right:14px}}
+#lpc .ltast{display:none;padding:0 9px!important;line-height:0}#lpc .fok .ltast{display:block}
+#lpc.eng .lkopf{padding-top:3px;padding-bottom:3px;gap:6px;flex-wrap:nowrap!important}#lpc.eng .lkopf button{padding:0 10px}#lpc.eng .lkopf button,#lpc.eng input{min-height:40px;height:40px}#lpc.eng form{gap:6px}#lpc.eng .lmeld{top:auto;bottom:3px;padding:2px 10px;font-size:15px;border-width:1px;max-width:calc(100% - 12px)}
+@media (max-width:640px){#lpc.eng .tippt .lkn{display:none}#lpc.eng .tippt form{flex:1 1 auto}}
 #lpc.eng .tippt .lfrage,#lpc.eng .tippt .lzur,#lpc.eng .tippt .lzahl,#lpc.eng .lkette,#lpc.eng .lzoom{display:none}#lpc.eng .tippt form{max-width:none}`;
