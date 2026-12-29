@@ -365,55 +365,55 @@ export const FIGUR = {
   }
 };
 // Umkleideraum südlich vom Wachraum, Tür rechts neben den Spinden (umkleide.py). Der Spiegel zeigt den Raum aus der gespiegelten Blickrichtung, nur wenn man ihn sehen kann
-const AUSR_X = 3.35, AUSR_Z = 9.5;   // Platz des Ausrüsters, wie ORTE[8] in wachraum.js
+const AUSR_X = 8.85, AUSR_Z = 10.25;   // Platz des Ausrüsters, wie ORTE[8] in wachraum.js
 const TUER = [8.72, 9.82], SCHNITT = new THREE.Frustum(), SCHM = new THREE.Matrix4(), KASTEN = new THREE.Box3();
 export const UMKLEIDE = {
-  innen: (x, y, z) => (x > 1.75 && x < 9.85 && z > 7.35 && z < 11.25) || (x > TUER[0] + 0.14 && x < TUER[1] - 0.14 && z > 6.8 && z < 7.4 && y < 2.3),
+  innen: (x, y, z) => (x > 3.35 && x < 9.85 && z > 7.35 && z < 11.25) || (x > TUER[0] + 0.14 && x < TUER[1] - 0.14 && z > 6.8 && z < 7.4 && y < 2.3),
   zone: (x, z) => x > 10.1 ? 2 : z > 7.1 ? 1 : 0,   // Wachraum, Umkleide, Schießanlage: Ansprechen nur im selben Raum
   bauen(W, B, { Z, bild, schild, wand, H }) {
-    wand(1.4, 1.6, 7.2, 11.6); wand(1.6, 10, 11.4, 11.6); wand(10, 10.2, 7.2, 11.6); B(8.8, 0.1, 4.4, 5.8, H, 9.4, '#e4e4e0', { decke: 1 });
-    const boden = tafelBoden(), m = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 4.4), new THREE.MeshLambertMaterial({ map: boden })); m.rotation.x = -PI / 2; m.position.set(5.8, 0, 9.2); m.receiveShadow = true; W.raum.add(m);
+    wand(3, 3.2, 7.2, 11.6); wand(3.2, 10, 11.4, 11.6); wand(10, 10.2, 7.2, 11.6); B(7.2, 0.1, 4.4, 6.6, H, 9.4, '#e4e4e0', { decke: 1 });
+    const boden = tafelBoden(), m = new THREE.Mesh(new THREE.PlaneGeometry(7, 4.4), new THREE.MeshLambertMaterial({ map: boden })); m.rotation.x = -PI / 2; m.position.set(6.6, 0, 9.2); m.receiveShadow = true; W.raum.add(m);
     for (const x of TUER) B(0.07, 2.45, 0.26, x, 0, 7.1, '#4a5560'); B(TUER[1] - TUER[0] + 0.07, 0.07, 0.26, (TUER[0] + TUER[1]) / 2, 2.42, 7.1, '#4a5560'); B(1.1, 0.012, 0.24, 9.27, 0, 7.1, '#6d747c');
     bild(schild('Umkleide', '#24508f', '#fff'), 1.1, 0.27, 9.27, 2.72, 6.98, PI); bild(schild('Ausrüster', '#ffd23f', '#111'), 1.1, 0.27, 9.27, 3.01, 6.98, PI);
-    for (const [x, z] of [[2.9, 9.3], [5.7, 9.3], [8.4, 9.3]]) { B(1.5, 0.03, 0.6, x, H - 0.03, z, '#ffffff', { hell: 1 }); B(1.6, 0.02, 0.7, x, H - 0.02, z, '#a9adb0', { decke: 1 }); }
-    // Spinde an der Nordwand, Bank davor
+    for (const [x, z] of [[4.6, 9.3], [6.6, 9.3], [8.6, 9.3]]) { B(1.5, 0.03, 0.6, x, H - 0.03, z, '#ffffff', { hell: 1 }); B(1.6, 0.02, 0.7, x, H - 0.02, z, '#a9adb0', { decke: 1 }); }
+    // Spinde an der Nordwand, Bank an der Südwand, damit der Blick zum Spiegel frei ist
     for (let i = 0; i < 7; i++) { const x = 4.96 + i * 0.52; B(0.5, 1.9, 0.48, x, 0.06, 7.46, i % 2 ? '#7f93aa' : '#8b9fb6'); B(0.3, 0.02, 0.01, x, 1.65, 7.705, '#4d5a68'); B(0.3, 0.02, 0.01, x, 1.58, 7.705, '#4d5a68'); B(0.03, 0.12, 0.02, x + 0.17, 0.98, 7.71, '#33404d'); } W.fest.push([4.7, 8.34, 7.2, 7.72, 0, 2]);
-    B(1.9, 0.06, 0.42, 6.2, 0.42, 9.3, '#b98d5a'); for (const x of [5.45, 6.95]) B(0.06, 0.42, 0.34, x, 0, 9.3, '#5a636d'); W.fest.push([5.25, 7.15, 9.09, 9.51, 0, 0.5]); B(0.36, 0.09, 0.26, 5.7, 0.48, 9.3, '#262b4e', { ry: 0.15 }); B(0.34, 0.05, 0.25, 5.7, 0.57, 9.3, '#a9c6e8', { ry: 0.15 }); B(0.44, 0.2, 0.34, 6.6, 0.48, 9.3, '#1b1c20', { ry: -0.2 }); B(0.3, 0.05, 0.05, 6.6, 0.68, 9.3, '#33383f', { ry: -0.2 });
-    // Ausrüster (Nutzer 29.12.): Tresen quer im Westen des Raums, er steht dahinter und blickt zur Tür; dahinter Schild, Kleiderstange und Regal
-    const V = (w, h, d, x, y, z, c) => B(d, h, w, AUSR_X + 6.02 - z, y, AUSR_Z + x - 4.4, c), tx = AUSR_X + 0.62, tz = AUSR_Z - 0.5;   // V: Maße wie am alten Platz, um 90 Grad gedreht
-    B(0.55, 1.02, 2.2, tx, 0, tz, '#24508f', { hart: 1 }); B(0.7, 0.05, 2.36, tx, 1.02, tz, '#d8c7a6'); bild(schild('Ausrüstung', '#24508f', '#fff'), 1.7, 0.42, tx + 0.28, 0.58, tz, PI / 2, false); bild(schild('Ausrüster', '#ffd23f', '#111'), 1.9, 0.47, 1.62, 2.6, AUSR_Z - 0.3, PI / 2);
+    B(1.9, 0.06, 0.42, 4.85, 0.42, 11, '#b98d5a'); for (const x of [4.1, 5.6]) B(0.06, 0.42, 0.34, x, 0, 11, '#5a636d'); W.fest.push([3.9, 5.8, 10.79, 11.21, 0, 0.5]); B(0.36, 0.09, 0.26, 4.35, 0.48, 11, '#262b4e', { ry: 0.15 }); B(0.34, 0.05, 0.25, 4.35, 0.57, 11, '#a9c6e8', { ry: 0.15 }); B(0.44, 0.2, 0.34, 5.25, 0.48, 11, '#1b1c20', { ry: -0.2 }); B(0.3, 0.05, 0.05, 5.25, 0.68, 11, '#33383f', { ry: -0.2 });
+    // Ausrüster (Nutzer 29.12.): Tresen an der Südwand gegenüber der Tür, er steht dahinter und blickt zur Tür; hinter ihm Schild, Kleiderstange und Regal
+    const V = (w, h, d, x, y, z, c) => B(w, h, d, AUSR_X + x - 4.4, y, AUSR_Z + z - 6.02, c), tx = AUSR_X - 0.5, tz = AUSR_Z - 0.62;   // V: Maße wie am ersten Platz
+    B(2.2, 1.02, 0.55, tx, 0, tz, '#24508f', { hart: 1 }); B(2.36, 0.05, 0.7, tx, 1.02, tz, '#d8c7a6'); bild(schild('Ausrüstung', '#24508f', '#fff'), 1.7, 0.42, tx, 0.58, tz - 0.28, PI, false); bild(schild('Ausrüster', '#ffd23f', '#111'), 1.9, 0.47, AUSR_X - 0.3, 2.6, 11.38, PI);
     for (const [i, c] of ['#262b4e', '#2b3157', '#a9c6e8', '#262b4e'].entries()) V(0.34 - i * 0.012, 0.045, 0.27, 4.62, 1.07 + i * 0.045, 5.42, c); V(0.1, 0.012, 0.012, 4.55, 1.23, 5.28, '#e8ecf0');
-    { const mx = AUSR_X + 0.6, mz = AUSR_Z - 1.2; Z(0.137, 0.133, 0.05, mx, 1.07, mz, '#18223f', 20); Z(0.176, 0.138, 0.06, mx, 1.12, mz, '#f1f2f0', 20); Z(0.156, 0.176, 0.016, mx, 1.18, mz, '#fafaf8', 20); V(0.17, 0.012, 0.1, 3.2, 1.075, 5.26, '#0c0d11'); V(0.05, 0.05, 0.012, 3.2, 1.125, 5.262, '#cfd5dc'); V(0.02, 0.028, 0.004, 3.21, 1.136, 5.2535, '#1f8a3e'); V(0.02, 0.028, 0.004, 3.19, 1.136, 5.2535, '#d0202b'); }
-    for (const z of [7.95, 9.45]) { B(0.04, 1.75, 0.04, 2.05, 0, z, '#9aa0a6'); B(0.5, 0.03, 0.05, 2.05, 0, z, '#777d84'); } B(0.03, 0.03, 1.54, 2.05, 1.75, 8.7, '#9aa0a6'); W.fest.push([1.8, 2.3, 7.9, 9.5, 0, 1.8]);
-    ['#a9c6e8', '#a9c6e8', '#262b4e', '#24305a', '#24305a', '#1b1c20'].forEach((c, i) => { const z = 8.16 + i * 0.215, d = i > 2 ? 0.13 : 0.08, l = i > 2 ? 0.72 : 0.64; B(0.4, l, d, 2.05, 1.62 - l, z, c); B(0.03, 0.13, 0.012, 2.05, 1.62, z, '#c9ced3'); for (const s of [-1, 1]) B(0.1, i > 2 ? 0.6 : 0.24, d * 0.8, 2.05 + s * 0.235, 1.58 - (i > 2 ? 0.6 : 0.24), z, c); if (i === 3 || i === 4) B(0.41, 0.02, d + 0.006, 2.05, 1.38, z, '#e8ecf0'); });
-    for (const y of [0.12, 0.62, 1.12, 1.62]) B(0.34, 0.04, 1.22, 1.79, y, 10.5, '#8b929a'); for (const z of [9.87, 11.13]) B(0.36, 1.75, 0.04, 1.79, 0, z, '#6d747c'); W.fest.push([1.6, 1.98, 9.85, 11.15, 0, 1.75]);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const z = 10.1 + i * 0.4; if (r < 2) B(0.28, 0.26 + (i + r) % 2 * 0.08, 0.34, 1.8, 0.16 + r * 0.5, z, ['#b98d5a', '#c79c69', '#a87f50'][(i + r) % 3]); else Z(0.12, 0.14, 0.2, 1.8, 1.16, z, ['#f1f2f0', '#1b1c20', '#f1f2f0'][i], 18); }
+    { const mx = AUSR_X - 1.2, mz = AUSR_Z - 0.6; Z(0.137, 0.133, 0.05, mx, 1.07, mz, '#18223f', 20); Z(0.176, 0.138, 0.06, mx, 1.12, mz, '#f1f2f0', 20); Z(0.156, 0.176, 0.016, mx, 1.18, mz, '#fafaf8', 20); V(0.17, 0.012, 0.1, 3.2, 1.075, 5.26, '#0c0d11'); V(0.05, 0.05, 0.012, 3.2, 1.125, 5.262, '#cfd5dc'); V(0.02, 0.028, 0.004, 3.21, 1.136, 5.2535, '#1f8a3e'); V(0.02, 0.028, 0.004, 3.19, 1.136, 5.2535, '#d0202b'); }
+    const sx = AUSR_X - 1.55, sz = 10.95; for (const x of [sx, sx + 1.5]) { B(0.04, 1.75, 0.04, x, 0, sz, '#9aa0a6'); B(0.05, 0.03, 0.5, x, 0, sz, '#777d84'); } B(1.54, 0.03, 0.03, sx + 0.75, 1.75, sz, '#9aa0a6'); W.fest.push([sx - 0.05, sx + 1.55, 10.7, 11.2, 0, 1.8]);
+    ['#a9c6e8', '#a9c6e8', '#262b4e', '#24305a', '#24305a', '#1b1c20'].forEach((c, i) => { const x = sx + 0.21 + i * 0.215, d = i > 2 ? 0.13 : 0.08, l = i > 2 ? 0.72 : 0.64; B(d, l, 0.4, x, 1.62 - l, sz, c); B(0.012, 0.13, 0.03, x, 1.62, sz, '#c9ced3'); for (const s of [-1, 1]) B(d * 0.8, i > 2 ? 0.6 : 0.24, 0.1, x, 1.58 - (i > 2 ? 0.6 : 0.24), sz + s * 0.235, c); if (i === 3 || i === 4) B(d + 0.006, 0.02, 0.41, x, 1.38, sz, '#e8ecf0'); });
+    for (const y of [0.12, 0.62, 1.12, 1.62]) B(1.22, 0.04, 0.34, 6.5, y, 11.21, '#8b929a'); for (const x of [5.87, 7.13]) B(0.04, 1.75, 0.36, x, 0, 11.21, '#6d747c'); W.fest.push([5.85, 7.15, 11.02, 11.4, 0, 1.75]);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const x = 6.1 + i * 0.4; if (r < 2) B(0.34, 0.26 + (i + r) % 2 * 0.08, 0.28, x, 0.16 + r * 0.5, 11.2, ['#b98d5a', '#c79c69', '#a87f50'][(i + r) % 3]); else Z(0.12, 0.14, 0.2, x, 1.16, 11.2, ['#f1f2f0', '#1b1c20', '#f1f2f0'][i], 18); }
     // Regal mit Schuhen und Mützen an der Ostwand
     for (const y of [0.12, 0.62, 1.12, 1.62]) B(0.34, 0.04, 1.7, 9.8, y, 9.3, '#c9ab7c'); for (const z of [8.45, 10.15]) B(0.34, 1.7, 0.04, 9.8, 0, z, '#b4966a'); W.fest.push([9.6, 10, 8.4, 10.2, 0, 1.7]);
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) for (const y of [0.16, 0.66]) { const z = 8.68 + i * 0.31, c = ['#15171b', '#4a3524', '#e8e8e4', '#15171b', '#7a2f2f'][(i + (y > 0.5 ? 2 : 0)) % 5]; B(0.25, 0.07, 0.09, 9.79, y, z + s * 0.055, c); B(0.11, 0.1, 0.09, 9.86, y + 0.07, z + s * 0.055, c); }
     for (const [i, z] of [8.75, 9.3, 9.85].entries()) { Z(0.133, 0.13, 0.05, 9.79, 1.16, z, '#18223f', 20); Z(0.172, 0.135, 0.06, 9.79, 1.21, z, i === 1 ? '#262b4e' : '#f1f2f0', 20); } for (const [i, c] of ['#e9f0f5', '#9fc6e6', '#e9f0f5'].entries()) B(0.27, 0.06, 0.4, 9.8, 1.66 + i * 0.06, 8.8, c); B(0.26, 0.26, 0.34, 9.8, 1.66, 9.75, '#b98d5a');
     // Pflanze, Teppich, Lichtleisten am Spiegel
-    Z(0.2, 0.15, 0.4, 6.35, 0, 11.05, '#8a5a3c'); W.fest.push([6.1, 6.6, 10.8, 11.3, 0, 1.5]); for (let i = 0; i < 9; i++) B(0.09, 0.85, 0.02, 6.35 + Math.sin(i * 2.4) * 0.16, 0.38, 11.05 + Math.cos(i * 2.4) * 0.16, i % 2 ? '#3f7d43' : '#4f9350', { ry: i * 2.4, rx: 0.32 });
-    B(2.0, 0.014, 1.2, SPIEGEL.x, 0, 10.35, '#27466f'); B(1.8, 0.017, 1.0, SPIEGEL.x, 0, 10.35, '#2f568a'); SPIEGEL.bauen(W, B); for (const s of [-1, 1]) B(0.07, 1.9, 0.05, SPIEGEL.x + s * (SPIEGEL.b / 2 + 0.12), 0.22, 11.36, '#fff8ea', { hell: 1 });
+    Z(0.2, 0.15, 0.4, 3.6, 0, 11.08, '#8a5a3c'); W.fest.push([3.35, 3.85, 10.85, 11.35, 0, 1.5]); for (let i = 0; i < 9; i++) B(0.09, 0.85, 0.02, 3.6 + Math.sin(i * 2.4) * 0.16, 0.38, 11.08 + Math.cos(i * 2.4) * 0.16, i % 2 ? '#3f7d43' : '#4f9350', { ry: i * 2.4, rx: 0.32 });
+    B(1.2, 0.014, 2.2, 4.25, 0, SPIEGEL.z, '#27466f'); B(1.0, 0.017, 2.0, 4.25, 0, SPIEGEL.z, '#2f568a'); SPIEGEL.bauen(W, B); for (const s of [-1, 1]) B(0.05, 1.9, 0.07, SPIEGEL.x + 0.04, 0.22, SPIEGEL.z + s * (SPIEGEL.b / 2 + 0.12), '#fff8ea', { hell: 1 }); bild(schild('Spiegel', '#24508f', '#fff'), 1.5, 0.37, SPIEGEL.x + 0.02, 2.62, SPIEGEL.z, PI / 2);
   }
 };
 function tafelBoden() {   // Dielen
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); ['#b08d63', '#a98459', '#b79569', '#a37f55'].forEach((q, i) => { g.fillStyle = q; g.fillRect(i * 64, 0, 64, 256); g.fillStyle = 'rgba(70,45,20,.4)'; g.fillRect(i * 64, 0, 2, 256); g.fillRect(i * 64, (i * 97) % 256, 64, 2); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10.5, 3); return t;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); ['#b08d63', '#a98459', '#b79569', '#a37f55'].forEach((q, i) => { g.fillStyle = q; g.fillRect(i * 64, 0, 64, 256); g.fillStyle = 'rgba(70,45,20,.4)'; g.fillRect(i * 64, 0, 2, 256); g.fillRect(i * 64, (i * 97) % 256, 64, 2); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8.75, 3); return t;
 }
-export const SPIEGEL = { name: 'Spiegel', text: 'Aussehen ändern', x: 8.1, z: 11.4, b: 2.1, y0: 0.12, y1: 2.2,
-  vor(W) { return W.x > 6.8 && W.z > 9 && W.x < 9.6 && Math.cos(W.h - PI) > 0.45; },
+export const SPIEGEL = { name: 'Spiegel', text: 'Aussehen ändern', x: 3.2, z: 9.4, b: 2.4, y0: 0.12, y1: 2.2,   // an der Westwand, blickt nach Osten
+  vor(W) { return W.x > 3 && W.x < 5.9 && W.z > 7.8 && W.z < 10.9 && Math.sin(W.h) > 0.45; },
   bauen(W, B) {
-    const z = this.z; B(this.b + 0.1, this.y1 - this.y0 + 0.1, 0.03, this.x, this.y0 - 0.05, z - 0.015, '#3a4654'); this.t = new THREE.WebGLRenderTarget(660, 654, { samples: 4, type: THREE.HalfFloatType }); const g = new THREE.PlaneGeometry(this.b, this.y1 - this.y0), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
-    const m = this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.t.texture, color: '#e4ecf2' })); m.position.set(this.x, (this.y0 + this.y1) / 2, z - 0.035); m.rotation.y = PI; W.raum.add(m); this.c = new THREE.PerspectiveCamera(); this.c.matrixAutoUpdate = false; this.leer = true;
-    KASTEN.min.set(this.x - this.b / 2, this.y0, z - 0.04); KASTEN.max.set(this.x + this.b / 2, this.y1, z);
+    const x = this.x; B(0.03, this.y1 - this.y0 + 0.1, this.b + 0.1, x + 0.015, this.y0 - 0.05, this.z, '#3a4654'); this.t = new THREE.WebGLRenderTarget(754, 654, { samples: 4, type: THREE.HalfFloatType }); const g = new THREE.PlaneGeometry(this.b, this.y1 - this.y0), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+    const m = this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.t.texture, color: '#e4ecf2' })); m.position.set(x + 0.035, (this.y0 + this.y1) / 2, this.z); m.rotation.y = PI / 2; W.raum.add(m); this.c = new THREE.PerspectiveCamera(); this.c.matrixAutoUpdate = false; this.leer = true;
+    KASTEN.min.set(x, this.y0, this.z - this.b / 2); KASTEN.max.set(x + 0.04, this.y1, this.z + this.b / 2);
   },
   sichtbar(cam) {   // im Blickfeld, und vom Wachraum aus nur durch die Tür
-    const p = cam.position; if (p.z > this.z - 0.09 || p.x > 10) return false; if (p.z < 7) { const k = (this.z - p.z) / (7.1 - p.z), l = p.x + (TUER[0] - p.x) * k, r = p.x + (TUER[1] - p.x) * k; if (r < this.x - this.b / 2 || l > this.x + this.b / 2) return false; }
+    const p = cam.position; if (p.x < this.x + 0.09 || p.x > 10) return false; if (p.z < 7) { const [l, r] = [-1, 1].map(s => p.x + (this.x - p.x) * (7.1 - p.z) / (this.z + s * this.b / 2 - p.z)); if (r < TUER[0] || l > TUER[1]) return false; }
     return SCHNITT.setFromProjectionMatrix(SCHM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsBox(KASTEN);
   },
   zeichnen(W, r, cam) {   // vor dem eigentlichen Bild
-    const p = cam.position, e = this.z - 0.035, d = e - p.z; if (!this.sichtbar(cam) && !this.leer) return; this.leer = false; const q = Math.max(0.3, d), c = this.c, x = p.x;
-    c.matrix.makeTranslation(x, p.y, e + q); c.matrixWorld.copy(c.matrix); c.matrixWorldInverse.copy(c.matrix).invert(); const k = (q + 0.01) / q, n = q + 0.01; c.near = n; c.far = 30; c.projectionMatrix.makePerspective((this.x - this.b / 2 - x) * k, (this.x + this.b / 2 - x) * k, (this.y1 - p.y) * k, (this.y0 - p.y) * k, n, 30, r.coordinateSystem); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.matrixWorldAutoUpdate = false;
+    const p = cam.position, e = this.x + 0.035, d = p.x - e; if (!this.sichtbar(cam) && !this.leer) return; this.leer = false; const q = Math.max(0.3, d), c = this.c, z = p.z;
+    c.matrix.makeRotationY(-PI / 2).setPosition(e - q, p.y, z); c.matrixWorld.copy(c.matrix); c.matrixWorldInverse.copy(c.matrix).invert(); const k = (q + 0.01) / q, n = q + 0.01; c.near = n; c.far = 30; c.projectionMatrix.makePerspective((this.z - this.b / 2 - z) * k, (this.z + this.b / 2 - z) * k, (this.y1 - p.y) * k, (this.y0 - p.y) * k, n, 30, r.coordinateSystem); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.matrixWorldAutoUpdate = false;
     const da = W.ich.visible, alt = r.getRenderTarget(); W.ich.visible = true; this.m.visible = false; r.setRenderTarget(this.t); r.clear(); r.render(W.raum, c); r.setRenderTarget(alt); this.m.visible = true; W.ich.visible = da;
   }
 };
