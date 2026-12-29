@@ -4,6 +4,7 @@ import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
+import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
@@ -389,6 +390,7 @@ async function loadTile(key, i, j) {
   PICASSO.bau(grp, key);
   MUSEUM.bau(grp, key);
   LUECKEN.bau(grp, key, MATS);
+  HALT.bau(grp, key);
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, LUECKEN.baeume(key, Array.isArray(d) ? d : d.t)); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
@@ -1729,11 +1731,8 @@ function buildFurniture(by, inst) {
     'F:board': merge([colored(at(new THREE.BoxGeometry(1.2, 0.9, 0.06), 0, 1.5, 0), '#2a4a7a'), colored(at(new THREE.BoxGeometry(0.06, 1.5, 0.06), -0.5, 0.75, 0), '#3b3f44'), colored(at(new THREE.BoxGeometry(0.06, 1.5, 0.06), 0.5, 0.75, 0), '#3b3f44')]),
     'F:poster': merge([colored(at(new THREE.BoxGeometry(1.3, 1.9, 0.16), 0, 1.25, 0), '#dfe6ee'), colored(at(new THREE.BoxGeometry(0.1, 0.3, 0.1), 0, 0.15, 0), '#3b3f44')]),
     'F:bicycle_rental': colored(at(new THREE.BoxGeometry(2.5, 1.1, 0.5), 0, 0.55, 0), '#c0392b'),
-    'F:shelter': merge([colored(at(new THREE.BoxGeometry(3.6, 0.12, 1.6), 0, 2.45, 0), '#3b4248'), colored(at(new THREE.BoxGeometry(3.6, 2.2, 0.04), 0, 1.25, -0.72), '#9fb3c4'),
-      colored(at(new THREE.BoxGeometry(0.05, 2.2, 1.4), -1.78, 1.25, -0.05), '#9fb3c4'), colored(at(new THREE.BoxGeometry(0.08, 2.4, 0.08), 1.78, 1.2, -0.72), '#3b4248'),
-      colored(at(new THREE.BoxGeometry(0.08, 2.4, 0.08), -1.78, 1.2, 0.7), '#3b4248'), colored(at(new THREE.BoxGeometry(1.6, 0.05, 0.35), 0.6, 0.48, -0.5), '#5a6066'),
-      colored(at(new THREE.BoxGeometry(1.0, 1.4, 0.06), 1.3, 1.4, -0.68), '#e3d9b0')]),
   };
+  if (by.has('F:shelter')) HALT.haeuschen(by.get('F:shelter'), inst);
   for (const [k, list] of by) { if (!k.startsWith('F:') || !G[k]) continue; const im = inst(G[k], V, list); im.castShadow = true; }
 }
 
@@ -4981,6 +4980,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   PICASSO.start(W);
   MUSEUM.start(W, COLL);
   await LUECKEN.start(COLL, DATA + 'luecken.json');
+  HALT.start(W, COLL);
   SCHILDER.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
