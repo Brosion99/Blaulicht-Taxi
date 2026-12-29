@@ -15,7 +15,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 
 const EINGANG = [['Friesenring', -776, -1361], ['Innenstadt', 204.3, 25.2], ['Moltke', -323.7, 747.4], ['Patronat', 683, 6411.4], ['Hammer', -246.5, 2698.5]];   // Teil des Namens, x, z: vom Nutzer im Luftbild markiert
 export const WR = {
-  an: false, wechsel: false, orte: [], gruppe: null, raum: null, pend: null, scharf: true, steht: 0, geholt: new Set(), haendler: null,   // haendler: Autohändler aus fahrzeuge.js, { name, figur, spruch, v, offen, oeffnen(), debug }
+  um: 1, an: false, wechsel: false, orte: [], gruppe: null, raum: null, pend: null, scharf: true, steht: 0, geholt: new Set(), haendler: null,   // haendler: Autohändler aus fahrzeuge.js, { name, figur, spruch, v, offen, oeffnen(), debug }
  
   init(G, X) {
     this.G = G; this.X = X; this.laden();
@@ -318,7 +318,7 @@ export const WR = {
       else if (!this.zieh) this.zieh = { id: e.pointerId, x: e.clientX, y: e.clientY }; else return; try { d.setPointerCapture(e.pointerId); } catch (x) { } });
     d.addEventListener('pointermove', e => { const s = this.stick, z = this.zieh;
       if (s && s.id === e.pointerId) { let x = (e.clientX - s.x) / 48, y = (e.clientY - s.y) / 48; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } s.dx = x; s.dy = y; $('wrj').firstChild.style.transform = `translate(${x * 48}px,${y * 48}px)`; }
-      else if (z && z.id === e.pointerId) { this.yaw -= (e.clientX - z.x) * 0.006; this.pitch = klemm(this.pitch + (e.clientY - z.y) * 0.004, -0.5, 1.0); z.x = e.clientX; z.y = e.clientY; } });
+      else if (z && z.id === e.pointerId) { this.yaw -= this.um * (e.clientX - z.x) * 0.006; this.pitch = klemm(this.pitch + this.um * (e.clientY - z.y) * 0.004, -0.5, 1.0); z.x = e.clientX; z.y = e.clientY; } });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(n, e => { if (this.stick && this.stick.id === e.pointerId) { this.stick = null; $('wrj').style.display = 'none'; } if (this.zieh && this.zieh.id === e.pointerId) this.zieh = null; });
   },
   // ---------------------------------------------------------- Geräusche (erzeugt, keine Aufnahmen)
