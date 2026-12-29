@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { DEBUG } from './debug.js';
 import { AUSRUESTER, SCHNITTE, arm as uniArm, bein as uniBein, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
+import { LERNPC } from './lernpc.js';   // Straßennamen lernen am rechten Schreibtisch (Nutzer 29.12.)
 import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 import { GRUPPE, LEUTE, ALT } from './kollegen.js';   // Dienstgruppen (Nutzer 29.12.)
@@ -80,7 +81,7 @@ export const WR = {
     setTimeout(() => { if (n !== this.nr) return; this.schluss(); $('fade').style.opacity = 0; }, 850);
   },
   schluss(verwerfen) {   // sofort zurück in die Stadt (auch bei „Zum Hauptmenü“ und „Zurücksetzen“, dort ohne aufgeschobenen Funkspruch)
-    if (!this.an && !this.wechsel) return; SP.schliessen(); const war = this.an; this.nr = (this.nr || 0) + 1; this.an = this.wechsel = false; document.body.classList.remove('wr'); this.stick = this.zieh = null; $('wrj').style.display = 'none'; $('fade').style.opacity = 0;
+    if (!this.an && !this.wechsel) return; SP.schliessen(); LERNPC.schliessen(); if (this.pcT != null) LERNPC.zuende(); const war = this.an; this.nr = (this.nr || 0) + 1; this.an = this.wechsel = false; document.body.classList.remove('wr'); this.stick = this.zieh = null; $('wrj').style.display = 'none'; $('fade').style.opacity = 0;
     if (war) this.X.stadtBild(); this.X.weiterZeit(this.zeit); const f = this.pend; this.pend = null; if (f && !verwerfen) this.X.spaeter(f);
   },
   // ---------------------------------------------------------- Raum
@@ -129,9 +130,9 @@ export const WR = {
     B(0.02, 0.028, 0.004, 3.21, 1.136, 5.2535, '#1f8a3e'); B(0.02, 0.028, 0.004, 3.19, 1.136, 5.2535, '#d0202b');   // Wappen im Stern der ausgelegten Mütze
     const stuhl = (x, z, h, col = '#2b3340') => { const g = [], q = (w, a, d, u, v, o, c) => { const e = new THREE.BoxGeometry(w, a, d); e.translate(u, v + a / 2, o); g.push(colored(e, c)); }; q(0.46, 0.07, 0.44, 0, 0.42, 0, col); q(0.44, 0.5, 0.06, 0, 0.56, 0.25, col); q(0.05, 0.3, 0.05, 0, 0.12, 0, '#777'); q(0.5, 0.05, 0.07, 0, 0.07, 0, '#333'); q(0.07, 0.05, 0.5, 0, 0.07, 0, '#333'); const m = new THREE.Mesh(merge(g), this.mat); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = h; S.add(m); return m; };
     const tisch = (x, z) => { B(1.7, 0.05, 0.8, x, 0.7, z, '#dcc9a3', { hart: 1 }); for (const a of [-0.8, 0.8]) B(0.05, 0.7, 0.7, x + a, 0, z, '#8e959c'); fest.push([x - 0.85, x + 0.85, z - 0.4, z + 0.4, 0, 0.75]); B(0.55, 0.36, 0.04, x, 0.87, z - 0.22, '#15181d'); B(0.06, 0.14, 0.05, x, 0.75, z - 0.24, '#22262c'); B(0.24, 0.02, 0.18, x, 0.75, z - 0.24, '#22262c'); B(0.46, 0.02, 0.16, x, 0.75, z + 0.16, '#2a2f36'); B(0.07, 0.03, 0.11, x + 0.34, 0.75, z + 0.16, '#2a2f36'); };
-    tisch(-4, -1.2); tisch(-1.9, -1.2); this.stuhlRon = stuhl(-4, -0.42, 0); stuhl(-1.8, -0.35, 0.5);
+    tisch(-4, -1.2); tisch(-1.9, -1.2); this.stuhlRon = stuhl(-4, -0.42, 0); this.stuhlPc = stuhl(-1.8, -0.35, 0.5);
     B(0.3, 0.05, 0.22, -4.62, 0.75, -1.1, '#e9e4d6'); B(0.28, 0.05, 0.21, -4.62, 0.8, -1.1, '#cfd9e6'); Z(0.04, 0.035, 0.09, -3.45, 0.75, -1.4, '#1f4fa0'); B(1.7, 0.4, 0.04, -4, 0.75, -1.62, '#9fb0c2'); B(1.7, 0.4, 0.04, -1.9, 0.75, -1.62, '#9fb0c2');
-    this.pc = bild(tafel(256, 160, () => { }), 0.51, 0.32, -4, 1.05, -1.395); bild(tafel(256, 160, (c, w, h) => { c.fillStyle = '#1f4fa0'; c.fillRect(0, 0, w, h); schrift(c, 'POLIZEI', w / 2, 66, 44, '#fff'); schrift(c, 'Bitte anmelden', w / 2, 112, 20, '#cfe0f8'); }), 0.51, 0.32, -1.9, 1.05, -1.395);
+    this.pc = bild(tafel(256, 160, () => { }), 0.51, 0.32, -4, 1.05, -1.395); bild(tafel(256, 160, (c, w, h) => { c.fillStyle = '#1f4fa0'; c.fillRect(0, 0, w, h); c.lineWidth = 7; c.lineCap = 'round'; for (const [f, ...p] of [['#6f93cf', 0, 58, 90, 44, 256, 70], ['#6f93cf', 60, 0, 84, 90, 70, 160], ['#6f93cf', 190, 0, 176, 84, 214, 160], ['#43d675', 0, 122, 100, 104, 256, 128]]) { c.strokeStyle = f; c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(p[2], p[3], p[4], p[5]); c.stroke(); } c.fillStyle = 'rgba(12,21,38,.86)'; c.fillRect(0, 50, w, 58); schrift(c, 'Straßennamen lernen', w / 2, 80, 29, '#ffd23f'); }), 0.51, 0.32, -1.9, 1.05, -1.395);
     // Sitzecke: Laptop-Tisch, Sofa, Pflanze
     B(1.0, 0.05, 1.5, -6.9, 0.7, 2.9, '#c9ab7c'); for (const a of [-0.4, 0.4]) for (const b of [-0.65, 0.65]) B(0.05, 0.7, 0.05, -6.9 + a, 0, 2.9 + b, '#6b7178'); fest.push([-7.4, -6.4, 2.15, 3.65, 0, 0.75]); this.stuhlSim = stuhl(-6.08, 2.9, PI / 2, '#5a3b2c');
     B(0.24, 0.02, 0.34, -6.72, 0.75, 2.9, '#a9aeb4'); B(0.02, 0.23, 0.34, -6.87, 0.76, 2.9, '#a9aeb4'); this.lap = bild(tafel(256, 170, () => { }), 0.31, 0.205, -6.855, 0.88, 2.9, PI / 2);
@@ -175,10 +176,19 @@ export const WR = {
   },
   malErfolge() { neu(this.erfolge, (c, w, h) => ERFOLGE.tafel(c, w, h, schrift)); },
   vorBoard() { return this.x > -2 && this.x < 2.4 && this.z < -4.9; },
-  belegt() { return this.zu() || ERFOLGE.offen || GRUPPE.offen; },   // irgendein Menü offen
+  belegt() { return this.pcT != null || this.zu() || ERFOLGE.offen || GRUPPE.offen; },   // irgendein Menü offen
   malTafel() { neu(this.tafel, (c, w, h) => GRUPPE.tafel(c, w, h, schrift, umbruch)); },
   kopf() { $('wrkopf').children[1].textContent = GRUPPE.nr < 0 ? 'Noch keine Dienstgruppe freigeschaltet' : `${GRUPPE.name()}: ${GRUPPE.frei().length} von ${GRUPPE.leute().length} Special Kollegen`; },
   neuBesetzen() { if (!this.an || !this.raum) return; this.redet = this.wer = null; this.besetzen(); this.kopf(); },   // andere Dienstgruppe gewählt
+  vorPc() { return this.x > -2.8 && this.x < -1 && this.z > -0.8 && this.z < 0.8 && Math.abs(dreh(this.h, 0)) < 1.25; },   // hinter dem Stuhl des rechten Schreibtischs, Blick zum Bildschirm
+  setzen() {   // hinsetzen, Kamera fährt auf den Bildschirm zu, dann öffnet sich die Lernkarte
+    this.pcT = 0; this.vx = this.vz = 0; this.pcVon = [this.cam.position.clone(), this.cam.quaternion.clone()]; this.x = -1.9; this.z = -0.42; this.h = this.yaw = 0; this.pitch = 0.16; this.stuhlPc.position.set(-1.9, 0, -0.42); this.stuhlPc.rotation.y = 0;
+    LERNPC.zuende = () => { this.pcT = null; this.z = 0.25; this.weit = 1; this.stuhlPc.position.set(-1.8, 0, -0.35); this.stuhlPc.rotation.y = 0.5; };
+  },
+  amPc(dt) {
+    this.pcT = Math.min(1, this.pcT + dt / 1.1); const g = this.ich; g.position.set(-1.9, -0.4, -0.42); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); this.beine(g, 'sitz'); for (const i of [0, 1]) this.arm(g, i, g.worldToLocal(new THREE.Vector3(i ? -1.8 : -2, 0.81, -0.98)), dt, 9);
+    if (this.pcT >= 1 && !LERNPC.offen) LERNPC.oeffnen();
+  },
   vorAlbum() { return this.x > 8.3 && this.x < 10 && this.z > -6.6 && this.z < -2.2 && Math.abs(dreh(this.h, -PI / 2)) < 1; },   // vor der Tafel an der Ostwand, Blick zu ihr
   // ---------------------------------------------------------- Figuren mit Ellbogen und Knien
   figur(o) {
@@ -261,7 +271,7 @@ export const WR = {
   },
   zu() { return !!(this.haendler && this.haendler.offen) || AUSRUESTER.offen; },   // Menü des Autohändlers offen
   ansprechen() {
-    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
+    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (this.vorPc()) { this.setzen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
@@ -271,6 +281,7 @@ export const WR = {
       for (const p of this.da) { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz), R = 0.55; if (d < R && d > 1e-5) { this.x = p.x + dx / d * R; this.z = p.z + dz / d * R; } } }
   },
   bild(dt, t, halt) {
+    if (LERNPC.offen) return;   // die Lernkarte deckt alles zu
     const { G } = this, k = G.keys, touch = this.X.touch(); let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (this.stick) { ix = this.stick.dx; iz = -this.stick.dy; } if (this.wechsel || halt || this.belegt() || SP.an) ix = iz = 0;
     const l = Math.hypot(ix, iz), tempo = (k.ShiftLeft || k.ShiftRight ? 4.6 : this.stick ? 1.2 + 2.6 * Math.min(1, l) : 2.9), f = l > 0.05 ? tempo / Math.max(1, l) / (this.stick ? Math.min(1, l) || 1 : 1) * (this.stick ? Math.min(1, l) : 1) : 0;
     if (dt > 0) {
@@ -278,7 +289,7 @@ export const WR = {
       const v = Math.hypot(this.x - ax, this.z - az) / dt, geht = v > 0.25; if (l > 0.05) this.h += klemm(dreh(this.h, Math.atan2(-wx, -wz)), -dt * 10, dt * 10); if (!this.zieh && iz >= 0 && Math.abs(ix) > 0.05) this.yaw -= ix * dt * 1.25;   // seitlich gehen schwenkt die Kamera mit
       const g0 = this.gang; this.gang += dt * (geht ? 3.2 + v * 1.9 : 0); if (geht && Math.floor(g0 / PI) !== Math.floor(this.gang / PI)) this.ton('schritt', this.x, this.z, 0.35);
       const g = this.ich, u = g.userData; g.position.set(this.x, geht ? Math.abs(Math.cos(this.gang)) * 0.025 : 0, this.z); g.rotation.set(0, this.h, 0); this.beine(g, geht ? 'gang' : '', this.gang); for (const i of [0, 1]) { const s = geht ? Math.sin(this.gang + (i ? 0 : PI)) : 0; this.arm(g, i, _x.clone().set((i ? 1 : -1) * 0.31, 0.93 + Math.abs(s) * 0.05, -0.08 + s * 0.2), dt, 14); }
-      for (const p of this.da) this.kollege(p, dt, t); const s = 1 + 0.06 * Math.sin(t / 220); this.kreis.scale.set(s, s, 1);
+      if (this.pcT != null) this.amPc(dt); for (const p of this.da) this.kollege(p, dt, t); const s = 1 + 0.06 * Math.sin(t / 220); this.kreis.scale.set(s, s, 1);
       const da = Math.hypot(this.x - AUS[0], this.z - AUS[1]); if (da > 1.3) this.tuer = true; if (this.tuer && da < 0.72 && !this.wechsel) this.raus();
     }
     // nächste ansprechbare Person: nah und nicht durch die Wand
@@ -289,11 +300,12 @@ export const WR = {
     else if (this.augen) { c.position.set(this.x, 1.66, this.z); c.lookAt(this.x - bx, 1.66 - sp, this.z - bz); this.ich.visible = false; }
     else { this.nah = (this.nah || 0) + ((this.redet || this.belegt() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q, rz = -Math.sin(this.yaw) * q, ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
       let d = 0; for (; d < max; d += 0.1) if (!this.frei(...ort(d))) break; d = Math.max(0, d - 0.1); this.weit = d < this.weit ? d : this.weit + (d - this.weit) * Math.min(1, dt * 4); const o = ort(this.weit); c.position.set(...o); c.lookAt(o[0] - bx * 2, o[1] - sp * 2, o[2] - bz * 2); this.ich.visible = this.weit > 0.75; }
+    if (this.pcT != null) { const q = sanft(this.pcT), [p, r] = this.pcVon; c.position.set(-1.9, 1.16, -0.72); c.lookAt(-1.9, 1.05, -1.395); c.position.lerpVectors(p, _a.copy(c.position), q); c.quaternion.slerpQuaternions(r, c.quaternion.clone(), q); this.ich.visible = this.pcT < 0.5; }
     this.licht.castShadow = G.sun.castShadow; c.updateMatrixWorld(); G.renderer.render(this.raum, c); this.anzeige(touch);
   },
   anzeige(touch) {
     const n = $('wrname'), b = $('wrf'), p = this.redet, w = this.wer; if (p) { _a.set(p.x, (p.akt === 'sitz' ? 1.42 : 1.95 * p.g.scale.y + (p.g.scale.y > 1.2 ? -0.25 : 0.06)), p.z).project(this.cam); n.style.display = _a.z < 1 ? 'block' : 'none'; n.style.left = klemm((_a.x + 1) / 2 * innerWidth, 70, innerWidth - 70) + 'px'; n.style.top = klemm((1 - _a.y) / 2 * innerHeight, 70, innerHeight * 0.7) + 'px'; } else n.style.display = 'none';
-    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || al) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : al ? 'Album' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
+    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), pc = !al && this.vorPc(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || al || pc) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : al ? 'Album' : pc ? 'An den PC setzen' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
   taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
