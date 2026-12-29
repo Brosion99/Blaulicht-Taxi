@@ -10,10 +10,13 @@ export const DEBUG = {
   },
   init(X) {   // X: { start, wechsel(an), wachraum }
     this.X = X; const f = $('dbwort'), m = $('dbmeld'), b = $('dbstart'); let laeuft = false;
+    // einmal richtig eingegeben, bleibt das Gerät entsperrt (Nutzer 29.12.); gemerkt wird nur der ohnehin öffentliche Hash, ein neues Passwort sperrt also wieder
+    const auf = () => { $('dbfeld').hidden = true; const k = document.querySelector('#start [data-zu=debug] small'); if (k) k.textContent = 'entsperrt'; };
+    try { this.offen = localStorage.getItem('sm_debug') === HASH; } catch (e) { } if (this.offen) auf();
     const los = async () => {
       if (laeuft) return; if (this.offen) { this.beginnen(); return; } laeuft = true; b.disabled = true; m.textContent = 'Wird geprüft …';
       try { this.offen = await this.pruefe(f.value); m.textContent = this.offen ? '' : 'Das Passwort stimmt nicht.'; } catch (e) { m.textContent = 'Das Passwort lässt sich hier nicht prüfen. Bitte über https öffnen.'; }
-      laeuft = false; b.disabled = false; f.value = ''; if (this.offen) { $('dbfeld').hidden = true; if (!document.querySelector('[data-s=debug]').hidden) this.beginnen(); } else f.focus();
+      laeuft = false; b.disabled = false; f.value = ''; if (this.offen) { auf(); try { localStorage.setItem('sm_debug', HASH); } catch (e) { } if (!document.querySelector('[data-s=debug]').hidden) this.beginnen(); } else f.focus();
     };
     b.onclick = los; f.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); los(); } }); f.addEventListener('keyup', e => e.stopPropagation());
     $('dbraum').onclick = () => X.wachraum();
