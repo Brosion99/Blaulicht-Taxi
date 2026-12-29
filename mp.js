@@ -417,7 +417,7 @@ function bildLesen(datei) {   // auf dem Gerät auf 64 x 64 verkleinern (entfern
 function bildVorschau() { const b = lies('sm_bild', ''); $('mpbildweg').style.display = b ? '' : 'none'; $('mpbildk').textContent = b ? 'Anderes Bild' : 'Profilbild wählen'; }
 
 export const MP = {
-  on: false, uhr, FARBEN,
+  on: false, uhr, FARBEN, get schaut() { return AN.frei !== null; },
   init(g) {
     G = g; const st = el('style'); st.textContent = CSS; document.head.append(st); zu = lies('sm_mpleg', document.body.classList.contains('touch') ? '1' : '0') === '1';
     const L = el('div', 'hud'); L.id = 'mpleg'; L.style.display = 'none'; document.body.append(L); const i = el('div', 'hud'); i.id = 'mpinfo'; $('topc').append(i);
