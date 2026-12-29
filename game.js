@@ -13,6 +13,7 @@ import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorra
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
 import { SELTEN, LISTE as SELTENE, TRANSPORT2 } from './einsaetze.js'; // seltene Einsätze und Entfernung „Zufall“ (Nutzer 29.12.)
+import { FRIESENRING } from './friesenring.js';   // Polizeipräsidium nach Fotos (Nutzer 29.12.)
 import { bauModelle, variante } from './npcautos.js';   // NPC-Autos nach echten Modellen (Nutzer 29.12.)
 import { LERNPC } from './lernpc.js'; // Straßennamen lernen am PC im Wachraum (Nutzer 29.12.)
 import { FAHND } from './fahndung.js';   // Fahndungen und Kontrollen (Nutzer 29.12.)
@@ -378,6 +379,7 @@ async function loadTile(key, i, j) {
     let my = 0; for (let k = 1; k < pos.length; k += 3) if (pos[k] > my) my = pos[k];
     mesh.receiveShadow = true; mesh.castShadow = my > 0.6;   // Gebaeude, Gelaender, Hecken werfen Schatten, Boden nicht
   }
+  FRIESENRING.bau(grp, key, MATS[20]);
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, Array.isArray(d) ? d : d.t); if (d.w) addTileWalk(key, d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
@@ -4939,6 +4941,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
       for (const k in COLL) COLL[k] = COLL[k].filter(e => e.length !== 4 || !pb.some(b => Math.hypot((e[0] + e[2]) / 2 - b[0], (e[1] + e[3]) / 2 - b[1]) < 0.5 && (GATES_OFF++, true)));
     }
   } catch (e) { }
+  FRIESENRING.start(W, COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
