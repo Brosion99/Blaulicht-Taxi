@@ -5,6 +5,7 @@ import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden.js';   // Häuser nach Referenzfotos (Nutzer 29.12.)
+import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
@@ -396,6 +397,7 @@ async function loadTile(key, i, j) {
   PICASSO.bau(grp, key);
   MUSEUM.bau(grp, key);
   LUECKEN.bau(grp, key, MATS);
+  PARKDECK.bau(grp, key, MATS);
   FASSADEN.bau(grp, key);
   HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
@@ -4927,8 +4929,9 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden.json')]);
   HALT.start(W, COLL);
   SCHILDER.start(COLL);
+  PARKDECK.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
-  try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
+  try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(PARKDECK.decks(await r.json())); } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
