@@ -82,7 +82,7 @@ export const SELTEN = {
     return m.length ? wahl(m) : null;
   },
   // ---------------------------------------------------------- Requisiten
-  gefangener() { return { ...this.X.CIVIL(), top: '#6d7480', pants: '#2f3b52', fessel: true }; },
+  gefangener() { return { ...this.X.CIVIL(), top: '#6d7480', pants: '#2f3b52', hs: 'short', fessel: true }; },
   schwan(p) {
     const { THREE: T, boxG, merge, colored, at, figMat } = this.X, g = new T.Group(), k = '#f6f5f0', S = (r, x, y, z, a, b, c) => { const q = new T.SphereGeometry(r, 10, 8); q.scale(a, b, c); return colored(at(q, x, y, z), k); };
     const m = l => { const q = new T.Mesh(merge(l), figMat); q.castShadow = true; return q; };

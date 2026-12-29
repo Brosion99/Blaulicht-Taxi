@@ -4,8 +4,10 @@ import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
+import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
-import { FIGUR, kopf as figKopf, muetzeHoch } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
+import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
+import { MENGE, VORRAT, figAus } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
 import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
 import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
@@ -389,6 +391,7 @@ async function loadTile(key, i, j) {
   PICASSO.bau(grp, key);
   MUSEUM.bau(grp, key);
   LUECKEN.bau(grp, key, MATS);
+  HALT.bau(grp, key);
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, LUECKEN.baeume(key, Array.isArray(d) ? d : d.t)); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
@@ -1260,16 +1263,9 @@ function taperBox(wb, wt, h, db, dtp, y0) {   // Quader, unten wb x db, oben wt 
 }
 function initPeds() {
   const N = PEDS.cap;
-  const torso = merge([colored(taperBox(0.33, 0.42, 0.52, 0.2, 0.23, 0.92), '#fff'), colored(at(new THREE.BoxGeometry(0.40, 0.08, 0.22), 0, 1.47, 0), '#fff')]);
-  const hip = colored(taperBox(0.34, 0.32, 0.17, 0.22, 0.2, 0.80), '#fff');
-  const head = merge([colored(at(new THREE.CylinderGeometry(0.055, 0.06, 0.12, 6), 0, 1.54, 0), '#fff'), colored(at(new THREE.SphereGeometry(0.115, 10, 8), 0, 1.66, 0), '#fff'),
-    colored(at(new THREE.BoxGeometry(0.035, 0.05, 0.05), 0, 1.65, -0.115), '#fff')]);
-  const hairS = colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, 1.675, 0.012), '#fff');
-  const hairL = merge([hairS.clone(), colored(at(new THREE.BoxGeometry(0.25, 0.30, 0.1), 0, 1.55, 0.08), '#fff')]);
-  const leg = merge([colored(at(taperBox(0.12, 0.155, 0.86, 0.13, 0.17, -0.86), 0, 0, 0), '#fff'), colored(at(new THREE.BoxGeometry(0.13, 0.08, 0.27), 0, -0.84, -0.05), '#3a3a3a')]);
-  const arm = merge([colored(at(taperBox(0.085, 0.11, 0.58, 0.09, 0.12, -0.58), 0, 0, 0), '#fff'), colored(at(new THREE.BoxGeometry(0.075, 0.09, 0.08), 0, -0.62, 0), '#e8c2a0')]);
+  MENGE.init({ scene, renderer, colored, merge, makeFigure }); VORRAT.init({ pol: neuBeamt, ziv: neuZivil, tracht: () => AUSRUESTER.tracht(), bauen: makeFigure }); const { huefte, bein, arm } = MENGE.G;   // Rumpf, Kopf, Haare und Hände zeichnet MENGE
   const mk = (g) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
-  PEDS.mesh = { torso: mk(torso), hip: mk(hip), head: mk(head), hairS: mk(hairS), hairL: mk(hairL), legL: mk(leg), legR: mk(leg), armL: mk(arm), armR: mk(arm) };
+  PEDS.mesh = { hip: mk(huefte), legL: mk(bein), legR: mk(bein), armL: mk(arm), armR: mk(arm) };
 }
 const TOPS = ['#2b3a55', '#7a2630', '#3c5a3a', '#d8d4cb', '#1f1f22', '#b6883a', '#5b6f8a', '#8a4f7a', '#e2e2e2', '#33506e', '#a33f2c', '#6b6b6b'];
 const PANTS = ['#262a33', '#3b4b66', '#1c1c1e', '#5a5146', '#6d7480', '#2f3b52'];
@@ -1295,6 +1291,7 @@ function addTileWalk(key, lines) {
   for (const l of lines) { let L = 0; const c = [0]; for (let i = 3; i < l.length; i += 2) { L += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); c.push(L); } l.len = L; l.cum = c; }
   PEDS.lines.set(key, lines.filter(l => l.len > 4));
 }
+const _mHand = new THREE.Matrix4().makeTranslation(0, -0.29, 0), _mRad = new THREE.Matrix4().makeTranslation(0, 0.056, -0.039);
 function updatePeds(dt, px, pz, t) {
   const P = PEDS; if (!P.mesh) return;
   if (MP.on) P.list = MP.verkehr.liste('fuss', px, pz, P.cap);
@@ -1319,17 +1316,17 @@ function updatePeds(dt, px, pz, t) {
     const sw = Math.sin(p.ph) * 0.45 * p.am, bob = Math.abs(Math.cos(p.ph)) * 0.03 * p.am;
     q.setFromAxisAngle(_ay, p.h); sc.set(p.sc, p.sc, p.sc);
     const py = LEVG.size ? surfAt(p.x, p.z, l[0] < 0 ? 1e3 : -1e3) : 0, ty = Math.abs(py) > 0.05 ? py + 0.07 : 0; p.gy = neu || Math.abs(ty - p.gy) > 2 ? ty : p.gy + (ty - p.gy) * Math.min(1, dt * 8); const yb = 0.13 + bob + p.gy;   // v9t; Bordsteine und Stufen ohne Hoehensprung
-    m.compose(v.set(p.x, yb, p.z), q, sc); fallMat(m, p, p.x, yb, p.z, false); FAHND.mensch(p, m); M.torso.setMatrixAt(k, m); M.head.setMatrixAt(k, m); M.hip.setMatrixAt(k, m);
-    if (p.long) { M.hairL.setMatrixAt(k, m); M.hairS.setMatrixAt(k, _m0); } else { M.hairS.setMatrixAt(k, m); M.hairL.setMatrixAt(k, _m0); }
-    M.torso.setColorAt(k, p.top); M.head.setColorAt(k, p.skin); M.hip.setColorAt(k, p.pants); M.legL.setColorAt(k, p.pants); M.legR.setColorAt(k, p.pants);
-    M.hairS.setColorAt(k, p.hair); M.hairL.setColorAt(k, p.hair); M.armL.setColorAt(k, p.top); M.armR.setColorAt(k, p.top);
+    m.compose(v.set(p.x, yb, p.z), q, sc); fallMat(m, p, p.x, yb, p.z, false); FAHND.mensch(p, m); if (!p.mT) { p.mT = new THREE.Matrix4(); p.mK = p.mT; p.mH = [new THREE.Matrix4(), new THREE.Matrix4()]; } p.mT.copy(m); M.hip.setMatrixAt(k, m);
+    M.hip.setColorAt(k, p.pants); M.legL.setColorAt(k, p.pants); M.legR.setColorAt(k, p.pants);
+    M.armL.setColorAt(k, p.top); M.armR.setColorAt(k, p.top);
     for (const [leg, s, side, y0, ax] of [[M.legL, sw, -0.09, 0.88, 0], [M.legR, -sw, 0.09, 0.88, 0], [M.armL, -sw * 0.8, -0.25, 1.44, 0.08], [M.armR, sw * 0.8, 0.25, 1.44, -0.08]]) {
       q.setFromEuler(e.set(s, p.h, ax, 'YXZ')); const hx = Math.cos(p.h) * side * p.sc, hz = -Math.sin(p.h) * side * p.sc;
-      m.compose(v.set(p.x + hx, yb + y0 * p.sc, p.z + hz), q, sc); fallMat(m, p, p.x, yb, p.z, false); FAHND.glied(p, side, y0 > 1, m); leg.setMatrixAt(k, m);
+      m.compose(v.set(p.x + hx, yb + y0 * p.sc, p.z + hz), q, sc); fallMat(m, p, p.x, yb, p.z, false); FAHND.glied(p, side, y0 > 1, m); leg.setMatrixAt(k, m); if (y0 > 1) p.mH[side < 0 ? 0 : 1].copy(m).multiply(_mHand);
     }
     k++;
   }
   for (const im of Object.values(M)) { im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  MENGE.melden('fuss', P.list);
 }
 
 // ------------------------------------------------------------ Taubenschwaerme in Fussgaengerzonen (Nutzer 27.12.)
@@ -1542,13 +1539,9 @@ function initBikes() {
   const frame = merge([tube(0, 0.9, -0.40, 0, 0.62, -0.26), tube(0, 0.62, -0.26, 0, 0.42, 0.06), tube(0, 0.42, 0.06, 0, 0.93, 0.17), tube(0, 0.35, -0.52, 0, 0.92, -0.42, 0.04),
     tube(0, 0.92, -0.42, 0, 1.06, -0.36, 0.035), tube(0, 0.4, 0.05, 0, 0.35, 0.52, 0.035), tube(0, 0.86, 0.15, 0, 0.36, 0.52, 0.03),
     colored(at(new THREE.BoxGeometry(0.16, 0.025, 0.46), 0, 0.74, 0.5), '#fff'), tube(0, 0.74, 0.7, 0, 0.36, 0.56, 0.025)]);   // Gepaecktraeger
-  const top = merge([colored(at(taperBox(0.32, 0.4, 0.56, 0.2, 0.22, 0), 0, 1.02, 0.13, 0, -0.28), '#fff'),
-    colored(at(new THREE.BoxGeometry(0.09, 0.5, 0.1), -0.22, 1.27, -0.12, 0, 0.95), '#fff'), colored(at(new THREE.BoxGeometry(0.09, 0.5, 0.1), 0.22, 1.27, -0.12, 0, 0.95), '#fff')]);
-  const head = merge([colored(at(new THREE.SphereGeometry(0.115, 10, 8), 0, 1.72, -0.04), '#fff'), colored(at(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 6), 0, 1.6, 0.0), '#fff')]);
-  const hair = colored(at(new THREE.SphereGeometry(0.123, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, 1.735, -0.03), '#fff');
-  const leg = merge([colored(taperBox(0.12, 0.15, 0.78, 0.13, 0.16, -0.78), '#fff'), colored(at(new THREE.BoxGeometry(0.12, 0.07, 0.24), 0, -0.78, -0.04), '#3a3a3a')]);
+  const leg = MENGE.G.bein.clone().scale(1, 0.9, 1);
   const mk = (g, col) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
-  BIKES.mesh = { wheels: mk(wheels), frame: mk(frame), top: mk(top), head: mk(head), hair: mk(hair), legL: mk(leg), legR: mk(leg) };
+  BIKES.mesh = { wheels: mk(wheels), frame: mk(frame), legL: mk(leg), legR: mk(leg) };
 }
 function addTileBike(key, lines) {
   for (const l of lines) { let L = 0; const c = [0]; for (let i = 3; i < l.length; i += 2) { L += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); c.push(L); } l.len = L; l.cum = c; }
@@ -1609,8 +1602,8 @@ function updateBikes(dt, px, pz) {
     b.gy = neu || Math.abs(by - b.gy) > 2 ? by : b.gy + (by - b.gy) * Math.min(1, dt * 10); by = b.gy;
     b.x = _ep.x + (b.kx || 0); b.z = _ep.z + (b.kz || 0);
     q.setFromAxisAngle(_ay, b.h); m.compose(v.set(b.x, 0.1 + by, b.z), q, _one); fallMat(m, b, b.x, by, b.z, true);
-    M.wheels.setMatrixAt(k, m); M.frame.setMatrixAt(k, m); M.top.setMatrixAt(k, m); M.head.setMatrixAt(k, m); M.hair.setMatrixAt(k, m);
-    M.frame.setColorAt(k, b.frame); M.top.setColorAt(k, b.top); M.head.setColorAt(k, b.skin); M.hair.setColorAt(k, b.hair); M.legL.setColorAt(k, b.pants); M.legR.setColorAt(k, b.pants);
+    M.wheels.setMatrixAt(k, m); M.frame.setMatrixAt(k, m); if (!b.mT) { b.mT = new THREE.Matrix4(); b.mK = new THREE.Matrix4(); } b.mT.copy(m); b.mK.copy(m).multiply(_mRad);
+    M.frame.setColorAt(k, b.frame); M.legL.setColorAt(k, b.pants); M.legR.setColorAt(k, b.pants);
     const sw = Math.sin(b.ph) * 0.45;
     for (const [leg, s, side] of [[M.legL, sw, -0.11], [M.legR, -sw, 0.11]]) {
       q.setFromEuler(e.set(0.35 + s, b.h, 0, 'YXZ')); const hx = Math.cos(b.h) * side, hz = -Math.sin(b.h) * side;
@@ -1620,6 +1613,7 @@ function updateBikes(dt, px, pz) {
     k++;
   }
   for (const im of Object.values(M)) { im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  MENGE.melden('rad', B.list);
 }
 
 // ------------------------------------------------------------ Ladenschilder mit echten Namen (OSM) an den Fassaden
@@ -1729,11 +1723,8 @@ function buildFurniture(by, inst) {
     'F:board': merge([colored(at(new THREE.BoxGeometry(1.2, 0.9, 0.06), 0, 1.5, 0), '#2a4a7a'), colored(at(new THREE.BoxGeometry(0.06, 1.5, 0.06), -0.5, 0.75, 0), '#3b3f44'), colored(at(new THREE.BoxGeometry(0.06, 1.5, 0.06), 0.5, 0.75, 0), '#3b3f44')]),
     'F:poster': merge([colored(at(new THREE.BoxGeometry(1.3, 1.9, 0.16), 0, 1.25, 0), '#dfe6ee'), colored(at(new THREE.BoxGeometry(0.1, 0.3, 0.1), 0, 0.15, 0), '#3b3f44')]),
     'F:bicycle_rental': colored(at(new THREE.BoxGeometry(2.5, 1.1, 0.5), 0, 0.55, 0), '#c0392b'),
-    'F:shelter': merge([colored(at(new THREE.BoxGeometry(3.6, 0.12, 1.6), 0, 2.45, 0), '#3b4248'), colored(at(new THREE.BoxGeometry(3.6, 2.2, 0.04), 0, 1.25, -0.72), '#9fb3c4'),
-      colored(at(new THREE.BoxGeometry(0.05, 2.2, 1.4), -1.78, 1.25, -0.05), '#9fb3c4'), colored(at(new THREE.BoxGeometry(0.08, 2.4, 0.08), 1.78, 1.2, -0.72), '#3b4248'),
-      colored(at(new THREE.BoxGeometry(0.08, 2.4, 0.08), -1.78, 1.2, 0.7), '#3b4248'), colored(at(new THREE.BoxGeometry(1.6, 0.05, 0.35), 0.6, 0.48, -0.5), '#5a6066'),
-      colored(at(new THREE.BoxGeometry(1.0, 1.4, 0.06), 1.3, 1.4, -0.68), '#e3d9b0')]),
   };
+  if (by.has('F:shelter')) HALT.haeuschen(by.get('F:shelter'), inst);
   for (const [k, list] of by) { if (!k.startsWith('F:') || !G[k]) continue; const im = inst(G[k], V, list); im.castShadow = true; }
 }
 
@@ -2146,7 +2137,7 @@ function setWagen(id) {
 // Fahrer und Kollege auf dem Motorrad in der Kleidung vom Ausrüster (Nutzer 28.12.); beim Fahren immer mit Helm, ohne den gekauften in schlichtem Silber
 function aufsitzen(ud, t = AUSRUESTER.tracht()) {
   if (!ud.anziehen) return; const HAUT = ['#f1c9a5', '#e0ac85'];
-  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', ...t, muetze: false, ...(!i && ud === car.userData ? FIGUR.fahrer() : {}) });
+  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', haube: true, ...t, muetze: false, ...(!i && ud === car.userData ? FIGUR.fahrer() : {}) });
     if (!t.helm) f.userData.head.add(new THREE.Mesh(merge(uniHelm({ colored, merge }, '#b9c0c7')), figMat)); return f; });
 }
 const st = { x: 0, z: 0, h: 0, v: 0, steer: 0, y: 0, vy: 0, pitch: 0, th: 0, drift: 0, slip: 0, dmode: false, dmArm: false }; // h: Wagenrichtung (0 = -z = Norden); y: Hoehe (v9t); th: Bewegungsrichtung (v9z15, Driften)
@@ -3433,7 +3424,9 @@ const HAIR = ['#2b1d14', '#4a3423', '#8a6a3c', '#c9b28a', '#1c1c1c', '#6d6d6d', 
 let polMat = null;
 const UNI = { top: '#2a3556', pants: '#27314d', vest: '#1e2332', pouch: '#2b3143' };   // v9z17: Uniform Polizei NRW (dunkelblau)
 const boxG = (w, h, d, x, y, z, col) => colored(at(new THREE.BoxGeometry(w, h, d), x, y, z), col);
-function makeFigure(o) {   // Blickrichtung -z
+// Eigene Figur (platz) fein, alle anderen einfacher; roh: der Wachraum baut erst noch Ellbogen und Knie an und rundet dann selbst
+function makeFigure(o) { const f = VORRAT.nimm(o); if (f) { scene.add(f); return f; } o = figAus(o); return mitStufe(o.platz ? 0 : 1, () => figurBauen(o)); }
+function figurBauen(o) {   // Blickrichtung -z
   const uni = SCHNITTE.includes(o.kleid), UX = { colored, merge };   // Kleidung vom Ausrüster statt der Uniform mit Weste (Nutzer 28.12.)
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const add = (geo, parent) => { const m = new THREE.Mesh(geo, figMat); m.castShadow = true; parent.add(m); return m; };
@@ -3463,13 +3456,8 @@ function makeFigure(o) {   // Blickrichtung -z
     boxG(0.46, 0.04, 0.05, 0, 1.47, 0.0, UNI.vest));
   if (uni) uniRumpf(o, g, UX, figMat); else add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
-  const hp = o.fig ? figKopf(o, head, UX, figMat) : [colored(new THREE.SphereGeometry(0.12, 10, 8), o.skin)];
-  if (o.fig) ;   // Haare und Gesicht sind schon dabei
-  else if (o.officer && o.cap !== false) hp.push(colored(at(new THREE.CylinderGeometry(0.135, 0.125, 0.09, 12), 0, 0.13, 0), '#1b2740'), colored(at(new THREE.CylinderGeometry(0.137, 0.137, 0.022, 12), 0, 0.095, 0), '#e9e9e9'), boxG(0.2, 0.02, 0.09, 0, 0.085, -0.12, '#0b0d12'));
-  else if (o.hs) hp.push(...hairGeo(o.helm && o.hs === 'bun' ? { ...o, hs: 'short' } : o));
-  else hp.push(colored(at(new THREE.SphereGeometry(0.125, 10, 6, 0, 6.3, 0, 1.25), 0, 0.02, 0.012), o.hair));
-  if (o.muetze) { const n = head.children.length, l = uniMuetze(UX, head); hp.push(...(o.fig ? muetzeHoch(l, head.children.slice(n)) : l)); } else if (o.helm) hp.push(...uniHelm(UX));
-  if (o.beard || o.glasses || o.lips) hp.push(...faceGeo(o));
+  const hp = figKopf(o, head, UX, figMat);
+  if (o.muetze) { const n = head.children.length, l = uniMuetze(UX, head); hp.push(...muetzeHoch(l, head.children.slice(n))); } else if (o.helm) hp.push(...uniHelm(UX));
   add(merge(hp), head);
   if (o.officer && !uni) schulterklappen(o, g, UX, figMat);
   if (o.officer && !uni) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
@@ -3480,68 +3468,30 @@ function makeFigure(o) {   // Blickrichtung -z
   if (o.vest) {   // v9z14: POLIZEI auf der Weste (Zivilkraefte)
     if (!vestMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = o.vest; x.fillRect(0, 0, 128, 32); x.fillStyle = '#e6e9ee'; x.font = '700 22px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI', 64, 17); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; vestMat = new THREE.MeshLambertMaterial({ map: t }); }
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.1), vestMat); pl.position.set(0, 1.34, 0.142); g.add(pl);
-    const pf = pl.clone(); pf.position.z = -0.142; pf.rotation.y = Math.PI; g.add(pf);
+    const pf = pl.clone(); pf.geometry = pl.geometry.clone(); pf.position.z = -0.142; pf.rotation.y = Math.PI; g.add(pf);
   }
   const pad = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.015), new THREE.MeshLambertMaterial({ color: '#f2f2ea' })); pad.position.set(0, -0.6, -0.07); pad.visible = false; arms[0].add(pad);
   g.userData = { legs, arms, head, pad };
-  if (o.sc) { g.scale.set(o.sc[0], o.sc[1], o.sc[2]); head.scale.set(1, o.sc[0] / o.sc[1], 1); }   // v9z14: groesser/kleiner, Kopf bleibt rund
+  if (!o.roh) koerper(g, o);   // Statur und Groesse (auch sc)
   scene.add(g); return g;
 }
 // v9z14: Haare und Gesicht fuer die besonderen Kollegen (Kopfmitte 0, Gesicht nach -z, Kopfradius 0,12)
 let vestMat = null;
 const mixCol = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
-function hairGeo(o) {
-  const c = o.hair, S = (r, ws, hs, p0, pl, t0, tl, x, y, z) => colored(at(new THREE.SphereGeometry(r, ws, hs, p0, pl, t0, tl), x, y, z), c);
-  const g = [S(0.127, 12, 6, 0, 6.3, 0, 1.05, 0, 0.004, 0.004), S(0.127, 10, 8, 0, Math.PI, 0, 2.15, 0, 0, 0.002)];   // Oberkopf, Hinterkopf
-  if (o.hs === 'bun') g.push(S(0.055, 8, 6, 0, 6.3, 0, 3.15, 0, 0.03, 0.135));   // v9z17: zusammengebunden (Dutt)
-  if (o.hs === 'straight' || o.hs === 'curly') {
-    const k = o.hs === 'curly' ? 1.12 : 1;
-    g.push(boxG(0.235 * k, 0.34, 0.05, 0, -0.14, 0.112, c));   // offen ueber den Ruecken
-    for (const sx of [-1, 1]) g.push(boxG(0.035 * k, 0.27, 0.1, sx * 0.112 * k, -0.075, 0.03, c));   // seitlich am Gesicht vorbei
-    if (o.hs === 'curly') {   // leicht lockig: kleine Wellen an Rand und Spitzen
-      let q = 7; const r = () => (q = (q * 9301 + 49297) % 233280) / 233280;
-      for (let i = 0; i < 6; i++) g.push(S(0.036, 7, 5, 0, 6.3, 0, 3.15, -0.125 + i * 0.05, -0.3 + r() * 0.03, 0.112));   // gewellte Spitzen
-      for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) g.push(S(0.03, 7, 5, 0, 6.3, 0, 3.15, sx * 0.128, -0.03 - i * 0.065 - r() * 0.02, 0.035 + r() * 0.02));
-    }
-  }
-  return g;
-}
-function faceGeo(o) {
-  const g = [], b = o.bc || o.hair;
-  if (o.beard === 'full') {   // Vollbart
-    g.push(boxG(0.2, 0.09, 0.09, 0, -0.08, -0.058, b), boxG(0.09, 0.022, 0.02, 0, -0.035, -0.113, b));
-    for (const sx of [-1, 1]) g.push(boxG(0.03, 0.1, 0.07, sx * 0.106, -0.02, -0.01, b));
-  } else if (o.beard === 'light') {   // leichter Schnurrbart, Kinnbart, ganz leicht an den Wangen
-    const f = mixCol(b, o.skin, 0.55);
-    g.push(boxG(0.075, 0.014, 0.014, 0, -0.035, -0.113, b), boxG(0.055, 0.06, 0.04, 0, -0.095, -0.082, b));
-    for (const sx of [-1, 1]) g.push(boxG(0.022, 0.07, 0.06, sx * 0.094, -0.05, -0.052, f));
-  } else if (o.beard === 'stubble') {   // leichter Bart
-    const f = mixCol(b, o.skin, 0.3);
-    g.push(boxG(0.19, 0.075, 0.08, 0, -0.08, -0.055, f), boxG(0.075, 0.016, 0.016, 0, -0.035, -0.112, f));
-  }
-  if (o.glasses) {   // Brille
-    const k = '#1a1a1a';
-    for (const sx of [-1, 1]) { const x = sx * 0.046;
-      g.push(boxG(0.07, 0.01, 0.01, x, 0.047, -0.121, k), boxG(0.07, 0.01, 0.01, x, 0.006, -0.12, k), boxG(0.01, 0.045, 0.01, x - 0.034, 0.026, -0.12, k), boxG(0.01, 0.045, 0.01, x + 0.034, 0.026, -0.121, k),
-        boxG(0.008, 0.008, 0.11, sx * 0.116, 0.036, -0.066, k)); }
-    g.push(boxG(0.024, 0.008, 0.01, 0, 0.036, -0.123, k));
-  }
-  if (o.lips) g.push(boxG(0.045, 0.014, 0.012, 0, -0.06, -0.105, o.lips));
-  return g;
-}
 function makeDog() {
   const g = new THREE.Group(), c = '#8a5a2b', add = geo => { const m = new THREE.Mesh(geo, figMat); m.castShadow = true; g.add(m); };
   add(merge([boxG(0.24, 0.24, 0.62, 0, 0.46, 0, c), boxG(0.2, 0.2, 0.24, 0, 0.62, -0.38, c), boxG(0.1, 0.08, 0.12, 0, 0.58, -0.54, '#2a1c10'), boxG(0.05, 0.05, 0.28, 0, 0.6, 0.38, c)]));
   const legs = []; for (const [x, z] of [[-0.08, -0.22], [0.08, -0.22], [-0.08, 0.22], [0.08, 0.22]]) { const p = new THREE.Group(); p.position.set(x, 0.36, z); g.add(p); legs.push(p); const m = new THREE.Mesh(boxG(0.07, 0.36, 0.07, 0, -0.18, 0, c), figMat); p.add(m); }
   g.userData = { legs }; scene.add(g); return g;
 }
-const OFFICER = () => {   // v9z17: ohne Muetze wie auf Nutzers Fotos; Haare kurz oder zusammengebunden, teils Bart
+const OFFICER = () => VORRAT.hole('pol'), CIVIL = () => VORRAT.hole('ziv');
+const neuBeamt = () => {   // v9z17: ohne Muetze wie auf Nutzers Fotos; Haare kurz oder zusammengebunden, teils Bart
   const tied = Math.random() < 0.3, hair = rnd(HAIR), o = { top: UNI.top, pants: UNI.pants, skin: rnd(SKIN), officer: true, cap: false, hair, hs: tied ? 'bun' : 'short' };
   if (!tied && Math.random() < 0.4) { o.beard = Math.random() < 0.5 ? 'stubble' : 'light'; o.bc = hair; }
   return o;
 };
 const MEDIC = () => ({ top: '#f26b1d', pants: '#2d3442', skin: rnd(SKIN), hair: rnd(HAIR) });   // Rettungsdienst (Warnkleidung)
-const CIVIL = () => ({ top: rnd(TOPS), pants: rnd(PANTS), skin: rnd(SKIN), hair: rnd(HAIR) });
+const neuZivil = () => ({ top: rnd(TOPS), pants: rnd(PANTS), skin: rnd(SKIN), hair: rnd(HAIR) });
 function umziehen() {   // Auswahl beim Ausrüster geändert: auch wer schon auf der Straße steht, zieht sich um
   for (const a of ACT.list) if (a.o && a.o.officer) { const alt = a.g; a.o = { ...a.o, ...AUSRUESTER.tracht() }; a.g = makeFigure(a.o); a.g.visible = alt.visible; figWeg(alt); pose(a); }
 }
@@ -4891,7 +4841,7 @@ function loop(t) {
     const di = DIST.l.length ? distAt(st.x, st.z) : -1; if (di !== DIST.cur) { DIST.cur = di; $('dnow').textContent = di >= 0 ? DIST.l[di].n : ''; } $('dnow').style.visibility = showStreet ? 'visible' : 'hidden'; }
   updateSignals(NOW);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
-  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); FAHND.bild(dt); updatePigeons(dt, st.x, st.z); SZ.bild(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
+  if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); FAHND.bild(dt); updatePigeons(dt, st.x, st.z); SZ.bild(dt, st.x, st.z); MENGE.bild(camera); VORRAT.schritt(dt); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
   if (SCHILDER.schritt(GFX.lite ? 1.5 : 2.5)) shopT = Math.min(shopT, 0.1), hnrT = Math.min(hnrT, 0.1);
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
@@ -4967,10 +4917,10 @@ WR.init(G, {
   weiterZeit: z => { if (z && mission === z[0]) mission.t0 = performance.now() - z[1]; },
   spaeter: f => { clearTimeout(nextT); nextT = setTimeout(f, 1500); }, stadtBild: () => { loop.frozen = false; updateCam(0, true); }
 });
-GRUPPE.init({ alle: () => WR.alle(), geholt: () => WR.geholt, egg: i => EGGS[i], wechsel: gruppenWechsel });
+GRUPPE.init({ alle: () => WR.alle(), geholt: () => WR.geholt, egg: i => EGGS[i], tracht: () => AUSRUESTER.tracht(), wechsel: gruppenWechsel });
 LERNPC.init({ welt: () => W, gebiete: () => DIST, ton: audio, teile: f => openDistMenu(true, f) });
 FAHND.init({
-  scene, renderer, st, colored, merge, at, taperBox, SKIN, HAIR, modelle: () => CARMODELS, figur: () => PEDS.mesh, liste: a => a === 'w' ? TRAFFIC.cars : PEDS.list, masse: () => [CAR_HL, CAR_HW], touch: () => TOUCH_UI, ton: audio,
+  scene, renderer, st, colored, merge, at, taperBox, SKIN, HAIR, modelle: () => CARMODELS, liste: a => a === 'w' ? TRAFFIC.cars : PEDS.list, masse: () => [CAR_HL, CAR_HW], touch: () => TOUCH_UI, ton: audio,
   aktiv: () => !START.an && !MP.on && !LERN.an && document.body.classList.contains('playing') && DIST.l.length > 0, verdeckt: () => REVP.open || menuOpen || mapOpen || distMenuOpen || WR.an || WR.wechsel,
   ort: () => DIST.cur >= 0 ? DIST.l[DIST.cur].n : '', zufallsOrt: () => { const l = DIST.l.filter(L => L.use); let r = Math.random() * l.reduce((a, L) => a + Math.sqrt(L.cnt), 0); for (const L of l) if ((r -= Math.sqrt(L.cnt)) < 0) return L.n; return l[0].n; },   // Stadtteile mit mehr Adressen etwas öfter
   beamter: () => addActor(OFFICER(), carSide(0), st.h, 'idle'), geh: (a, p, v, fn) => walkTo(a, p, v, 'idle', null, fn), gibt: a => ACT.list.includes(a), entfernen: removeActor, tuer: () => carSide(0), sag: sayCol, funk: t => radioExchange([['lst', `${callsign}, ${t}`]]),
@@ -5024,6 +4974,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   PICASSO.start(W);
   MUSEUM.start(W, COLL);
   await LUECKEN.start(COLL, DATA + 'luecken.json');
+  HALT.start(W, COLL);
   SCHILDER.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t

@@ -236,41 +236,42 @@ export const LERNPC = {
 
   // ---------------------------------------------------------- Weg von X nach Y
   huelle(l) { const r = new Set(l), q = [...r]; while (q.length) { const a = this.st[q.pop()]; for (const b of a.zu) if (!r.has(b) && this.st[b].s === a.s) { r.add(b); q.push(b); } } return r; },   // Stücke derselben Straße, die aneinander anschließen
-  hin(von, s) { const r = []; for (const a of von) for (const b of this.st[a].zu) if (this.st[b].s === s) r.push(b); return this.huelle(r); },   // Stücke von s, die an die bisherige Straße grenzen
-  trifft(von, s) { for (const a of von) for (const b of this.st[a].zu) if (this.st[b].s === s) return true; return false; },
-  kurz(von, s, nur) {   // Weg mit den wenigsten Straßen, Breitensuche über die Stücke; bei gleich vielen der mit den kürzeren Straßen zuerst
-    const vor = new Map([...von].map(a => [a, -1])); let rand = [...von]; while (rand.length) { const neu = []; for (const a of rand) for (const b of [...this.st[a].zu].sort((x, y) => this.st[x].s.len - this.st[y].s.len)) { if (vor.has(b)) continue; const t = this.st[b].s; if (t !== s && nur && !nur(t)) continue; vor.set(b, a); if (t === s) { const r = []; for (let q = a; q >= 0; q = vor.get(q)) if (r[0] !== this.st[q].s) r.unshift(this.st[q].s); return r.slice(1); } neu.push(b); } rand = neu; } return null;   // nur die Straßen dazwischen
+  erreicht() { const R = this.R, r = new Set(this.stueck.get(R.x.i)), q = [...r]; while (q.length) for (const b of this.st[q.pop()].zu) { const s = this.st[b].s; if (!r.has(b) && (s === R.x || R.w.includes(s))) { r.add(b); q.push(b); } } return r; },   // von X über benannte Straßen erreichbare Stücke
+  wegDa() { const R = this.R; return this.kurz(this.huelle(this.stueck.get(R.x.i)), R.y, s => s === R.x || R.w.includes(s)); },   // verbinden die benannten Straßen X und Y? Dann die Straßen dazwischen in Reihenfolge
+  wegRest() { const R = this.R, da = this.erreicht(); return ((R.eng && this.kurz(da, R.y, s => R.eng(s) || R.w.includes(s), R.w)) || this.kurz(da, R.y, null, R.w) || []).filter(s => s !== R.x && !R.w.includes(s)); },   // was noch fehlt, Benanntes kostet nichts
+  kurz(von, s, nur, frei) {   // Weg mit den wenigsten Straßen, Breitensuche über die Stücke; bei gleich vielen der mit den kürzeren Straßen zuerst
+    const vor = new Map([...von].map(a => [a, -1])); let rand = [...von]; while (rand.length) { const neu = []; for (const a of rand) for (const b of [...this.st[a].zu].sort((x, y) => this.st[x].s.len - this.st[y].s.len)) { if (vor.has(b)) continue; const t = this.st[b].s; if (t !== s && nur && !nur(t)) continue; vor.set(b, a); if (t === s) { const r = []; for (let q = a; q >= 0; q = vor.get(q)) if (r[0] !== this.st[q].s) r.unshift(this.st[q].s); return r.slice(1); } (frei && frei.includes(t) ? rand : neu).push(b); } rand = neu; } return null;   // nur die Straßen dazwischen
   },
   wegNeu() {
     const M = this.M.filter(s => this.stueck.has(s.i)), [, a, b] = LAENGEN[this.wahlen.laenge], eng = this.wahlen.haupt ? s => s.art > 1 : null; let best = null;
     for (const nur of eng ? [eng, null] : [null]) { for (let k = 0; k < 60; k++) { const x = wahl(M), y = wahl(M); if (x === y || x.n === this.alt) continue; const w = this.kurz(this.huelle(this.stueck.get(x.i)), y, nur); if (!w || !w.length) continue; const d = Math.max(a - w.length, w.length - b, 0); if (!best || d < best.d) best = { d, x, y, w }; if (!d) break; } if (best && !best.d) break; }
     if (!best) { this.kopf('Weg beschreiben', 'Hier gibt es zu wenige verbundene Straßen'); this.setzKnoepfe(['Zu den Übungen', () => this.start(), true]); return; }
-    this.R = { x: best.x, y: best.y, soll: best.w, eng, w: [], da: [this.huelle(this.stueck.get(best.x.i))], hilfe: false }; this.alt = best.x.n; this.sperre = false; this.ziel = null; this.sag(`Tippe auf der Karte die Straße an, die an „${best.x.n}“ anschließt.`, 'info'); this.kasten2 = this.kasten([best.x, best.y]); this.passt(this.kasten2, 1.5); this.wegStand();
+    this.R = { x: best.x, y: best.y, soll: best.w, eng, w: [], hilfe: false }; this.alt = best.x.n; this.sperre = false; this.ziel = null; this.sag('Tippe eine Straße auf der Karte an und benenne sie, bis X und Y verbunden sind.', 'info'); this.kasten2 = this.kasten([best.x, best.y]); this.passt(this.kasten2, 1.5); this.wegStand();
   },
   wegStand() {   // erst eine Straße auf der Karte wählen (ziel), dann ihren Namen eintippen
-    const R = this.R, l = R.w[R.w.length - 1] || R.x, s = this.ziel; this.kopf(`Wähle die nächste Straße nach ${l.n}`, `${R.x.n} → ${R.y.n}`); this.eingabe(!!s, 'Wie heißt die blaue Straße?');
-    this.setzKnoepfe(['Zurück', () => { if (this.ziel) this.ziel = null; else { R.w.pop(); R.da.pop(); } this.sag(''); this.wegStand(); }], ['Tipp', () => this.wegTipp()], ['Auflösen', () => this.wegLoesung()]); this.knoepfe.firstChild.disabled = !s && !R.w.length; this.wegKette(); this.zeig = [...R.w.map(q => [q, 'gut']), ...(s ? [[s, 'wahl']] : [])]; this.malen(); if (s) this.fokus();
+    const R = this.R, s = this.ziel; this.kopf('Verbinde die beiden Straßen', `${R.x.n} → ${R.y.n}`); this.eingabe(!!s, 'Wie heißt die blaue Straße?');
+    this.setzKnoepfe(['Zurück', () => { if (this.ziel) this.ziel = null; else R.w.pop(); this.sag(''); this.wegStand(); }], ['Tipp', () => this.wegTipp()], ['Auflösen', () => this.wegLoesung()]); this.knoepfe.firstChild.disabled = !s && !R.w.length; this.wegKette(); this.zeig = [...R.w.map(q => [q, 'gut']), ...(s ? [[s, 'wahl']] : [])]; this.malen(); if (s) this.fokus();
   },
   wegWahl(s, stelle = null) { this.ziel = s; this.stelle = stelle; this.sag(''); this.wegStand(); if (this.tast) this.blick(); },
-  wegKlick(l, dicht, x, z) {   // l: getroffene Straßen; was an die letzte Straße anschließt, geht vor, Hauptstraßen vor kleinen
-    const R = this.R, vor = R.w[R.w.length - 1] || R.x, da = R.da[R.da.length - 1], neu = s => s !== R.x && s !== R.y && !R.w.includes(s), an = l.filter(q => neu(q[0]) && this.trifft(da, q[0])).sort((a, b) => a[1] - b[1] - (a[0].art > 1 ? 8 : 0) + (b[0].art > 1 ? 8 : 0));
-    if (dicht && an.length !== 1 && l.some(q => neu(q[0]))) return false; if (an.length) { this.wegWahl(an[0][0], [x, z]); return true; }
-    const s = l[0][0]; this.sag(s === R.x || R.w.includes(s) ? `Auf „${s.n}“ bist du schon. Wähle eine Straße, die an „${vor.n}“ anschließt.` : s === R.y ? `„${s.n}“ ist das Ziel, trifft aber noch nicht auf „${vor.n}“.` : `Diese Straße schließt nicht an „${vor.n}“ an.`, 'schlecht'); return true;
+  wegKlick(l, dicht, x, z) {   // l: getroffene Straßen; jede darf gewählt werden, Hauptstraßen vor kleinen
+    const R = this.R, vor = q => q[1] - (q[0].art > 1 ? 8 : 0), an = l.filter(([s]) => s !== R.x && s !== R.y && !R.w.includes(s)).sort((a, b) => vor(a) - vor(b));
+    if (an.length) { if (dicht) return false; this.wegWahl(an[0][0], [x, z]); return true; }
+    const s = l[0][0]; this.sag(s === R.x ? `„${s.n}“ ist der Start.` : s === R.y ? `„${s.n}“ ist das Ziel.` : `„${s.n}“ hast du schon benannt.`, 'info'); return true;
   },
-  wegKette() { const R = this.R, k = this.kette; k.textContent = ''; const q = (t, c) => k.append(el('span', c, t)); q('X ' + R.x.n, 'x'); for (const s of R.w) q(s.n, 'g'); if (!R.fertig) q('…', 'o'); q('Y ' + R.y.n, 'x'); k.scrollLeft = k.scrollWidth; },
+  wegKette() { const R = this.R, k = this.kette; k.textContent = ''; const q = (t, c) => k.append(el('span', c, t)); q('X ' + R.x.n, 'x'); for (const s of R.weg || R.w) q(s.n, 'g'); if (!R.fertig) q('…', 'o'); q('Y ' + R.y.n, 'x'); k.scrollLeft = k.scrollWidth; },
   wegEingabe(t) {
     const R = this.R, s = this.ziel; if (this.sperre || !s) return; const v = this.vergleich(t, s);
-    if (v.art === 'genau' || v.art === 'fast') { R.da.push(this.hin(R.da[R.da.length - 1], s)); R.w.push(s); this.ziel = null; if (this.trifft(R.da[R.da.length - 1], R.y)) { this.wegFertig(); return; } this.klang(true); this.wegStand(); this.sag(v.art === 'fast' ? `Fast richtig geschrieben, zählt: ${s.n}` : `${s.n}, weiter.`, 'gut'); return; }
+    if (v.art === 'genau' || v.art === 'fast') { R.w.push(s); this.ziel = null; R.weg = this.wegDa(); if (R.weg) { this.wegFertig(); return; } this.klang(true); this.wegStand(); this.sag(v.art === 'fast' ? `Fast richtig geschrieben, zählt: ${s.n}` : `${s.n}, weiter.`, 'gut'); return; }
     this.feld.select(); if (v.art === 'endung') { this.sag(v.fehlt ? 'Fast. Da fehlt noch etwas: Straße, Weg, Platz …?' : 'Fast. Der vordere Teil stimmt, die Endung nicht.', 'info'); return; }
     this.klang(false); if (s.art) this.fehler(s.n); this.sag(v.andere ? `„${v.andere.n}“ liegt woanders.` : 'So heißt diese Straße nicht.', 'schlecht');
   },
   wegTipp() {
-    const R = this.R, da = R.da[R.da.length - 1]; let s = this.ziel; R.hilfe = true; if (!s) { const w = this.kurz(da, R.y, R.eng) || this.kurz(da, R.y); if (!w || !w.length) { this.sag('Von hier geht es nicht weiter. Nimm die letzte Straße zurück.', 'info'); return; } s = w[0]; if (!this.sichtbar(s, 0.3) || Math.max(s.hb[2] - s.hb[0], s.hb[3] - s.hb[1]) * this.v.sc < 60) this.zeigen(s); this.wegWahl(s); }
+    const R = this.R; let s = this.ziel; R.hilfe = true; if (!s) { s = this.wegRest()[0]; if (!s) return; if (!this.sichtbar(s, 0.3) || Math.max(s.hb[2] - s.hb[0], s.hb[3] - s.hb[1]) * this.v.sc < 60) this.zeigen(s); this.wegWahl(s); }
     this.sag(`Die blaue Straße beginnt mit „${s.n.slice(0, 2)}“ und hat ${s.n.length} Zeichen. Der Weg zählt nicht mehr für die Errungenschaft.`, 'info'); this.fokus();
   },
-  wegLoesung() { const R = this.R, da = R.da[R.da.length - 1], w = this.kurz(da, R.y, R.eng) || this.kurz(da, R.y); R.hilfe = true; R.fertig = true; this.sperre = true; this.ziel = null; this.eingabe(false); const alt = [...R.w]; if (w) R.w.push(...w); this.wegKette(); this.zeig = R.w.map(s => [s, alt.includes(s) ? 'gut' : 'frage']); this.passt(this.kasten([R.x, R.y, ...R.w]), 1.2); this.kopf('Ein möglicher Weg', `${R.x.n} → ${R.y.n}`); this.sag(`Über ${R.w.map(s => s.n).join(', ')}.`, 'info'); this.wegEnde(); },
+  wegLoesung() { const R = this.R, w = this.wegRest(); R.hilfe = true; R.fertig = true; this.sperre = true; this.ziel = null; this.eingabe(false); const alt = [...R.w]; R.w.push(...w); R.weg = this.wegDa() || w; this.wegKette(); this.zeig = R.w.map(s => [s, alt.includes(s) ? 'gut' : 'frage']); this.passt(this.kasten([R.x, R.y, ...R.weg]), 1.2); this.kopf('Ein möglicher Weg', `${R.x.n} → ${R.y.n}`); this.sag(`Über ${R.weg.map(s => s.n).join(', ')}.`, 'info'); this.wegEnde(); },
   wegFertig() {
-    const R = this.R, n = R.w.length; R.fertig = true; this.sperre = true; this.klang(true); this.eingabe(false); if (!R.hilfe && n) { this.wege++; this.sichern(); } this.wegKette(); this.zeig = R.w.map(s => [s, 'gut']); this.passt(this.kasten([R.x, R.y, ...R.w]), 1.2); this.kopf(R.hilfe ? 'Verbunden, mit Hilfe' : 'Verbunden', `${R.x.n} → ${R.y.n}`);
+    const R = this.R, n = R.weg.length; R.fertig = true; this.sperre = true; this.klang(true); this.eingabe(false); if (!R.hilfe && n) { this.wege++; this.sichern(); } this.wegKette(); this.zeig = R.w.map(s => [s, 'gut']); this.passt(this.kasten([R.x, R.y, ...R.weg]), 1.2); this.kopf(R.hilfe ? 'Verbunden, mit Hilfe' : 'Verbunden', `${R.x.n} → ${R.y.n}`);
     this.sag(`${n === 1 ? 'Eine Straße' : `${n} Straßen`} dazwischen.${R.soll.length < n ? ` Es geht auch mit ${R.soll.length === 1 ? 'einer' : R.soll.length}: ${R.soll.map(s => s.n).join(', ')}.` : ' Mit weniger geht es nicht.'}`, 'gut'); this.wegEnde();
   },
   wegEnde() { this.setzKnoepfe(['Nächster Weg', () => { this.kette.textContent = ''; this.wegNeu(); }, true]); this.knoepfe.lastChild.focus({ preventScroll: true }); this.malen(); },
