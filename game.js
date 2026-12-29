@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KLANG, buildEngine, setEngine, motorLauf } from './motor.js';   // Motorgeräusche (Nutzer 29.12.)
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
@@ -2681,107 +2682,19 @@ function nextSiren() {
   if (siren) { setSiren(false); setTimeout(() => setSiren(true), 120); }
   toast('Martinshorn: ' + SIRENS[sirenVar].name);
 }
-// ------------------------------------------------------------ Motorgeraeusch Vito: 4-Zylinder-Diesel (OM 654/651), Automatik 9G-TRONIC
-// Zuendfrequenz = Drehzahl/30 (4 Zylinder, 4-Takt). Gangstufen 9G-TRONIC laut Wikipedia "9G-Tronic";
-// Achsuebersetzung und Reifenradius (225/55 R17) genaehert. Leerlauf ca. 750 1/min.
-const ENG = { node: null, rpm: 750, gear: 1, thr: 0, shiftCd: 0, buf: null, vol: 0.5 };
+// ------------------------------------------------------------ Motorgeraeusch: Klang und Gangstufen je Fahrzeug in motor.js
+const ENG = { node: null, rpm: 750, gear: 1, thr: 0, shiftCd: 0, vol: 0.5 };
 try { ENG.vol = Math.min(2, Math.max(0, +(localStorage.getItem('sm_engvol') ?? 0.5))); } catch (e) { }
-// v9s (Nutzer: klang weiter wie ein Motorrad; Vorbild "Auto Motor waehrend der Fahrt", YouTube s8QNqUCiYXM).
-// Aus der Vorlage gemessen (Spektrum in 1/6-Oktaven, Huellkurve): Hauptenergie als ruhiges Brummen bei 80-260 Hz, darunter
-// und darueber steil abfallend (-25 dB bei 1,2 kHz, -40 dB bei 5 kHz), kaum Pulsieren im Zuendtakt. Motorrad-Klang entsteht
-// durch tiefe, scharf gepulste Zuendstoesse mit vielen Obertoenen. Neu: nur gerade Motorordnungen (4-Zylinder) als einzelne,
-// leicht verstimmte Sinus-Toene unter einer festen Klangfarbe (Karosserie/Auspuff), dazu gefiltertes Rauschen ohne Taktung.
-// Motorgeräusch je Fahrzeug (Nutzer 29.12.). Alles künstlich erzeugt, keine Aufnahmen; Bezug ist der Vito mit den bisherigen Werten.
-// ord = Motorordnungen [Vielfaches der Drehzahl, Anteil]: 4 Zylinder 2, 4, 6 ..., 6 Zylinder 3, 6, 9 ..., Boxer-Zweizylinder 1, 2, 3 ...
-// res = zwei Resonanzen (Hz), ab/steil = ab welcher Frequenz und wie steil es nach oben leiser wird (dB je Oktave), hell = Dämpfung aussen/innen (Hz),
-// ton/rum/nagel/pfeif = Anteil Motorton, Grollen, Nageln, Turbo, wind = Fahrtwind, pegel = Ausgleich der Lautstärke (gemessen), R/fd/r = Gänge, Achse, Reifen (genähert),
-// hoch/runter = Schaltdrehzahl [ohne Gas, Zuschlag bei Vollgas] / [ohne Gas, mit Gas], schlupf = Anfahrdrehzahl über Leerlauf
-const KLANG = (() => {
-  const vier = [[2, 0.6], [4, 1], [6, 1], [8, 1], [10, 1], [12, 1], [14, 1], [16, 1]], acht = [5.25, 3.36, 2.172, 1.72, 1.316, 1, 0.822, 0.64], ford = [4.69, 3.31, 3.01, 1.92, 1.45, 1, 0.75, 0.62];
-  const vito = { ord: vier, res: [105, 225], ab: 260, steil: 13, hell: [4200, 1700], ton: 1, rum: 1, nagel: 1, pfeif: 1, wind: 1, pegel: 1, R: [5.503, 3.333, 2.315, 1.661, 1.211, 1.0, 0.865, 0.717, 0.601], fd: 3.27, r: 0.34, idle: 750, max: 4400, hoch: [1500, 1250], runter: [900, 1250], schlupf: 1000 };
-  return {
-    vito,
-    smax: { ...vito, ord: [[2, 0.5], [4, 1.2], [6, 0.8], [8, 1], [10, 0.6], [12, 0.8]], res: [140, 320], ab: 330, ton: 1.2, rum: 0.6, nagel: 0.7, pfeif: 4, pegel: 1.19, R: ford, fd: 3.2, idle: 780, hoch: [1500, 1400] },                      // 2.0-Diesel, leiser gedämmt, heller, Turbo hörbar
-    tourneo: { ...vito, ord: [[2, 1.1], [4, 1], [6, 1.3], [8, 0.9], [10, 1.3], [12, 0.8], [14, 1.2], [16, 0.7]], res: [75, 160], ab: 220, steil: 11.5, ton: 1.3, rum: 1.35, nagel: 4, pegel: 0.72, R: ford, fd: 3.9, r: 0.35, idle: 820, hoch: [1550, 1150] },   // Transporter-Diesel: tief, brummig, nagelt
-    bmw: { ...vito, ord: [[2, 0.9], [4, 1.3], [6, 1.1], [8, 0.8], [10, 0.7], [12, 0.5]], res: [120, 275], ab: 340, steil: 10.5, hell: [4800, 1900], ton: 1.9, rum: 0.5, nagel: 0.6, pfeif: 1.4, pegel: 0.86, R: acht, fd: 2.81, r: 0.325, idle: 800, max: 4900, hoch: [1600, 2300], runter: [1000, 1600] },   // sportlicher 4-Zylinder-Diesel, dreht höher
-    zivil: { ...vito, ord: [[3, 1.1], [6, 1.2], [9, 0.7], [12, 0.6], [15, 0.35], [18, 0.2]], res: [95, 210], ab: 300, steil: 11, hell: [4600, 1800], ton: 2.2, rum: 0.35, nagel: 0.35, pfeif: 1, pegel: 1.05, R: acht, fd: 2.65, r: 0.345, idle: 680, max: 4900, hoch: [1500, 2200], runter: [950, 1500] },   // Reihen-Sechszylinder: seidig, tief
-    porsche: { ...vito, ord: [[1.5, 0.35], [3, 1], [4.5, 0.55], [6, 1.2], [7.5, 0.45], [9, 1], [12, 0.8], [15, 0.5], [18, 0.35]], res: [190, 430], ab: 620, steil: 7.5, hell: [6500, 2600], ton: 3.0, rum: 0.22, nagel: 0.5, pfeif: 1.6, pegel: 0.42, R: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], fd: 3.39, r: 0.36, idle: 820, max: 7200, hoch: [2200, 4300], runter: [1300, 2600], schlupf: 1500 },   // Sechszylinder-Boxer: heiser, dreht weit hoch
-    motorrad: { ...vito, ord: [[1, 1.2], [2, 1], [3, 0.8], [4, 0.9], [5, 0.6], [6, 0.7], [8, 0.5], [10, 0.4]], res: [150, 360], ab: 480, steil: 8, hell: [5500, 5500], ton: 2.8, rum: 0.28, nagel: 0.6, pfeif: 0, wind: 2, pegel: 0.58, R: [2.438, 1.714, 1.296, 1.059, 0.943, 0.848], fd: 4.8, r: 0.32, idle: 1100, max: 7800, hoch: [2600, 3900], runter: [1700, 2900], schlupf: 1800 },   // Zweizylinder-Boxer, offen, kein Turbo
-    audi: { ...vito, ord: [[1, 0.8], [2, 0.6], [3, 0.4], [8, 1.5], [16, 0.7], [24, 0.9]], res: [170, 340], ab: 500, steil: 6, hell: [6500, 2600], ton: 1, rum: 0.03, nagel: 0, pfeif: 0, pegel: 0.55, R: [1], fd: 11.5, r: 0.36, idle: 0, max: 17000, hoch: [1e9, 0], runter: [-1, -1], schlupf: 0 }   // elektrisch: im Stand still, ein Gang, surrt mit dem Tempo höher
-  };
-})();
 const klangProfil = () => KLANG[WB.id] || KLANG.vito;
-function engEnv(f, load, p = KLANG.vito) {   // Klangfarbe in dB abhaengig von der Frequenz (fest, wie Karosserie- und Auspuffresonanzen)
-  const l2 = Math.log2;
-  let d = f < 80 ? -9 * Math.min(1.6, l2(80 / f)) : f <= p.ab ? 0 : -(p.steil - 4 * load) * l2(f / p.ab);
-  d += 3 * Math.exp(-((l2(f / p.res[0])) ** 2) / 0.08) + 3 * Math.exp(-((l2(f / p.res[1])) ** 2) / 0.06);   // Resonanzen, beim Vito ~105 und ~225 Hz
-  return Math.pow(10, d / 20);
-}
-function buildEngine(a, dest, p = klangProfil()) {
-  // v9s2 (Nutzer: phasenweises Rauschen, "als ob der Reifen eiert"): exakt harmonisch, ohne Verstimmung und ohne Drehzahl-Wackeln,
-  // sonst wandert die Klangform alle paar Sekunden
-  // Phasen nach Schroeder verteilt (Startversatz je Ordnung): gleichmaessige Huellkurve statt spitzer Zuendstoesse
-  const f0 = (p.idle || 600) / 60, t0 = a.currentTime + 0.02;
-  const ord = p.ord.map(([k, w], i) => { const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = k * f0; const g = a.createGain(); g.gain.value = 0; o.connect(g);
-    const ph = Math.PI * (i + 1) * i / p.ord.length, d = ((((-ph / (2 * Math.PI)) % 1) + 1) % 1) / (k * f0); o.start(t0 + d); return { k, w, o, g }; });
-  const tone = a.createGain(); ord.forEach(q => q.g.connect(tone));
-  // Rauschen aus langen Puffern (13 s und 17 s): eine kurze Schleife ist als wiederkehrendes "Wuschen" hoerbar
-  const mkBuf = sec => { const b = a.createBuffer(1, Math.round(a.sampleRate * sec), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
-  if (!ENG.buf || ENG.buf[0].sampleRate !== a.sampleRate) ENG.buf = [mkBuf(13), mkBuf(17)];   // beim Wagenwechsel wiederverwenden
-  const mkNoise = b => { const s_ = a.createBufferSource(); s_.buffer = b; s_.loop = true; return s_; };
-  const noise = mkNoise(ENG.buf[0]), noise2 = mkNoise(ENG.buf[1]);
-  const bq = (type, f, Q, g) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; if (Q != null) b.Q.value = Q; if (g != null) b.gain.value = g; return b; };
-  // Grollen: Rauschen 35-400 Hz mit denselben Resonanzen, langsam schwankend (Vorlage: Schwankungen um 3-6 Hz)
-  const rHP = bq('highpass', 38, 0.7), rLP = bq('lowpass', 320, 0.6), rLP2 = bq('lowpass', 520, 0.5), rP1 = bq('peaking', p.res[0], 1.3, 5), rP2 = bq('peaking', p.res[1], 1.6, 4);
-  const rumG = a.createGain(); rumG.gain.value = 0;
-  noise.connect(rHP).connect(rLP).connect(rLP2).connect(rP1).connect(rP2).connect(rumG);
-  const mid = bq('bandpass', 905, 2.5), midG = a.createGain(); midG.gain.value = 0; noise.connect(mid).connect(midG);      // Resonanz ~900 Hz der Vorlage
-  const turb = bq('bandpass', 2300, 3), turbG = a.createGain(); turbG.gain.value = 0; noise.connect(turb).connect(turbG);    // Turbo, leise
-  const roll = bq('lowpass', 420, 0.5), rollG = a.createGain(); rollG.gain.value = 0; noise2.connect(roll).connect(rollG);     // Reifen/Fahrbahn
-  const hiss = bq('lowpass', 2400, 0.5), hissG = a.createGain(); hissG.gain.value = 0; noise2.connect(hiss).connect(hissG);   // Abrollgeraeusch hell
-  const wind = bq('bandpass', 1100, 0.5), windG = a.createGain(); windG.gain.value = 0; noise2.connect(wind).connect(windG);
-  const eng = a.createGain(); tone.connect(eng); rumG.connect(eng); midG.connect(eng); turbG.connect(eng);
-  const cam = bq('lowpass', 3000, 0.6), hp = bq('highpass', 28, 0.7);
-  const out = a.createGain(); out.gain.value = 0;
-  eng.connect(cam); rollG.connect(cam); hissG.connect(cam); windG.connect(cam); cam.connect(hp).connect(out).connect(dest);
-  [noise, noise2].forEach(o => o.start(a.currentTime));
-  return { p, quellen: [...ord.map(q => q.o), noise, noise2], ord, tone, rLP, rLP2, rumG, midG, turbG, rollG, hissG, windG, eng, cam, out };
-}
-function setEngine(n, a, rpm, load, v, inside, vol, k) {   // k: Zeitkonstante
-  const t = a.currentTime, T = (p, x) => p.setTargetAtTime(x, t, k), f1 = rpm / 60, p = n.p, hoch = Math.min(rpm, 7500);
-  for (const q of n.ord) { const f = q.k * f1; T(q.o.frequency, f); T(q.g.gain, (f > (p === KLANG.vito ? 1800 : 5000) ? 0 : engEnv(f, load, p)) * q.w * 0.11); }
-  T(n.tone.gain, (0.75 + 0.45 * load) * p.ton);
-  T(n.rLP.frequency, 380 + hoch * 0.06 + 200 * load); T(n.rLP2.frequency, 1400 + hoch * 0.1 + 400 * load);
-  T(n.rumG.gain, (0.55 + 0.5 * load + hoch / 9000) * p.rum);
-  T(n.midG.gain, (0.05 + 0.05 * load) * p.nagel);
-  T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500) * p.pfeif);
-  T(n.eng.gain, (0.55 + 0.35 * load + hoch / 12000) * p.pegel);
-  T(n.rollG.gain, Math.min(0.35, v * 0.018)); T(n.hissG.gain, Math.min(0.06, v * 0.0035)); T(n.windG.gain, Math.min(0.03, (v / 34) ** 2 * 0.03) * p.wind);
-  T(n.cam.frequency, p.hell[inside ? 1 : 0]);
-  T(n.out.gain, 0.3 * vol * (inside ? 1.2 : 1));
-}
 let engBus = null;
 function startEngine() {
   const a = audio(); if (!a || ENG.node) return;
   engBus = a.createGain(); engBus.connect(a.destination);
-  ENG.node = buildEngine(a, engBus); setEngine(ENG.node, a, ENG.node.p.idle, 0, 0, camMode === 1, ENG.vol, 0.3);
+  ENG.node = buildEngine(a, engBus, klangProfil()); setEngine(ENG.node, a, ENG.node.p.idle, 0, 0, camMode === 1, ENG.vol, 0.3);
 }
 function motorWechsel(a) {   // anderer Wagen: alten Motor kurz ausblenden, neuen aufbauen
   const n = ENG.node, t = a.currentTime; n.out.gain.cancelScheduledValues(t); n.out.gain.setTargetAtTime(0, t, 0.04); for (const q of n.quellen) q.stop(t + 0.4);
-  n.quellen[0].onended = () => n.out.disconnect(); ENG.node = buildEngine(a, engBus); ENG.gear = 1; ENG.shiftCd = 0; ENG.rpm = ENG.node.p.idle;
-}
-function motorLauf(E, p, v, rev, dt) {   // Gang und Drehzahl aus Tempo und Gas (E.thr)
-  const wheel = v / (2 * Math.PI * p.r) * 60 * p.fd; E.shiftCd -= dt;
-  if (rev || v < 0.5) E.gear = 1;
-  else if (E.shiftCd <= 0) {
-    const g = E.gear, now = wheel * p.R[g - 1];
-    if (g < p.R.length && now > p.hoch[0] + p.hoch[1] * E.thr) { E.gear++; E.shiftCd = 0.7; }        // sparsam frueh, bei Vollgas spaet
-    else if (g > 1 && now < p.runter[E.thr > 0.5 ? 1 : 0]) { E.gear--; E.shiftCd = 0.7; }   // Rueckschalten
-  }
-  let target = Math.max(p.idle, wheel * p.R[E.gear - 1]);
-  if (E.gear === 1 && v < 7) target = Math.max(target, p.idle + p.schlupf * E.thr * (1 - v / 9));   // Wandler-Schlupf beim Anfahren
-  target = Math.min(p.max, target);
-  E.rpm += (target - E.rpm) * Math.min(1, dt * (E.shiftCd > 0.45 ? 14 : 6));
+  n.quellen[0].onended = () => n.out.disconnect(); ENG.node = buildEngine(a, engBus, klangProfil()); ENG.gear = 1; ENG.shiftCd = 0; ENG.rpm = ENG.node.p.idle;
 }
 function updateEngine(dt) {
   const a = ac; if (!a || !ENG.node) return; if (ENG.node.p !== klangProfil()) motorWechsel(a);
