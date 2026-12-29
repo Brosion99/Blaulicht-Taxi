@@ -361,7 +361,7 @@ function wuerfeln(f, k, ep) {   // ein Versuch je Aufruf; liefert eine Szene ode
 }
 function bauen(art, o, rnd) {
   if (!X.erlaubt(o.x, o.z)) return null; if (o.adr) { const t = X.tuer(o.x, o.z); if (!t) return null; o = { ...o, x: t[0], z: t[1], nx: t[2], nz: t[3] }; }
-  if (SZ.szenen.some(s => Math.hypot(s.x - o.x, s.z - o.z) < 28)) return null;
+  if (SZ.alle().some(s => Math.hypot(s.x - o.x, s.z - o.z) < 28)) return null;
   const s = ART[art](o, rnd); if (s && (X.deckOben(s.x, s.z) || Math.hypot(s.x - X.st.x, s.z - X.st.z) < 10)) { s.weggeben(); return null; } return s;
 }
 
@@ -384,7 +384,9 @@ function zeichne(p, i) {
     M.oarm.setColorAt(j, p.top); M.uarm.setColorAt(j, p.top); M.ober.setColorAt(j, p.pants); M.unter.setColorAt(j, p.pants); }
 }
 
+export const BAU = { K, Z, platte, viereck, bogen, raeder, schild, Ablauf, KLEID, X: () => X };   // für ereignisse.js
 export const SZ = {
+  extra: [], Szene, alle() { return this.extra.length ? this.szenen.concat(this.extra) : this.szenen; },   // extra: Ereignisse auf Streife (ereignisse.js)
   szenen: [], leute: [], t: 0, uhr: 0, max: 4, R: 200, anteil: [0.03, 0.22], seed: Math.floor(Math.random() * 1e6), an: true, felder, ART, HALT,
   init(x) {
     X = x; GEO = {}; X.lack = new THREE.MeshPhongMaterial({ color: '#fff', shininess: 45, specular: '#444', vertexColors: true, side: THREE.DoubleSide }); X.warn = new THREE.MeshBasicMaterial({ color: '#ff9a1a' }); X.ebene = new THREE.PlaneGeometry(1, 1); X.wuerfel = new THREE.BoxGeometry(1, 1, 1);
@@ -395,6 +397,7 @@ export const SZ = {
     figurenBauen(); this.stufe(X.GFX.lite);
   },
   stufe(lite) { this.max = lite ? 3 : 4; this.R = lite ? 150 : 200; },
+  frei: (x, z) => X.erlaubt(x, z),
   weg(s) { s.weggeben(); this.szenen = this.szenen.filter(q => q !== s); },
   leeren() { for (const s of this.szenen) s.weggeben(); this.szenen = []; this.leute.length = 0; for (const f of felder.values()) f.ep = -1; if (PMESH) for (const n in PMESH) PMESH[n].count = 0; MENGE.melden('szene', []); },
   stell(art, o, rnd = i => wuerfel(i, 77)) { const s = bauen(art, o, rnd); if (s) this.szenen.push(s); return s; },   // für Tests
@@ -417,7 +420,7 @@ export const SZ = {
     if ((this.t -= dt) <= 0) { this.t = Object.keys(GEO).length < Object.keys(VOR).length ? 0.05 : 0.3; this.suchen(px, pz); }
     this.uhr = X.MP.on ? X.jetzt() / 1000 : this.uhr + dt; X.warn.color.set(this.uhr % 0.8 < 0.4 ? '#ff9a1a' : '#5a3208');
     this.leute.length = 0; let n = 0; const st = X.st, sir = X.sirene();
-    for (const s of this.szenen) {
+    for (const s of this.alle()) {
       let fest = false; for (const p of s.leute) if (X.knock(p, dt)) fest = true; if (fest) s.halt += dt;   // Umgestoßen: die ganze Szene wartet
       const t = this.uhr + s.t0 - s.halt;
       for (const p of s.leute) {
@@ -441,17 +444,17 @@ export const SZ = {
     }
     MENGE.melden('szene', this.leute); for (const q in PMESH) { const im = PMESH[q]; im.count = n * (/ober|unter|arm|hand/.test(q) ? 2 : 1); if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
   },
-  hindernisse(l) { for (const s of this.szenen) for (const a of s.autos) l.push(a); },   // für den Verkehr: links vorbei
+  hindernisse(l) { for (const s of this.alle()) for (const a of s.autos) l.push(a); },   // für den Verkehr: links vorbei
   // Seitlich ausweichen: p mit x, z, h und bisheriger Versetzung alt (rechts positiv); liefert die neue
   seite(p, alt, dt, rad) {
     let ziel = 0; const fx = -Math.sin(p.h), fz = -Math.cos(p.h);
-    for (const s of this.szenen) { if (Math.abs(s.x - p.x) > 26 || Math.abs(s.z - p.z) > 26) continue;
+    for (const s of this.alle()) { if (Math.abs(s.x - p.x) > 26 || Math.abs(s.z - p.z) > 26) continue;
       if (rad) for (const a of s.autos) { const ax = -Math.sin(a.h), az = -Math.cos(a.h), c = ax * fx + az * fz; if (Math.abs(c) < 0.6) continue; const ux = c > 0 ? ax : -ax, uz = c > 0 ? az : -az, rx = a.x - p.x, rz = a.z - p.z, al = rx * ux + rz * uz, lb = -rx * uz + rz * ux + alt; if (al > -a.l - 1.4 && al < a.l + 10 && Math.abs(lb) < a.w + 0.8) ziel = Math.min(ziel, lb - a.w - 0.75); }
       else { const pr = (x, z, r) => { const rx = x - p.x, rz = z - p.z, al = rx * fx + rz * fz, lb = -rx * fz + rz * fx + alt; if (al > -0.6 && al < 3.2 && Math.abs(lb) < r) { const q = lb > 0 ? lb - r : lb + r; if (Math.abs(q) > Math.abs(ziel)) ziel = q; } }; for (const q of s.leute) if (q.da) pr(q.x, q.z, 0.75); for (const d of s.dinge) if (d.fuss && d.m.visible) pr(d.m.position.x, d.m.position.z, 0.9); } }
     const v = (rad ? 1.6 : 1.0) * dt; return alt + klemm(ziel - alt, -v, v);
   },
   kontakt(hl, hw) {   // Streifenwagen gegen die Wagen der Szenen: schwer und mit Handbremse, sie bleiben stehen
-    const st = X.st; let worst = 0; for (const s of this.szenen) for (const a of s.autos) { if (Math.abs(a.x - st.x) > 11 || Math.abs(a.z - st.z) > 11 || Math.abs(a.y - st.y) > 2.5) continue; const t = X.obbHit(st.x, st.z, st.h, hl, hw, a.x, a.z, a.h, a.l, a.w); if (!t) continue;
+    const st = X.st; let worst = 0; for (const s of this.alle()) for (const a of s.autos) { if (Math.abs(a.x - st.x) > 11 || Math.abs(a.z - st.z) > 11 || Math.abs(a.y - st.y) > 2.5) continue; const t = X.obbHit(st.x, st.z, st.h, hl, hw, a.x, a.z, a.h, a.l, a.w); if (!t) continue;
       const [nx, nz, ov] = t; st.x += nx * ov; st.z += nz * ov; const [vx, vz] = X.polVel(), vn = vx * nx + vz * nz; if (vn < 0) { X.setPolVel(vx - 1.15 * vn * nx, vz - 1.15 * vn * nz); worst = Math.max(worst, -vn); } }
     return worst;
   },
