@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = 'a5e25861645e';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '5d2a011661e2';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -27,6 +27,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;pointer-events:none}
 #radio{top:16px;left:16px;width:min(460px,calc(100vw - 32px));background:var(--panel);border-left:4px solid var(--blue);padding:12px 16px;border-radius:6px;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none}
 #radio .lbl{font:600 13px "Barlow Condensed",sans-serif;color:#9fb6dc;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#radio .lbl>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#radio:not(.col) #timer,#dring{white-space:nowrap}
+#dring{color:var(--acc);font-weight:700}#radio.col #dring,#dring:empty,#dring:has(+ #timer:empty){display:none}
 #radio .lbl::after{content:'◂';color:#9fb6dc;font-size:15px;line-height:1}
 #radio:hover .lbl::after{color:#fff}
 #radio.col{width:auto;padding:7px 12px}
@@ -309,7 +311,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="radio" class="hud"><div class="lbl"><span>Funk · Leitstelle Münster</span><span id="rsum"></span><span id="timer"></span></div><div class="msg" id="msg">Warte auf Einsatz …</div></div>
+<div id="radio" class="hud"><div class="lbl"><span>Funk · Leitstelle Münster</span><span id="rsum"></span><span id="dring"></span><span id="timer"></span></div><div class="msg" id="msg">Warte auf Einsatz …</div></div>
 <div id="stat" class="hud"><div>Punkte</div><div class="big" id="score">0</div><div id="xpb" class="solo"><span id="xps" role="img"></span> <span id="xpz"></span></div><div class="nurlern">Freies Lernen</div><div id="done">0 Einsätze</div><div id="crew"></div><button id="menubtn" tabindex="-1" title="Menü: Stadtteile, Hilfe, Stimme, Lautstärke, Kamera, Neustart">Menü<span class="kbdonly"> (Esc)</span></button></div>
 <div id="dash" class="hud"><div id="dnow"></div><div id="dmode">DRIFT</div><div id="spdrow"><div id="lim" title="Tempolimit laut Karte"></div><div id="spd">0 <small>km/h</small></div></div><label id="tempof" title="Höchsttempo in km/h eintippen, höchstens das Höchsttempo deines Fahrzeugs, leer = aus">Tempomat<input id="tempo" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="aus" aria-label="Höchsttempo in km/h, leer = aus"><small>km/h, leer = aus</small></label></div>
 <div id="street" class="hud"></div>
@@ -351,7 +353,7 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button><button data-d="3">Zufall</button></div></div>
 <p class="sst">Zufall: meist bekannte Orte und Hauptstraßen, jeder dritte bis vierte Einsatz in einer kleinen Straße.</p>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
-<p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Tipp der Leitstelle 25, Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet bei jedem Öffnen 50 Punkte, jeder Unfall 25 Punkte und 10 XP. Abgezogen wird vom laufenden Einsatz, höchstens bis 0. Gesammelte Punkte und Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. In der Pause kostet nichts etwas.</p>
+<p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Tipp der Leitstelle 25, Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet bei jedem Öffnen 50 Punkte, jeder Unfall 10 bis 50 Punkte und 10 XP. Abgezogen wird vom laufenden Einsatz, höchstens bis 0. Gesammelte Punkte und Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. Bei dringenden Einsätzen (etwa „Kollegen brauchen Hilfe“) zählt vor allem die Zeit, ein Unfall kostet dort nur 10 Punkte. Bei Einsätzen ohne Eile (etwa einem Unfall mit Sachschaden) zählt die Zeit wenig, ein Unfall kostet 50. In der Pause kostet nichts etwas.</p>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gtipp" class="solo">Tipp von der Leitstelle (G)</button><button id="gskip">Einsatz überspringen (X)</button><button id="gpause" class="solo nurkamp">Einsatz abbrechen, Pause (X halten)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
 <div class="opt nurspiel" id="seltrow" style="display:none"><label for="gselten">Seltener Einsatz</label><div class="seg"><select id="gselten"><option value="">Zufällig</option></select></div></div>
 <div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Special Kollegen der Dienstgruppe nacheinander abholen</button></div></div>
