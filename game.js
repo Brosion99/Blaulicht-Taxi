@@ -10,6 +10,7 @@ import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Mod
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
+import { KRONE } from './kronen.js';            // Büsche und Baumkronen mit mehr Detail in der Nähe (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { MENGE, VORRAT, figAus, aussehen } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
@@ -402,6 +403,7 @@ async function loadTile(key, i, j) {
   HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
+  KRONE.bau(grp, MATS);   // Hecken und Gebüsch mit Laub
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, LUECKEN.baeume(key, Array.isArray(d) ? d : d.t)); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
@@ -412,10 +414,9 @@ window.__decodeTile = decodeTile;
 // Baeume aus Baumkronen der Landbedeckung NRW: je Kachel [x, z, Kronenradius, Typ(0 Laub, 1 Nadel)]
 const TREE = {
   trunk: new THREE.CylinderGeometry(0.16, 0.24, 1, 5).translate(0, 0.5, 0),
-  leaf: new THREE.IcosahedronGeometry(1, 0), needle: new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0),
+  leaf: KRONE.laub, needle: KRONE.nadel,   // ferne Form; in der Nähe zeichnet KRONE.schritt() die feine
   mTrunk: new THREE.MeshLambertMaterial({ color: '#5a4332' }),
-  mLeaf: new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }),
-  mNeedle: new THREE.MeshLambertMaterial({ color: '#2f5a30', flatShading: true }),
+  mLeaf: KRONE.mLaub, mNeedle: KRONE.mNadel,
 };
 let TREE_TILES = new Set(), BOLLARDS_OFF = 0, GATES_OFF = 0;
 // v9s: Baeume, Gehwege und Radwege liegen je 4x4 Kacheln in einer Datei (ms/trees/g_<i/4>_<j/4>.json = {Kachel: Daten}),
@@ -441,29 +442,31 @@ function addTileTrees(grp, a) {
   const leaf = new THREE.InstancedMesh(TREE.leaf, TREE.mLeaf, Math.max(nl, 1));
   const needle = new THREE.InstancedMesh(TREE.needle, TREE.mNeedle, Math.max(nn, 1));
   leaf.count = nl; needle.count = nn;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), qk = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
   let nb = 0; for (let i = 0; i < n; i++) if (a[i * 5 + 4] === 2) nb++;
   let il = nb, ib = 0, inn = 0;   // Büsche zuerst, danach die Kronen: siehe kronen()
   for (let i = 0; i < n; i++) {
     const x = a[i * 5], z = a[i * 5 + 1], r = a[i * 5 + 2], H = Math.max(3, a[i * 5 + 3]), t = a[i * 5 + 4];   // Hoehe aus nDOM
     const j = ((Math.abs(x * 7.13 + z * 3.71) * 1000) | 0) % 100 / 100;   // feste Zufallsstreuung je Baum
+    const kd = KRONE.dreh(x, z) / 2; qk.set(0, Math.sin(kd), 0, Math.cos(kd));
     if (t === 2) {   // Busch: Krone vom Boden an, kein Stamm
       const bh = Math.max(1.2, Math.min(H, 4.5)), br = Math.max(1.0, Math.min(r, 3.5));
       m.compose(v.set(x, 0, z), q, s.set(0.01, 0.01, 0.01)); trunk.setMatrixAt(i, m);
-      m.compose(v.set(x, bh * 0.5, z), q, s.set(br, bh * 0.55, br)); leaf.setMatrixAt(ib, m);
+      m.compose(v.set(x, bh * 0.5, z), qk, s.set(br, bh * 0.55, br)); leaf.setMatrixAt(ib, m);
       leaf.setColorAt(ib++, c.setHSL(0.25 + j * 0.05, 0.38 + j * 0.12, 0.19 + j * 0.06)); continue;
     }
     const th = t === 1 ? H * 0.2 : t === 3 ? Math.max(4.5, H - r * 1.9) : Math.max(1.8, H - r * 1.9);   // Lichtraumprofil ueber der Fahrbahn 4,5 m
     const Hh = t === 3 ? Math.max(H, th + 2.5) : H;
     m.compose(v.set(x, 0, z), q, s.set(1 + r * 0.06, th + r * 0.5, 1 + r * 0.06)); trunk.setMatrixAt(i, m);
-    if (t === 1) { m.compose(v.set(x, th, z), q, s.set(r, H - th, r)); needle.setMatrixAt(inn++, m); }
+    if (t === 1) { m.compose(v.set(x, th, z), qk, s.set(r, H - th, r)); needle.setMatrixAt(inn++, m); }
     else {
-      const cr = Math.max(r * 0.9, (Hh - th) / 2); m.compose(v.set(x, th + cr, z), q, s.set(r, cr, r)); leaf.setMatrixAt(il, m);
+      const cr = Math.max(r * 0.9, (Hh - th) / 2); m.compose(v.set(x, th + cr, z), qk, s.set(r, cr, r)); leaf.setMatrixAt(il, m);
       leaf.setColorAt(il++, c.setHSL(0.26 + j * 0.06, 0.36 + j * 0.14, 0.2 + j * 0.07));
     }
   }
   for (const im of [trunk, leaf, needle]) { im.userData.shared = true; im.computeBoundingSphere(); grp.add(im); }
   leaf.userData.krone = [nb, nl]; needle.userData.krone = [0, nn]; if (KRONEN.aus) for (const im of [leaf, needle]) im.count = im.userData.krone[0];
+  KRONE.neu();
 }
 // Ansicht von oben (Nutzer 29.12.): Baumkronen aus, damit sie die Straße nicht verdecken; Stämme und Büsche bleiben
 const KRONEN = { aus: false, alt: [] };
@@ -471,6 +474,7 @@ function kronen(aus) {
   if (KRONEN.aus === aus) return; KRONEN.aus = aus;
   for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) if (m.userData.krone) m.count = m.userData.krone[aus ? 0 : 1];
   for (const m of KRONEN.alt) m.visible = !aus;
+  KRONE.neu();
 }
 
 let W, COLL;
@@ -1400,8 +1404,8 @@ function pigeonBoden(f, R = 6) {   // Dreiecke um den Schwarm aus der geladenen 
     for (const i of PARK.grid.get(a * 100000 + b) || []) if (Math.abs(PARK.x[i] - f.x) < Q && Math.abs(PARK.z[i] - f.z) < Q) for (const k of [-1.5, 0, 1.5]) f.hin.push([PARK.x[i] - Math.sin(PARK.h[i]) * k, PARK.z[i] - Math.cos(PARK.h[i]) * k, 1.4]);
   const bm = (im, r) => { const M = im.instanceMatrix.array; for (let k = 0; k < im.count * 16; k += 16) { const q = r(M, k); if (q && Math.abs(M[k + 12] - f.x) < R + q && Math.abs(M[k + 14] - f.z) < R + q) f.hin.push([M[k + 12], M[k + 14], q]); } };
   for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
-    if (m.geometry === TREE.trunk) bm(m, () => 0.6); else if (m.geometry === TREE.leaf) bm(m, (M, k) => M[k + 13] - M[k + 5] < 0.6 ? M[k] * 1.05 + 0.2 : 0);   // Stamm; Busch oder tiefe Krone
-    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.userData.rasen || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
+    if (m.geometry === TREE.trunk) bm(m, () => 0.6); else if (m.geometry === TREE.leaf) bm(m, (M, k) => M[k + 13] - M[k + 5] < 0.6 ? Math.hypot(M[k], M[k + 2]) * 1.05 + 0.2 : 0);   // Stamm; Busch oder tiefe Krone
+    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.userData.rasen || m.userData.hecke || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
     const bs = m.geometry.boundingSphere; if (bs && Math.hypot(bs.center.x - f.x, bs.center.z - f.z) > bs.radius + R) continue;
     const P = m.geometry.attributes.position.array, I = m.geometry.index.array, C = m.geometry.attributes.color.array;
     const U = pigeonBloecke(m.geometry, P, I);
@@ -4777,9 +4781,9 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
-  renderer.render(scene, camera); if (!COCKPIT.an) return;
+  KRONE.schritt(scene, camera, tiles, GFX.lite); renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
   COCKPIT.zeichnen({ renderer, camera, scene, car, id: WB.id, st, rpm: p ? Math.max(0, Math.min(1, ENG.rpm / 7000)) : Math.min(1, 0.12 + Math.abs(st.v) / 60), kleid: AUSRUESTER.tracht().kleid + (AUSRUESTER.tracht().weste === 'training' ? '+' : ''), haut: FIGUR.fahrer().skin || SKIN[0], blau: siren && (ph < 70 || (ph > 140 && ph < 210) || (ph > 300 && ph < 370) || (ph > 440 && ph < 510)) });
 }
