@@ -132,7 +132,8 @@ export const FAHND = {
     this.gehen(a, w, () => { k.da = k.t; a.mode = 'notes'; a.faceP = [o.x, o.z]; X.sag(f.art === 'w' ? 'Guten Tag, Verkehrskontrolle. Führerschein und Fahrzeugschein bitte.' : 'Guten Tag, Polizei. Ihren Ausweis bitte.'); });
   },
   weg0(k, von) {
-    const { o, f } = k, eigen = [X.st.x, X.st.z, X.st.h, ...X.masse().map(q => q + 0.3)]; if (f.art === 'p') { const d = Math.hypot(von[0] - o.x, von[1] - o.z) || 1, r = Math.min(1.15, d); return umweg(von, [o.x + (von[0] - o.x) / d * r, o.z + (von[1] - o.z) / d * r], [eigen]); }
+    const { o, f } = k, eigen = [X.st.x, X.st.z, X.st.h, ...X.masse().map(q => q + 0.3)]; if (f.art === 'p') { if (Math.hypot(von[0] - o.x, von[1] - o.z) <= 1.15) return [von]; const w0 = Math.atan2(von[1] - o.z, von[0] - o.x);   // Standplatz rund um die Person, nie im eigenen Wagen
+      return Array.from({ length: 16 }, (_, i) => [o.x + Math.cos(w0 + i * Math.PI / 8) * 1.15, o.z + Math.sin(w0 + i * Math.PI / 8) * 1.15]).filter(q => !schneidet(q, q, eigen)).map(q => umweg(von, q, [eigen])).sort((a, b) => laenge(von, a) - laenge(von, b))[0] || [von]; }
     const md = X.modelle()[o.model], W = netzVon(md).W / 2, h = o.h + (o.kh || 0), x = o.x + (o.kx || 0), z = o.z + (o.kz || 0), kisten = [eigen, [x, z, h, md.L / 2 + 0.3, W + 0.3]];   // an das nähere vordere Seitenfenster
     return [-1, 1].map(s => umweg(von, [x + Math.cos(h) * s * (W + 0.5) - Math.sin(h) * 0.3, z - Math.sin(h) * s * (W + 0.5) - Math.cos(h) * 0.3], kisten)).sort((a, b) => laenge(von, a) - laenge(von, b))[0];
   },
