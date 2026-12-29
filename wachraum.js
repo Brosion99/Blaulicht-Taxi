@@ -270,7 +270,7 @@ export const WR = {
     g.position.set(p.x, (s ? -0.4 : 0) + y, p.z); g.rotation.set(0, p.h, 0); this.beine(g, s ? 'sitz' : gang ? 'gang' : p.i === 1 || p.i === 4 ? 'stand' : '', p.ph * 8, gang || 1);
     u.head.rotation.x += (kopf[0] - u.head.rotation.x) * Math.min(1, dt * 8); u.head.rotation.z += (kopf[1] - u.head.rotation.z) * Math.min(1, dt * 8); for (const i of [0, 1]) this.arm(g, i, Z[i], dt, v); g.updateMatrixWorld(true); if (p.nach) p.nach();
   },
-  schuss(p) { this.ton('schuss', p.x, p.z, SP.an ? 0.3 : 1); const s = this.scheiben[0].material.map, c = s.image.getContext('2d'), a = Math.random() * 7, r = Math.random() * 34; if ((s.n = (s.n || 0) + 1) > 30) { s.n = 0; malScheibe(c, 128, 192); } c.fillStyle = '#fff'; c.beginPath(); c.arc(64 + Math.cos(a) * r, 84 + Math.sin(a) * r, 2.6, 0, 7); c.fill(); s.needsUpdate = true; },
+  schuss(p) { if (SP.duell) return; this.ton('schuss', p.x, p.z, SP.an ? 0.3 : 1); const s = this.scheiben[0].material.map, c = s.image.getContext('2d'), a = Math.random() * 7, r = Math.random() * 34; if ((s.n = (s.n || 0) + 1) > 30) { s.n = 0; malScheibe(c, 128, 192); } c.fillStyle = '#fff'; c.beginPath(); c.arc(64 + Math.cos(a) * r, 84 + Math.sin(a) * r, 2.6, 0, 7); c.fill(); s.needsUpdate = true; },
   wiegen(kg) { neu(this.waage, (c, w, h) => { c.fillStyle = '#0d1a12'; c.fillRect(0, 0, w, h); schrift(c, `${kg},00 kg`, w / 2, h / 2 + 2, 32, '#6dff8f'); }); },
   schreiben(wer, n) {
     const zeilen = (c, x, y, w, zahl, max, col) => { c.fillStyle = col; for (let i = 0; i < Math.min(zahl, max); i++) { const l = i === zahl - 1 ? (n / 3 % 12) / 12 : 0.72 + (i * 37 % 26) / 100; c.fillRect(x, y + i * 11, w * l, 4); } };
