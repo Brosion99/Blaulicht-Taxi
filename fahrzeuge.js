@@ -577,6 +577,8 @@ function porsche() {
 }
 
 // ---------------------------------------------------------- Polizeimotorrad (BMW R 1250 RT, Nutzer 28.12.): 2,22 m lang, Radstand 1,49 m. x = rechts, y = Höhe, z = nach hinten, Maße in Metern
+// MOTO = Maßstab (Nutzer 29.12.: „etwas kleiner“): alles am Motorrad schrumpft mit, nur Fahrer und Kollege behalten ihre Größe.
+const MOTO = 0.87;
 // Alles außer dem Schatten hängt in „leib“, der sich in Kurven neigt. sozius = Kollege auf dem Rücksitz, das Spiel blendet ihn ein und aus.
 const NAVY = '#1c2438', V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const farbig = (g, col) => { const q = g.index ? g.toNonIndexed() : g, n = q.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(col); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
@@ -609,7 +611,7 @@ function sitzend(f, { y, z, neig, hand, ellbogen, knie, fuss }) {
   return [...M].map(([m, l]) => { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { if (!l.every(q => q.attributes[k])) continue; const a = new Float32Array(l.reduce((n, q) => n + q.attributes[k].array.length, 0)); let o = 0; for (const q of l) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, l[0].attributes[k].itemSize)); } return new THREE.Mesh(g, m); });
 }
 function motorrad() {
-  const car = new THREE.Group(), leib = new THREE.Group(), ZV = -0.75, ZH = 0.735; car.add(leib);
+  const car = new THREE.Group(), leib = new THREE.Group(), sitz = new THREE.Group(), ZV = -0.75, ZH = 0.735; car.add(leib); leib.scale.setScalar(MOTO); sitz.scale.setScalar(1 / MOTO); leib.add(sitz);
   const L = (c, z = {}) => new THREE.MeshLambertMaterial({ color: c, ...z }), lack = m => new THREE.MeshPhongMaterial({ shininess: 70, specular: '#555a60', ...m }), bunt = new THREE.MeshLambertMaterial({ vertexColors: true }), netz = (g, m, e = leib) => { const k = new THREE.Mesh(g, m); e.add(k); return k; };
   // Verkleidung: Seite (Bild in z/y) und Bug (Bild in x/y)
   const s = 700, HO = 1.3, seite = maler(1050, 910, z => (z + 1.1) * s, y => (HO - y) * s, s, SILBER), bug = maler(700, 700, x => 350 + x * s, y => (HO - y) * s, s, SILBER);
@@ -673,8 +675,8 @@ function motorrad() {
   const rad = (z, r, b, eltern) => { const w = new THREE.Group(); w.position.set(0, r, z); w.userData = { R: r, B: b / 2 }; w.rotation.order = 'YXZ'; const p = [[-b / 2 + 0.012, r * 0.72], [-b / 2, r * 0.86], [-b * 0.36, r * 0.965], [0, r], [b * 0.36, r * 0.965], [b / 2, r * 0.86], [b / 2 - 0.012, r * 0.72]].map(([x, y]) => new THREE.Vector2(y, x)); netz(new THREE.LatheGeometry(p, 28).rotateZ(Math.PI / 2), L('#17181a', { side: THREE.DoubleSide }), w); for (const v of [-1, 1]) { const k = netz(new THREE.CircleGeometry(r * 0.735, 28), felge, w); k.rotation.y = v * Math.PI / 2; k.position.x = v * (b / 2 - 0.016); } eltern.add(w); return w; };
   const vr = rad(ZV, RV, 0.125, leib), hr = rad(ZH, RH, 0.185, leib), leer = new THREE.Group(); leer.position.copy(vr.position); leib.add(leer);
   // Fahrer und Kollege auf dem Rücksitz: figur() liefert je Aufruf eine neue Figur mit Gelenken, das Spiel ruft anziehen() bei jedem Kleiderwechsel auf
-  const PLATZ = [{ y: 0.84, z: 0.20, neig: 0.16, hand: [0.36, 1.075, -0.20], ellbogen: [0.60, 1.0, 0.10], knie: [0.55, 1.0, -0.5], fuss: [0.27, 0.45, 0.10] }, { y: 0.90, z: 0.575, neig: 0.05, hand: [0.20, 1.02, 0.30], ellbogen: [0.60, 1.0, 0.75], knie: [0.75, 1.1, 0.0], fuss: [0.30, 0.575, 0.36] }];
-  const auf = [[], []], anziehen = figur => { PLATZ.forEach((p, i) => { const an = i ? auf[1].length > 0 && auf[1][0].visible : true; for (const k of auf[i]) { leib.remove(k); k.geometry.dispose(); } auf[i].splice(0, auf[i].length, ...sitzend(figur(i), p)); for (const k of auf[i]) { k.visible = an; leib.add(k); } }); };
+  const PLATZ = [{ y: 0.84, z: 0.20, neig: 0.16, hand: [0.36, 1.075, -0.20], ellbogen: [0.60, 1.0, 0.10], knie: [0.55, 1.0, -0.5], fuss: [0.27, 0.45, 0.10] }, { y: 0.90, z: 0.575, neig: 0.05, hand: [0.20, 1.02, 0.30], ellbogen: [0.60, 1.0, 0.75], knie: [0.75, 1.1, 0.0], fuss: [0.30, 0.575, 0.36] }].map(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, k === 'neig' ? v : Array.isArray(v) ? v.map(q => q * MOTO) : v * MOTO])));
+  const auf = [[], []], anziehen = figur => { PLATZ.forEach((p, i) => { const an = i ? auf[1].length > 0 && auf[1][0].visible : true; for (const k of auf[i]) { sitz.remove(k); k.geometry.dispose(); } auf[i].splice(0, auf[i].length, ...sitzend(figur(i), p)); for (const k of auf[i]) { k.visible = an; sitz.add(k); } }); };
   // Blaulicht: vorn links und rechts, hinten Rundumleuchte am Mast in zwei Hälften
   const glas = () => new THREE.MeshPhongMaterial({ color: '#2b55d8', emissive: '#000', transparent: true, opacity: 0.92, shininess: 120, specular: '#9fb6ff' }), blau = (g, x, y, z) => { const k = netz(g, glas()); k.position.set(x, y, z); return k; };
   const lA = blau(new THREE.BoxGeometry(0.155, 0.10, 0.05), -0.375, 1.235, -0.625), lB = blau(new THREE.BoxGeometry(0.155, 0.10, 0.05), 0.375, 1.235, -0.625), rA = blau(new THREE.CylinderGeometry(0.047, 0.052, 0.05, 14), -0.17, 1.355, 1.03), rB = blau(new THREE.CylinderGeometry(0.036, 0.047, 0.045, 14), -0.17, 1.402, 1.03);
@@ -683,9 +685,9 @@ function motorrad() {
   const rearMat = L('#8a0f16', { emissive: '#e01018', emissiveIntensity: 0.6 }), rl = netz(new THREE.BoxGeometry(0.20, 0.055, 0.03), rearMat); rl.position.set(0, 0.79, 1.055);
   const cbl = new THREE.MeshBasicMaterial({ color: '#4a0d10' }), dr = netz(new THREE.BoxGeometry(0.24, 0.022, 0.02), cbl); dr.position.set(0, 0.905, 1.065);
   const an = { opacity: 0, blending: THREE.AdditiveBlending, fog: false }, bg = schein(0.62, 0.42, [[0, 'rgba(255,30,20,1)'], [0.35, 'rgba(255,30,20,.55)'], [1, 'rgba(255,30,20,0)']], an), wg = schein(0.2, 0.15, [[0, 'rgba(255,250,235,1)'], [1, 'rgba(255,250,235,0)']], an); bg.position.set(0, 0.79, 1.09); wg.position.set(0, 0.70, 1.09); bg.renderOrder = wg.renderOrder = 3; leib.add(bg, wg);
-  const sh = schein(1.25, 2.75, [[0, 'rgba(0,0,0,.6)'], [0.5, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']], {}); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; car.add(sh);
+  const sh = schein(1.25 * MOTO, 2.75 * MOTO, [[0, 'rgba(0,0,0,.6)'], [0.5, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']], {}); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; car.add(sh);
   car.userData = { lA, lB, rA, rB, wheels: [vr, leer, hr], rearMat, brakeGlow: bg.material, revGlow: wg.material, cbl, braking: false, reversing: false,
-    sozius: auf[1], anziehen, spur: [0, 0.75, -0.735], kam: 0.72, auge: 1.55,   // Reifenspuren [seitlich, vorn, hinten], Kameraabstand, Augenhöhe
+    sozius: auf[1], anziehen, spur: [0, 0.75 * MOTO, -0.735 * MOTO], kam: 0.68, auge: 1.45,   // Reifenspuren [seitlich, vorn, hinten], Kameraabstand, Augenhöhe
     fahrt(st, dt, dreh) { gabel.rotation.y = st.steer; lenker.rotation.y = st.steer * 0.35; const z = neigung(st.v, dreh); leib.rotation.z += (z - leib.rotation.z) * Math.min(1, dt * 6); } };
   return car;
 }
@@ -702,7 +704,7 @@ export const WAGEN = [
   { id: 'vito', name: 'Mercedes Vito', preis: 0, vmax: 160, plaetze: 4, hl: 2.57, hb: 0.97, balken: [2.035, 0.02] },
   { id: 'smax', name: 'Ford S-Max', preis: 5000, vmax: 170, plaetze: 2, bau: sMax, hl: 2.40, hb: 0.945, balken: [1.745, 0.16] },
   { id: 'tourneo', name: 'Ford Tourneo', preis: 10000, vmax: 150, plaetze: 6, bau: tourneo, hl: 2.52, hb: 1.01, balken: [2.04, 0.10] },
-  { id: 'motorrad', name: 'Polizeimotorrad', artikel: 'das', preis: 2500, vmax: 180, bau: motorrad, hl: 1.10, hb: 0.46, balken: [1.235, -0.625], leuchte: [0.25, 1.1, 0.2, 0.872], plaetze: 1 },
+  { id: 'motorrad', name: 'Polizeimotorrad', artikel: 'das', preis: 2500, vmax: 180, bau: motorrad, hl: 0.96, hb: 0.41, balken: [1.075, -0.544], leuchte: [0.22, 0.96, 0.18, 0.759], plaetze: 1 },
   { id: 'bmw', name: 'BMW 3er', preis: 7500, vmax: 180, plaetze: 2, bau: bmw, hl: 2.31, hb: 0.905, balken: [1.55, 0.36] },
   { id: 'audi', name: 'Audi Q4', preis: 10000, vmax: 180, plaetze: 4, bau: audi, hl: 2.29, hb: 0.932, balken: [1.69, 0.37] },
   { id: 'porsche', name: 'Porsche 911', preis: 12500, vmax: 200, plaetze: 2, bau: porsche, hl: 2.26, hb: 0.925, balken: [1.352, 0.34], leuchte: [0.75, 0.6, 0.6, 0.56] },
