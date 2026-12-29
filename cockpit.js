@@ -110,14 +110,14 @@ function kabine(K) {   // Innenraum eines Wagens als Gruppe in Wagenkoordinaten
   return N;
 }
 const tafel = (g, n) => { g.fillStyle = '#0a0e14'; g.fillRect(0, 0, 128, 96); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f2f6fa'; g.font = '700 58px Barlow, sans-serif'; g.fillText(String(n), 64, 40); g.fillStyle = '#93a3b4'; g.font = '600 22px Barlow, sans-serif'; g.fillText('km/h', 64, 80); };
-const STOFF = { hemd: ['#a9c6e8', true], polo: ['#262b4e', true], jacke: ['#24305a', false], leder: ['#1f2025', false], pulli: ['#2a3556', false], moto: ['#1a1f2e', false] };   // [Farbe, kurzer Ärmel]
+const STOFF = { hemd: ['#a9c6e8', true], polo: ['#262b4e', true], jacke: ['#24305a', false], leder: ['#1f2025', false], pulli: ['#2a3556', false], moto: ['#1a1f2e', false], tshirt: ['#15171d', true], hjacke: ['#1c2233', false] };   // [Farbe, kurzer Ärmel]
 
 // Hände und Unterarme in der Kleidung vom Ausrüster; die Hand setzt der Aufrufer, der Ellbogen bleibt
 function arme(N, bunt, ell) {
   const l = [-1, 1].map(s => { const hand = new THREE.Group(), arm = new THREE.Mesh(new THREE.BufferGeometry(), bunt); N.add(hand, arm); return { s, hand, arm, ell: ell(s) }; }), q = new THREE.Quaternion(), p = V(0, 0, 0), hoch = V(0, 1, 0); let kleid = '';
   return { l, richten(a) { const v = a.hand.position.clone().add(p.set(a.s * 0.022, -0.012, 0.03)).sub(a.ell), n = v.length(); a.arm.position.copy(a.ell); a.arm.quaternion.copy(q.setFromUnitVectors(hoch, v.divideScalar(n))); a.arm.scale.set(1, n, 1); },
-    kleiden(k, haut, handschuh) { if (kleid === k + haut) return; kleid = k + haut; const [stoff, kurz] = STOFF[k] || STOFF.hemd, hf = handschuh || haut;
-      for (const a of l) { const s = a.s, L = [farbe(new THREE.CylinderGeometry(0.027, 0.041, 1, 8).translate(0, 0.5, 0), kurz ? haut : stoff)]; if (kurz) L.push(farbe(new THREE.CylinderGeometry(0.05, 0.056, 0.3, 8).translate(0, 0.02, 0), stoff)); else if (k === 'jacke') L.push(farbe(new THREE.CylinderGeometry(0.033, 0.034, 0.07, 8).translate(0, 0.93, 0), '#d9dfe6')); a.arm.geometry.dispose(); a.arm.geometry = zusammen(L);
+    kleiden(k, haut, handschuh) { if (kleid === k + haut) return; kleid = k + haut; const schoner = k.endsWith('+'); if (schoner) k = k.slice(0, -1); const [stoff, kurz] = STOFF[k] || STOFF.hemd, hf = handschuh || haut;
+      for (const a of l) { const s = a.s, L = [farbe(new THREE.CylinderGeometry(0.027, 0.041, 1, 8).translate(0, 0.5, 0), kurz ? haut : stoff)]; if (kurz) L.push(farbe(new THREE.CylinderGeometry(0.05, 0.056, 0.3, 8).translate(0, 0.02, 0), stoff)); else if (k === 'jacke') L.push(farbe(new THREE.CylinderGeometry(0.033, 0.034, 0.07, 8).translate(0, 0.93, 0), '#d9dfe6')); if (schoner) L.push(farbe(new THREE.CylinderGeometry(0.041, 0.05, 0.5, 8).translate(0, 0.52, 0), '#1b1d23'), farbe(new THREE.CylinderGeometry(0.043, 0.045, 0.05, 8).translate(0, 0.68, 0), '#0e0f13')); a.arm.geometry.dispose(); a.arm.geometry = zusammen(L);
         for (const c of [...a.hand.children]) { c.geometry.dispose(); a.hand.remove(c); } const h = [klotz(0.036, 0.078, 0.05, s * 0.026, 0, 0.006, hf)]; for (let i = 0; i < 4; i++) h.push(klotz(0.046, 0.0185, 0.03, 0, 0.029 - i * 0.0195, 0.026, hf)); h.push(klotz(0.022, 0.05, 0.022, -s * 0.004, 0.05, 0.016, hf, 0.25)); a.hand.add(new THREE.Mesh(zusammen(h), bunt)); } } };
 }
 function anzeigeMotorrad(car) {   // Tacho auf der Anzeigefläche des Motorrads, Arme am Lenker (der Fahrer selbst ist in dieser Ansicht aus)

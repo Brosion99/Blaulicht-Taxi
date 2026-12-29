@@ -18,7 +18,7 @@ import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
 import { AUSRUESTER, SCHNITTE, rumpf as uniRumpf, arm as uniArm, muetze as uniMuetze, abzeichen as uniAbz, bein as uniBein, helm as uniHelm } from './uniformen.js'; // freischaltbare Uniformen (Nutzer 28.12.)
 import { WAGEN, HAENDLER } from './fahrzeuge.js'; // weitere Streifenwagen und Autohändler (Nutzer 27.12.)
-import { KLEIDER } from './uniformen.js';   // Kleidung der Mitspieler auf dem Motorrad (Nutzer 28.12.)
+import { KLEIDER, trachtCode, trachtAus } from './uniformen.js';   // Kleidung der Mitspieler auf dem Motorrad (Nutzer 28.12.)
 import { neigung, ZAHLWORT } from './fahrzeuge.js';   // Schräglage des Motorrads (Nutzer 28.12.)
 import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kollegen (Nutzer 27.12.)
 import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
@@ -2155,9 +2155,9 @@ function setWagen(id) {
 }
 // Fahrer und Kollege auf dem Motorrad in der Kleidung vom Ausrüster (Nutzer 28.12.); beim Fahren immer mit Helm, ohne den gekauften in schlichtem Silber
 function aufsitzen(ud, t = AUSRUESTER.tracht()) {
-  if (!ud.anziehen) return; const HAUT = ['#f1c9a5', '#e0ac85'];
-  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', haube: true, ...t, muetze: false, ...(!i && ud === car.userData ? FIGUR.fahrer() : {}) });
-    if (!t.helm) f.userData.head.add(new THREE.Mesh(merge(uniHelm({ colored, merge }, '#b9c0c7')), figMat)); return f; });
+  if (!ud.anziehen) return; const HAUT = ['#f1c9a5', '#e0ac85'], mh = t.helm === true || t.helm === 'helm';   // Einsatzhelm und Hundertschaftshelm bleiben beim Fahren weg
+  ud.anziehen(i => { const f = WR.figur.call({ X: WR.X, G: { makeFigure }, mat: figMat, raum: { add() { } } }, { top: UNI.top, pants: UNI.pants, skin: HAUT[i], hair: '#4a3423', officer: true, cap: false, hs: 'short', haube: true, ...t, muetze: false, helm: mh, ...(!i && ud === car.userData ? FIGUR.fahrer() : {}) });
+    if (!mh) f.userData.head.add(new THREE.Mesh(merge(uniHelm({ colored, merge }, '#b9c0c7')), figMat)); return f; });
 }
 const st = { x: 0, z: 0, h: 0, v: 0, steer: 0, y: 0, vy: 0, pitch: 0, th: 0, drift: 0, slip: 0, dmode: false, dmArm: false }; // h: Wagenrichtung (0 = -z = Norden); y: Hoehe (v9t); th: Bewegungsrichtung (v9z15, Driften)
 const angD = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -3419,7 +3419,7 @@ function figurBauen(o) {   // Blickrichtung -z
   if (uni) uniRumpf(o, g, UX, figMat); else add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
   const hp = figKopf(o, head, UX, figMat);
-  if (o.muetze) { const n = head.children.length, l = uniMuetze(UX, head); hp.push(...muetzeHoch(l, head.children.slice(n))); } else if (o.helm) hp.push(...uniHelm(UX));
+  if (o.muetze) { const n = head.children.length, l = uniMuetze(UX, head, o.muetze); hp.push(...muetzeHoch(l, head.children.slice(n))); } else if (o.helm) hp.push(...uniHelm(UX, undefined, o.helm, head));
   add(merge(hp), head);
   if (o.officer && !uni) schulterklappen(o, g, UX, figMat);
   if (o.officer && !uni) {   // Schriftzug POLIZEI auf der Weste: hinten gross, vorn klein auf der Brust (wie auf den Fotos)
@@ -4781,7 +4781,7 @@ window.__game = { HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; 
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
   renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
-  COCKPIT.zeichnen({ renderer, camera, scene, car, id: WB.id, st, rpm: p ? Math.max(0, Math.min(1, ENG.rpm / 7000)) : Math.min(1, 0.12 + Math.abs(st.v) / 60), kleid: AUSRUESTER.tracht().kleid, haut: FIGUR.fahrer().skin || SKIN[0], blau: siren && (ph < 70 || (ph > 140 && ph < 210) || (ph > 300 && ph < 370) || (ph > 440 && ph < 510)) });
+  COCKPIT.zeichnen({ renderer, camera, scene, car, id: WB.id, st, rpm: p ? Math.max(0, Math.min(1, ENG.rpm / 7000)) : Math.min(1, 0.12 + Math.abs(st.v) / 60), kleid: AUSRUESTER.tracht().kleid + (AUSRUESTER.tracht().weste === 'training' ? '+' : ''), haut: FIGUR.fahrer().skin || SKIN[0], blau: siren && (ph < 70 || (ph > 140 && ph < 210) || (ph > 300 && ph < 370) || (ph > 440 && ph < 510)) });
 }
 function loop(t) {
   const rawDt = (t - last) / 1000;
@@ -4842,8 +4842,8 @@ const G = {
   welt: () => W, hoehe: (x, z, y = -1e3) => LEVG.size ? surfAt(x, z, y) : 0, kacheln: () => updateTiles(st.x, st.z), kachelBereit: (x, z) => { for (const [i, j] of W.tiles) { const [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) <= W.tile / 2 && Math.abs(cz - z) <= W.tile / 2) { const t = tiles.get(`t_${i}_${j}`); return !!(t && t.obj); } } return true; },
   punkte: n => { $('score').textContent = n; }, kamera: () => camMode, horn_an: () => siren, hornAus: () => setSiren(false), ton: () => { audio(); loadHorn(); },
   horn: () => { if (!ac) return null; if (!HORN.buf) { loadHorn(); return null; } return { a: ac, buf: HORN.buf, bus: sirenBus(ac), start: HORN.loopStart, ende: HORN.loopEnd }; },
-  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { const k = KLEIDER[parseInt(tr)] || {}; aufsitzen(c.userData, { kleid: SCHNITTE.includes(k.id) ? k.id : 'hemd', helm: /h/.test(tr), weste: /w/.test(tr), sterne: 'abcdef'.indexOf((/[a-f]/.exec(tr) || 'a')[0]) + 1 }); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
-  trachtCode: () => { const t = AUSRUESTER.tracht(); return KLEIDER.findIndex(k => k.id === t.kleid) + (t.helm ? 'h' : '') + (t.weste ? 'w' : '') + 'abcdef'[XP.sterne - 1]; },   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
+  polizeiInstanzen: (n, nr = 0, tr = '', soz = false) => { const l = [], c = WAGEN[nr].bau ? WAGEN[nr].bau() : undefined; if (c && c.userData.anziehen) { aufsitzen(c.userData, trachtAus(tr)); for (const s of c.userData.sozius) s.visible = soz; } parkedPoliceInit(n, l, c); return l; },
+  trachtCode: () => trachtCode(AUSRUESTER.tracht(), XP.sterne),   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
   wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
