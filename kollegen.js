@@ -5,24 +5,26 @@
 // Ohne Gruppe gibt es keine Special Kollegen. Wer aus einer Gruppe schon jemanden abgeholt hat, hat sie frei. Eine Gruppe ohne Leute lässt sich nicht freischalten.
 // Die Namen stehen hier lesbar: Der Code hält Mitspieler ab, ein Schutz für Geheimes ist er nicht.
 import { DEBUG } from './debug.js';
+import { brustbild } from './menschen.js';
 export const GRUPPEN = [{ id: 'pvd', name: 'PVD-Elite' }, { id: 'anton', name: 'Dgr. Anton' }];
 export const PLATZ = ['am Wasserspender', 'auf der Schießbahn', 'in der Asservatenecke', 'schreibt eine Anzeige', 'am Boxsack', 'an der Stadtkarte', 'am Laptop'];
+// aus = Aussehen im Einzelnen (Nummern der Listen in figur.js: hs Frisur, bart, brauen, st Statur, mu Muskeln), fehlt es, wird es aus hs, beard, glasses, lips abgeleitet.
 // uni = Uniform (Farben setzt game.js), sc = Größe [Breite, Höhe, Tiefe], hs = Haare, t = Satz, s = gesprochene Fassung, v = Stimme, rec = Aufnahme, laptop = Überschrift auf dem Bildschirm (Platz 7).
 // '\x53': build_site.py ersetzt den Vornamen sonst durch „Nutzer“, hier ist er aber ein Name im Spiel.
 export const LEUTE = [
-  { name: 'Malin', g: 0, uni: true, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
+  { name: 'Malin', g: 0, aus: { hs: 18, brauen: 2 }, uni: true, n: 'Kollegin', sc: [0.7, 0.7, 0.7], skin: '#f5d6bd', hair: '#e0c27a', hs: 'curly', v: { g: 'f', p: 1.45, r: 1.05 },
     t: 'Hallo, du Süßmaus. Danke fürs Abholen!' },
-  { name: 'Richard', g: 0, uni: true, n: 'Kollege', sc: [1, 1.5, 1], skin: '#f1c9a5', hair: '#4e321e', hs: 'short', beard: 'full', bc: '#3f2817', v: { g: 'm', p: 0.1, r: 0.85 },
+  { name: 'Richard', g: 0, aus: { hs: 2, brauen: 3, mu: 60 }, uni: true, n: 'Kollege', sc: [1, 1.5, 1], skin: '#f1c9a5', hair: '#4e321e', hs: 'short', beard: 'full', bc: '#3f2817', v: { g: 'm', p: 0.1, r: 0.85 },
     t: 'Was geht aaaaab?', s: [['Was geht', 0.85], ['ab?', 0.42]], rec: 'sound/wasgeht.txt' },
-  { name: 'Julia', g: 0, top: '#7d8590', pants: '#34435f', vest: '#2a2e35', n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f1c9a5', hair: '#4a2e1c', hs: 'straight', v: { g: 'f', p: 1.25, r: 1.05 },
+  { name: 'Julia', g: 0, aus: { hs: 16, brauen: 2 }, top: '#7d8590', pants: '#34435f', vest: '#2a2e35', n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f1c9a5', hair: '#4a2e1c', hs: 'straight', v: { g: 'f', p: 1.25, r: 1.05 },
     t: 'Schon wieder 5 kg Koks sichergestellt. Können wir das bei dir zwischenlagern?', s: [['Schon wieder fünf Kilo Koks sichergestellt. Können wir das bei dir zwischenlagern?', 1]] },
-  { name: 'Ron', g: 0, uni: true, n: 'Kollege', skin: '#f5d6bd', hair: '#a5844c', hs: 'short', glasses: true, v: { g: 'm', p: 1.0, r: 1.05 },
+  { name: 'Ron', g: 0, aus: { hs: 3 }, uni: true, n: 'Kollege', skin: '#f5d6bd', hair: '#a5844c', hs: 'short', glasses: true, v: { g: 'm', p: 1.0, r: 1.05 },
     t: 'Zum Glück heute mal kein Gewahrsamsdienst … lass uns was erleben!' },
-  { name: 'Maik', g: 0, uni: true, n: 'Kollege', skin: '#f1c9a5', hair: '#553620', hs: 'short', beard: 'light', bc: '#4a2e1a', v: { g: 'm', p: 0.92, r: 1.0 },
+  { name: 'Maik', g: 0, aus: { hs: 21, mu: 80 }, uni: true, n: 'Kollege', skin: '#f1c9a5', hair: '#553620', hs: 'short', beard: 'light', bc: '#4a2e1a', v: { g: 'm', p: 0.92, r: 1.0 },
     t: 'Ich hoffe, der nächste Einsatz wird ein Widerstand … Auf der Autobahn erlebt man echt nichts Spannendes.' },
-  { name: 'Ceyda', g: 0, uni: true, n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f5d6bd', hair: '#121212', hs: 'straight', lips: '#b3122b', v: { g: 'f', p: 1.18, r: 1.05 },
+  { name: 'Ceyda', g: 0, aus: { hs: 16, brauen: 2 }, uni: true, n: 'Kollegin', sc: [0.8, 0.8, 0.8], skin: '#f5d6bd', hair: '#121212', hs: 'straight', lips: '#b3122b', v: { g: 'f', p: 1.18, r: 1.05 },
     t: 'Gerade bei einem Häuserbrand gewesen, das Ding fackelte lichterloh!' },
-  { name: '\x53imon', g: 0, uni: true, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 }, laptop: 'Bachelorarbeit',
+  { name: '\x53imon', g: 0, aus: { hs: 24, mu: 40 }, uni: true, n: 'Kollege', skin: '#e0ac85', hair: '#5a3a22', hs: 'short', beard: 'stubble', bc: '#5a3a22', v: { g: 'm', p: 1.05, r: 0.95 }, laptop: 'Bachelorarbeit',
     t: 'Ich sollte wirklich an meiner Bachelorarbeit weiterschreiben …' },
   // Dgr. Anton: vorerst namenlos (Nutzer 29.12.), Name, Aussehen und Satz später hier an derselben Stelle eintragen
   { name: 'Kollege 1', g: 1, uni: true, n: 'Kollege', skin: '#f1c9a5', hair: '#2e2119', hs: 'short', v: { g: 'm', p: 1.0, r: 1.0 }, t: 'Moin, danke fürs Abholen!' },
@@ -35,6 +37,7 @@ const KEY = 'sm_dgruppe', FREI = 'sm_dgfrei', $ = id => document.getElementById(
 const FARBE = '#33486c';
 
 export function portraet(c, e, da) {   // Brustbild auf 132 x 140, für Tafel und Album; ohne „da“ nur der Schatten
+  const bb = da && brustbild({ officer: !!e.uni, cap: false, ...e, ...(e.uni && GRUPPE.X.tracht ? GRUPPE.X.tracht() : {}) }); if (bb) { c.drawImage(bb, 0, 0, 132, 140); return; }
   const m = 66; c.fillStyle = da ? (e.vest || e.top) : FARBE; c.beginPath(); c.arc(m, 118, 48, Math.PI, 0); c.fill(); if (da && e.hs !== 'short') { c.fillStyle = e.hair; c.fillRect(m - 34, 18, 68, 74); } c.fillStyle = da ? e.skin : FARBE; c.beginPath(); c.arc(m, 34, 31, 0, 7); c.fill();
   if (!da) { c.font = '700 44px "Barlow Condensed", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#8fa3c4'; c.fillText('?', m, 36); return; }
   c.fillStyle = e.hair; c.beginPath(); c.arc(m, 28, 34, Math.PI, 0); c.fill(); if (e.beard) { c.fillStyle = e.bc; c.globalAlpha = e.beard === 'full' ? 1 : 0.45; c.beginPath(); c.arc(m, 40, 27, 0.25, Math.PI - 0.25); c.fill(); c.globalAlpha = 1; }

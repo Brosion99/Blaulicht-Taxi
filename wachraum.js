@@ -6,7 +6,8 @@ import { DEBUG } from './debug.js';
 import { AUSRUESTER, SCHNITTE, arm as uniArm, bein as uniBein, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
 import { LERNPC } from './lernpc.js';   // Straßennamen lernen am rechten Schreibtisch (Nutzer 29.12.)
-import { FIGUR, SPIEGEL, koerper } from './figur.js';   // eigene Spielfigur und Spiegel (Nutzer 29.12.)
+import { figAus } from './menschen.js';
+import { FIGUR, SPIEGEL, UMKLEIDE, koerper, mitStufe } from './figur.js';   // eigene Spielfigur und Spiegel (Nutzer 29.12.)
 import { FAHND } from './fahndung.js';   // Fahndungstafel (Nutzer 29.12.)
 import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -90,7 +91,7 @@ export const WR = {
   bauen() {
     const { colored, merge } = this.X, S = this.raum = new THREE.Scene(); S.background = new THREE.Color('#0c1118'); this.cam = new THREE.PerspectiveCamera(60, 1, 0.08, 60);
     S.add(new THREE.HemisphereLight('#f6f8ff', '#d3cfc6', 2.0)); const L = this.licht = new THREE.DirectionalLight('#fff4e2', 1.5); L.position.set(-1.5, 14, 2.5); L.target.position.set(1, 0, -1); S.add(L, L.target);
-    L.shadow.mapSize.set(2048, 2048); Object.assign(L.shadow.camera, { left: -14, right: 16, top: 12, bottom: -12, near: 1, far: 30 }); L.shadow.bias = -0.0006; L.shadow.normalBias = 0.03;
+    L.shadow.mapSize.set(2048, 2048); Object.assign(L.shadow.camera, { left: -14, right: 16, top: 12, bottom: -14, near: 1, far: 30 }); L.shadow.bias = -0.0006; L.shadow.normalBias = 0.03;
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true }); const teile = this.teile = [], fest = this.fest = [], licht = [], oben = [];
     const B = (w, h, d, x, y, z, col, o = {}) => {   // Quader, y = Unterkante; hart = Hindernis
       const g = new THREE.BoxGeometry(w, h, d); if (o.rx) g.rotateX(o.rx); if (o.ry) g.rotateY(o.ry); g.translate(x, y + h / 2, z); (o.hell ? licht : o.decke ? oben : teile).push(colored(g, col));
@@ -100,7 +101,7 @@ export const WR = {
     const bild = (tex, w, h, x, y, z, ry = 0, hell = true, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), hell ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }) : new THREE.MeshLambertMaterial({ map: tex })); m.rotation.set(rx, ry, 0, 'YXZ'); m.position.set(x, y, z); S.add(m); return m; };
     // Wände: unten graublau, darüber hell, dazwischen ein blauer Streifen
     const wand = (x0, x1, z0, z1, y0 = 0, y1 = H, hell = '#e9e7e0') => { const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, st = (a, b, c) => { a = Math.max(a, y0); b = Math.min(b, y1); if (b > a) B(w, b - a, d, x, a, z, c); }; st(0, 1, '#aebccb'); st(1, 1.07, '#1f4fa0'); st(1.07, H, hell); fest.push([x0, x1, z0, z1, y0, y1]); };
-    wand(-10.2, -10, -7.2, 7.2); wand(-10.2, 10, -7.2, -7); wand(-10.2, -1, 7, 7.2); wand(1, 14.8, 7, 7.2); wand(-1, 1, 7, 7.2, 2.45);
+    wand(-10.2, -10, -7.2, 7.2); wand(-10.2, 10, -7.2, -7); wand(-10.2, -1, 7, 7.2); wand(1, 8.72, 7, 7.2); wand(9.82, 14.8, 7, 7.2); wand(8.72, 9.82, 7, 7.2, 2.45); wand(-1, 1, 7, 7.2, 2.45);
     wand(10, 10.2, -9.2, -2); wand(10, 10.2, 3.4, 4.2); wand(10, 10.2, 6.2, 7.2); wand(10, 10.2, 4.2, 6.2, 2.95); wand(10, 10.2, -2, 3.4, 0, 1); wand(10, 10.2, -2, 3.4, 2.7); fest.push([10, 10.2, -2, 3.4, 1, 2.7]);
     wand(14.6, 14.8, -9.2, 7.2, 0, H, '#8f969d'); wand(10, 14.8, -9.2, -9, 0, H, '#5b6066');
     // Boden mit Fliesenraster, Decke mit Leuchtfeldern
@@ -162,7 +163,7 @@ export const WR = {
     const glas = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.7), new THREE.MeshBasicMaterial({ color: '#9fc6e6', transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })); glas.rotation.y = PI / 2; glas.position.set(10.1, 1.85, 0.7); S.add(glas);
     B(4.4, 0.06, 0.45, 12.4, 0.98, 2.3, '#6b4f34'); B(4.4, 0.98, 0.08, 12.4, 0, 2.3, '#4d545b'); fest.push([10.2, 14.6, 2.05, 2.55, 0, 1.05]); for (const x of [12.45]) B(0.06, 2.3, 1.1, x, 0, 2.55, '#4d545b', { hart: 1 }); for (const z of [-1, -4, -7]) B(4.4, 0.01, 0.05, 12.4, 0.002, z, '#d9b52c'); B(4.4, 2.6, 0.3, 12.4, 0.1, -8.8, '#2c2f33');
     this.scheiben = [11.35].map(x => bild(scheibe(), 0.62, 0.93, x, 1.75, -8.3, 0, false)); B(0.03, 0.9, 0.03, 11.35, 2.2, -8.32, '#8b9198'); B(0.16, 0.05, 0.1, 14.2, 1.04, 2.3, '#8a6a3a'); SP.bauen(this, { S, B, bild, tafel, neu, schrift, schild, colored, merge, mat: this.mat }); this.blitz = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe9a0' })); this.blitz.visible = false; S.add(this.blitz);
-    SPIEGEL.bauen(this, B);
+    UMKLEIDE.bauen(this, B, { Z, bild, schild, wand, H });   // samt Spiegel
     const alles = new THREE.Mesh(merge(teile), this.mat); alles.castShadow = alles.receiveShadow = true; S.add(alles, new THREE.Mesh(merge(oben), this.mat), new THREE.Mesh(merge(licht), new THREE.MeshBasicMaterial({ color: '#fff' }))); this.teile = null;
     // eigene Figur
     this.umziehen();
@@ -198,14 +199,14 @@ export const WR = {
   vorAlbum() { return this.x > 8.3 && this.x < 10 && this.z > -6.6 && this.z < -2.2 && Math.abs(dreh(this.h, -PI / 2)) < 1; },   // vor der Tafel an der Ostwand, Blick zu ihr
   // ---------------------------------------------------------- Figuren mit Ellbogen und Knien
   figur(o) {
-    const { X, G } = this, g = G.makeFigure(o), u = g.userData, q = (w, h, d, x, y, z, c) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return X.colored(e, c); }, netz = (l, p) => { const m = new THREE.Mesh(X.merge(l), this.mat); m.castShadow = true; p.add(m); return m; }; u.ellb = []; u.knie = []; u.hand = [];
+    o = figAus(o); const { X, G } = this, g = G.makeFigure({ ...o, roh: true }), u = g.userData, q = (w, h, d, x, y, z, c) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return X.colored(e, c); }, netz = (l, p) => { const m = new THREE.Mesh(X.merge(l), this.mat); m.castShadow = true; p.add(m); return m; }; u.ellb = []; u.knie = []; u.hand = [];
     u.arms.forEach((a, i) => { const s = i ? 1 : -1; a.children[0].geometry.dispose(); a.remove(a.children[0]); const l = [q(0.11, 0.3, 0.12, 0, -0.14, 0, o.top)]; if (o.officer) { l.push(q(0.116, 0.014, 0.126, 0, -0.19, 0, '#e8ecf0')); } netz(l, a);   // Wappen kommt aus makeFigure
       const f = new THREE.Group(); f.position.y = -0.29; a.add(f); netz([q(0.1, 0.25, 0.11, 0, -0.11, 0, o.top), q(0.106, 0.04, 0.116, 0, -0.225, 0, X.mixCol(o.top, '#000', 0.2)), q(0.085, 0.1, 0.085, 0, -0.285, 0, o.skin)], f); u.ellb.push(f); const h = new THREE.Object3D(); h.position.y = -0.29; f.add(h); u.hand.push(h); });
     if (SCHNITTE.includes(o.kleid)) u.arms.forEach((a, i) => { const f = u.ellb[i]; for (const p of [a, f]) for (const m of [...p.children]) if (m.isMesh && m !== u.pad) { m.geometry.dispose(); p.remove(m); } uniArm(o, i ? 1 : -1, a, X, this.mat, f); });
     u.legs.forEach((b, i) => { const s = i ? 1 : -1; b.children[0].geometry.dispose(); b.remove(b.children[0]); const l = [q(0.15, 0.46, 0.16, 0, -0.21, 0, o.pants)]; if (o.officer) { l.push(q(0.008, 0.44, 0.014, s * 0.077, -0.22, 0, '#dfe4ea')); if (i) l.push(q(0.05, 0.2, 0.085, 0.1, -0.2, 0, '#0b0c0e')); } netz(l, b);
       const k = new THREE.Group(); k.position.y = -0.43; b.add(k); netz([q(0.14, 0.44, 0.15, 0, -0.2, 0, o.pants), q(0.15, 0.08, 0.27, 0, -0.43, -0.05, o.officer ? '#0e0f12' : '#3a3a3a')], k); u.knie.push(k); });
     if (o.kleid === 'moto') u.legs.forEach((b, i) => { const k = u.knie[i]; for (const p of [b, k]) for (const m of [...p.children]) if (m.isMesh) { m.geometry.dispose(); p.remove(m); } uniBein(o, i ? 1 : -1, b, X, this.mat, k); });
-    if (o.fig) koerper(g, o);   // Größe und Statur samt Kleidung
+    mitStufe(o.platz ? 0 : 1, () => koerper(g, o));   // Größe und Statur samt Kleidung
     u.ziel = [new THREE.Vector3(-0.32, 0.92, -0.06), new THREE.Vector3(0.32, 0.92, -0.06)]; this.raum.add(g); return g;
   },
   arm(g, i, ziel, dt, v = 11) {   // Hand zum Ziel (Figurkoordinaten) führen: Zwei-Gelenk-Kette, Ellbogen zeigt nach hinten unten
@@ -282,7 +283,7 @@ export const WR = {
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
-  frei(x, y, z) { const innen = (x > -9.85 && x < 9.85 && z > -6.85 && z < 6.85) || (x > 10.3 && x < 14.45 && z > -8.8 && z < 6.85) || (x > 9.8 && x < 10.35 && z > 4.35 && z < 6.05 && y < 2.85); if (!innen || y > H - 0.15 || y < 0.15) return false; for (const f of this.fest) if (x > f[0] - 0.14 && x < f[1] + 0.14 && z > f[2] - 0.14 && z < f[3] + 0.14 && y > f[4] - 0.1 && y < f[5] + 0.1) return false; return true; },
+  frei(x, y, z) { const innen = (x > -9.85 && x < 9.85 && z > -6.85 && z < 6.85) || (x > 10.3 && x < 14.45 && z > -8.8 && z < 6.85) || (x > 9.8 && x < 10.35 && z > 4.35 && z < 6.05 && y < 2.85) || UMKLEIDE.innen(x, y, z); if (!innen || y > H - 0.15 || y < 0.15) return false; for (const f of this.fest) if (x > f[0] - 0.14 && x < f[1] + 0.14 && z > f[2] - 0.14 && z < f[3] + 0.14 && y > f[4] - 0.1 && y < f[5] + 0.1) return false; return true; },
   schieben(r = 0.28) {
     for (let n = 0; n < 2; n++) { for (const f of this.fest) { if (f[4] > 1.7) continue; const px = klemm(this.x, f[0], f[1]), pz = klemm(this.z, f[2], f[3]), dx = this.x - px, dz = this.z - pz, d = Math.hypot(dx, dz); if (d >= r) continue; if (d > 1e-5) { this.x = px + dx / d * r; this.z = pz + dz / d * r; } else { const w = [this.x - f[0], f[1] - this.x, this.z - f[2], f[3] - this.z], k = w.indexOf(Math.min(...w)); if (k === 0) this.x = f[0] - r; else if (k === 1) this.x = f[1] + r; else if (k === 2) this.z = f[2] - r; else this.z = f[3] + r; } }
       for (const p of this.da) { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz), R = 0.55; if (d < R && d > 1e-5) { this.x = p.x + dx / d * R; this.z = p.z + dz / d * R; } } }
@@ -300,7 +301,7 @@ export const WR = {
       const da = Math.hypot(this.x - AUS[0], this.z - AUS[1]); if (da > 1.3) this.tuer = true; if (this.tuer && da < 0.72 && !this.wechsel) this.raus();
     }
     // nächste ansprechbare Person: nah und nicht durch die Wand
-    let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if ((p.x > 10.1) !== (this.x > 10.1)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = SP.zone(this.x, this.z) ? null : SPIEGEL.vor(this) ? SPIEGEL : w;
+    let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if (UMKLEIDE.zone(p.x, p.z) !== UMKLEIDE.zone(this.x, this.z)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = SP.zone(this.x, this.z) ? null : SPIEGEL.vor(this) ? SPIEGEL : w;
     // Kamera hinter der Figur, vor Wänden und Möbeln näher heran; C = eigene Augen
     const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55 * klemm(FIGUR.f.cm / 176, 0.92, 1.1);
     if (SP.an) { SP.bild(dt, c); this.ich.visible = false; }
