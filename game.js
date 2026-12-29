@@ -2134,13 +2134,13 @@ function updateCarLights() {
   if (rev !== ud.reversing) { ud.reversing = rev; ud.revGlow.opacity = rev ? 0.8 : 0; }
 }
 const car = makeCar(); scene.add(car);
-// Anderer Streifenwagen (Nutzer 27.12.): die Gruppe car bleibt, ihr Inhalt wird getauscht. Fahrverhalten ist bei allen gleich.
+// Anderer Streifenwagen (Nutzer 27.12.): die Gruppe car bleibt, ihr Inhalt wird getauscht; Fahrverhalten in FAHR.
 const WB = { id: 'vito', da: {} };
 function setWagen(id) {
   const w = WAGEN.find(q => q.id === id) || WAGEN[0]; if (w.id === WB.id) return;
   WB.da[WB.id] = { k: [...car.children], ud: car.userData }; car.clear(); let n = WB.da[w.id];
   if (!n) { const c = w.bau(); n = WB.da[w.id] = { k: [...c.children], ud: c.userData }; }
-  car.add(...n.k); car.userData = n.ud; aufsitzen(car.userData); WB.id = w.id; CAR_HL = w.hl; CAR_HW = w.hb;
+  car.add(...n.k); car.userData = n.ud; aufsitzen(car.userData); WB.id = w.id; CAR_HL = w.hl; CAR_HW = w.hb; M_POL = FAHR[w.id].t;
   car.traverse(o => { if (o.material) for (const q of [].concat(o.material)) q.needsUpdate = true; });   // Schatten oder Grafikstufe können sich inzwischen geändert haben
 }
 // Fahrer und Kollege auf dem Motorrad in der Kleidung vom Ausrüster (Nutzer 28.12.); beim Fahren immer mit Helm, ohne den gekauften in schlichtem Silber
@@ -2198,18 +2198,35 @@ function tempoStart() {
   tempoUI();
 }
 
+// Fahrverhalten je Fahrzeug (Nutzer 29.12.: leicht anders, wie die echten Autos). Bezug ist der Vito mit den bisherigen Werten; die anderen
+// weichen gedämpft in die Richtung der echten Daten ab (ADAC, auto-data, BMW: 0-100, Wendekreis, Radstand, Gewicht, Antrieb).
+// zug = Schub beim Anfahren (m/s²), form = wie lange er anhält (kleiner: lässt früher nach), brems = Bremse (m/s²), roll = Ausrollen, rad = Radstand (m),
+// ein = größter Lenkeinschlag (rad, ergibt mit rad den Wendekreis), ruhe = bis zu welchem Tempo (m/s) der Einschlag groß bleibt, lenk = wie schnell er anspricht,
+// heck = wie schnell das Heck ausbricht, fang = wie schnell ein Drift unter Gas nachlässt, spur = Seitenführung im Drift, t = Masse (Stöße)
+const FAHR = {
+  vito:      { zug: 7.0,  form: 1.2,  brems: 20,   roll: 1.2, rad: 3.20, ein: 0.55,  ruhe: 8,   lenk: 2.6, heck: 2.6, fang: 0.12, spur: 2.2, t: 2.3 },   // Hinterrad, 11,8 m
+  smax:      { zug: 7.3,  form: 1.2,  brems: 20.5, roll: 1.2, rad: 2.85, ein: 0.493, ruhe: 8.5, lenk: 2.8, heck: 2.1, fang: 0.25, spur: 2.6, t: 1.9 },   // Vorderrad, 12,0 m: schiebt eher über die Vorderräder
+  tourneo:   { zug: 6.4,  form: 1.2,  brems: 18.5, roll: 1.2, rad: 3.10, ein: 0.543, ruhe: 7.3, lenk: 2.3, heck: 1.9, fang: 0.28, spur: 2.6, t: 2.6 },   // Vorderrad, 11,6 m, der schwerste
+  motorrad:  { zug: 10.2, form: 1.2,  brems: 19,   roll: 1.3, rad: 1.49, ein: 0.415, ruhe: 5.3, lenk: 3.4, heck: 1.7, fang: 0.3,  spur: 3.0, t: 0.9 },   // enger Wendekreis; Masse mit Absicht höher als echt (0,4 t), sonst wirft es jeder Rempler zurück
+  bmw:       { zug: 8.2,  form: 1.2,  brems: 22,   roll: 1.2, rad: 2.85, ein: 0.515, ruhe: 9,   lenk: 3.1, heck: 3.1, fang: 0.09, spur: 2.1, t: 1.8 },   // Hinterrad, 11,4 m
+  audi:      { zug: 9.4,  form: 0.85, brems: 20.5, roll: 2.0, rad: 2.76, ein: 0.549, ruhe: 7,   lenk: 2.8, heck: 2.4, fang: 0.15, spur: 2.4, t: 2.2 },   // elektrisch: sofort Schub, lässt oben nach, bremst beim Gaswegnehmen; 10,2 m, schwer
+  porsche:   { zug: 10.4, form: 1.2,  brems: 24,   roll: 1.3, rad: 2.45, ein: 0.459, ruhe: 10,  lenk: 3.6, heck: 2.9, fang: 0.10, spur: 2.5, t: 1.8 },   // Allrad mit Heckmotor, 11,2 m
+  zivil:     { zug: 8.8,  form: 1.2,  brems: 22,   roll: 1.2, rad: 2.98, ein: 0.509, ruhe: 8.8, lenk: 2.9, heck: 2.9, fang: 0.09, spur: 2.1, t: 1.9 }    // BMW 5er, Hinterrad, rund 12 m
+};
+const fahrwerk = () => MP.on ? FAHR.vito : FAHR[WB.id] || FAHR.vito;   // Mehrspieler: gleiche Bedingungen für alle, wie beim Höchsttempo (Nutzer 26.12.)
+
 function physics(dt) {
   const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown;
   const lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
   // v9w7 (Nutzer 18.12. 23:45): bis 160 km/h vorwaerts, rueckwaerts seit v9z12 80 km/h. Anfahren wie bisher (0-50 ca. 2,2 s), 0-100 ca. 5,5 s, 0-160 ca. 18 s
   // vW: Hoechsttempo des Fahrzeugs; schnellere ziehen bei hohem Tempo laenger durch (vZ = Tempo in m/s, bei dem der Schub auf 0 faellt)
-  const vW = wagenMax(), vT = (tempoMax() || vW) / 3.6, vZ = 46 + Math.max(0, vW - 160) * 0.4, vor = st.v;   // Tempomat; faehrt der Wagen beim Einstellen schneller, wird er sanft langsamer
-  if (up) st.v += (st.v < 0 ? 20 : 7.0 * (1 - Math.pow(Math.max(0, st.v) / vZ, 1.2))) * dt;
+  const F = fahrwerk(), vW = wagenMax(), vT = (tempoMax() || vW) / 3.6, vZ = 46 + Math.max(0, vW - 160) * 0.4, vor = st.v;   // Tempomat; faehrt der Wagen beim Einstellen schneller, wird er sanft langsamer
+  if (up) st.v += (st.v < 0 ? F.brems : F.zug * (1 - Math.pow(Math.max(0, st.v) / vZ, F.form))) * dt;
   // v9w8 (Nutzer 23:47): staerker bremsen, 13 -> 20 m/s^2 (aus 100 km/h ca. 1,4 s / 19 m, aus 160 km/h ca. 2,2 s / 49 m)
   // v9z12 (Nutzer 20.12.): rueckwaerts bis 80 km/h (vorher 50). Zugkraft rueckwaerts faellt bis 22,2 m/s auf 0 (0-50 ca. 3,4 s, 0-80 ca. 10 s)
-  if (dn) st.v -= (st.v > 0 ? 20 : 5 * (1 - Math.min(1, Math.pow(-st.v / 23.5, 1.6)))) * dt;
-  if (!up && !dn) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (1.2 + Math.abs(st.v) * 0.04) * dt);
-  if (hb) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), ((lf || rt) && st.v > 7 ? 8 : 16) * dt);   // v9z15: mit Lenkung blockiert nur das Heck (Drift)
+  if (dn) st.v -= (st.v > 0 ? F.brems : 5 * (1 - Math.min(1, Math.pow(-st.v / 23.5, 1.6)))) * dt;
+  if (!up && !dn) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (F.roll + Math.abs(st.v) * 0.04) * dt);
+  if (hb) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), ((lf || rt) && st.v > 7 ? 0.4 : 0.8) * F.brems * dt);   // v9z15: mit Lenkung blockiert nur das Heck (Drift)
   if (up && st.v > vT) st.v = Math.min(st.v, Math.max(vT, vor - 6 * dt)); else if (dn && st.v < -vT) st.v = Math.max(st.v, Math.min(-vT, vor + 6 * dt));
   st.v = Math.max(-80 / 3.6, Math.min((MP.on ? 160 : 200) / 3.6, st.v));
   const target = (lf ? 1 : 0) - (rt ? 1 : 0);
@@ -2222,15 +2239,15 @@ function physics(dt) {
   const dm = st.dmode; if (dm && st.v > 7) st.dmArm = true;
   if (dm && st.dmArm && Math.abs(st.v) < 2) toggleDrift(false);
   const brakeIn = hb || dm || (dn && st.v > 0.5), into = target && Math.sign(target) === Math.sign(st.slip || target), cs = target && !into;
-  if (st.v > 7 && target && brakeIn) st.drift = Math.min(1, st.drift + dt * 2.6);
-  else if (st.v > 5 && st.drift > 0.2 && up && into) st.drift = Math.max(0, st.drift - dt * 0.12);
+  if (st.v > 7 && target && brakeIn) st.drift = Math.min(1, st.drift + dt * F.heck);
+  else if (st.v > 5 && st.drift > 0.2 && up && into) st.drift = Math.max(0, st.drift - dt * F.fang);
   else st.drift = Math.max(0, st.drift - dt * (cs ? 0.9 : target ? 0.8 : 1.6) * (Math.abs(st.slip) > 0.3 ? 0.75 : 1));
   if (st.v <= 0.5) st.drift = 0;
   // v9f: Lenkung ruhiger (Nutzer). Vito-Radstand 3,20 m, Einschlag max. ca. 0,55 rad (Wendekreis ca. 12 m);
   // mit dem Tempo deutlich weniger Einschlag, Lenkrad dreht langsamer ein als zurueck (im Drift mehr Einschlag)
-  const sT = target * 0.55 / (1 + Math.abs(st.v) / 8 * (1 - 0.45 * st.drift)), ds = sT - st.steer;
-  st.steer += ds * Math.min(1, dt * (Math.abs(sT) > Math.abs(st.steer) ? 2.6 + 1.2 * st.drift : 4));
-  let yaw = st.v * Math.tan(st.steer) / 3.2 * (hb && st.drift < 0.4 ? 1.3 : 1);
+  const sT = target * F.ein / (1 + Math.abs(st.v) / F.ruhe * (1 - 0.45 * st.drift)), ds = sT - st.steer;
+  st.steer += ds * Math.min(1, dt * (Math.abs(sT) > Math.abs(st.steer) ? F.lenk + 1.2 * st.drift : F.lenk + 1.4));
+  let yaw = st.v * Math.tan(st.steer) / F.rad * (hb && st.drift < 0.4 ? 1.3 : 1);
   if (st.drift > 0.02) {
     if (cs) yaw = Math.sign(yaw) * Math.min(Math.abs(yaw) * 0.6, Math.max(0.35, 2.0 * Math.abs(st.slip)));   // Gegenlenken: nur bis zur Fahrtrichtung
     else yaw *= 1 + (up ? 0.4 : 0.3) * st.drift;
@@ -2239,7 +2256,7 @@ function physics(dt) {
   st.h += yaw * dt;
   if (st.v < 0.5) { st.th = st.h; st.slip = 0; }
   else {
-    const k = 2.2 + 15.8 * Math.pow(1 - st.drift, 3); st.th += angD(st.h, st.th) * Math.min(1, k * dt);
+    const k = F.spur + (18 - F.spur) * Math.pow(1 - st.drift, 3); st.th += angD(st.h, st.th) * Math.min(1, k * dt);
     let sl = angD(st.h, st.th); if (Math.abs(sl) > 1.1) { st.th = st.h - Math.sign(sl) * 1.1; sl = Math.sign(sl) * 1.1; } st.slip = sl;
     st.v = Math.max(0, st.v - Math.abs(Math.sin(sl)) * (dm && !dn ? (up ? 0.6 : 1.8) : 4.2) * dt * Math.min(1, st.v / 5));   // v9z24: im Driftmodus kaum Tempoverlust
   }
@@ -2301,7 +2318,7 @@ function physics(dt) {
 // ------------------------------------------------------------ v9z15 (Nutzer 21.12. 22:10): Zusammenstoesse mit Autos, Radfahrern und Fussgaengern
 // ohne Schaden und ohne Punktabzug. Stoss nach Impulserhaltung (Vito 2,3 t, Pkw 1,5 t, Mensch 0,08 t, Rad mit Fahrer 0,1 t);
 // angestossene Autos rutschen weg, bleiben kurz stehen und fahren dann zurueck in ihre Spur; Menschen und Radfahrer fallen um und stehen wieder auf.
-let CAR_HL = 2.57, CAR_HW = 0.97; const M_POL = 2.3;   // halbe Länge/Breite, setWagen ändert sie
+let CAR_HL = 2.57, CAR_HW = 0.97, M_POL = 2.3;   // halbe Länge/Breite und Masse (t), setWagen ändert sie
 function obbHit(ax, az, ah, al, aw, bx, bz, bh, bl, bw) {   // 2D-Rechtecke (Mitte, Richtung, halbe Laenge/Breite) -> [Normale von B nach A, Ueberlappung] oder null
   const A = [[-Math.sin(ah), -Math.cos(ah)], [Math.cos(ah), -Math.sin(ah)]], B = [[-Math.sin(bh), -Math.cos(bh)], [Math.cos(bh), -Math.sin(bh)]];
   const dx = ax - bx, dz = az - bz; let best = 1e9, bn = null;
@@ -2676,35 +2693,55 @@ function nextSiren() {
 // ------------------------------------------------------------ Motorgeraeusch Vito: 4-Zylinder-Diesel (OM 654/651), Automatik 9G-TRONIC
 // Zuendfrequenz = Drehzahl/30 (4 Zylinder, 4-Takt). Gangstufen 9G-TRONIC laut Wikipedia "9G-Tronic";
 // Achsuebersetzung und Reifenradius (225/55 R17) genaehert. Leerlauf ca. 750 1/min.
-const ENG = { node: null, rpm: 750, gear: 1, thr: 0, shiftCd: 0, R: [5.503, 3.333, 2.315, 1.661, 1.211, 1.0, 0.865, 0.717, 0.601], fd: 3.27, r: 0.34, idle: 750, vol: 0.5 };
+const ENG = { node: null, rpm: 750, gear: 1, thr: 0, shiftCd: 0, buf: null, vol: 0.5 };
 try { ENG.vol = Math.min(2, Math.max(0, +(localStorage.getItem('sm_engvol') ?? 0.5))); } catch (e) { }
 // v9s (Nutzer: klang weiter wie ein Motorrad; Vorbild "Auto Motor waehrend der Fahrt", YouTube s8QNqUCiYXM).
 // Aus der Vorlage gemessen (Spektrum in 1/6-Oktaven, Huellkurve): Hauptenergie als ruhiges Brummen bei 80-260 Hz, darunter
 // und darueber steil abfallend (-25 dB bei 1,2 kHz, -40 dB bei 5 kHz), kaum Pulsieren im Zuendtakt. Motorrad-Klang entsteht
 // durch tiefe, scharf gepulste Zuendstoesse mit vielen Obertoenen. Neu: nur gerade Motorordnungen (4-Zylinder) als einzelne,
 // leicht verstimmte Sinus-Toene unter einer festen Klangfarbe (Karosserie/Auspuff), dazu gefiltertes Rauschen ohne Taktung.
-const ENGK = [2, 4, 6, 8, 10, 12, 14, 16];
-function engEnv(f, load) {   // Klangfarbe in dB abhaengig von der Frequenz (fest, wie Karosserie- und Auspuffresonanzen)
+// Motorgeräusch je Fahrzeug (Nutzer 29.12.). Alles künstlich erzeugt, keine Aufnahmen; Bezug ist der Vito mit den bisherigen Werten.
+// ord = Motorordnungen [Vielfaches der Drehzahl, Anteil]: 4 Zylinder 2, 4, 6 ..., 6 Zylinder 3, 6, 9 ..., Boxer-Zweizylinder 1, 2, 3 ...
+// res = zwei Resonanzen (Hz), ab/steil = ab welcher Frequenz und wie steil es nach oben leiser wird (dB je Oktave), hell = Dämpfung aussen/innen (Hz),
+// ton/rum/nagel/pfeif = Anteil Motorton, Grollen, Nageln, Turbo, wind = Fahrtwind, pegel = Ausgleich der Lautstärke (gemessen), R/fd/r = Gänge, Achse, Reifen (genähert),
+// hoch/runter = Schaltdrehzahl [ohne Gas, Zuschlag bei Vollgas] / [ohne Gas, mit Gas], schlupf = Anfahrdrehzahl über Leerlauf
+const KLANG = (() => {
+  const vier = [[2, 0.6], [4, 1], [6, 1], [8, 1], [10, 1], [12, 1], [14, 1], [16, 1]], acht = [5.25, 3.36, 2.172, 1.72, 1.316, 1, 0.822, 0.64], ford = [4.69, 3.31, 3.01, 1.92, 1.45, 1, 0.75, 0.62];
+  const vito = { ord: vier, res: [105, 225], ab: 260, steil: 13, hell: [4200, 1700], ton: 1, rum: 1, nagel: 1, pfeif: 1, wind: 1, pegel: 1, R: [5.503, 3.333, 2.315, 1.661, 1.211, 1.0, 0.865, 0.717, 0.601], fd: 3.27, r: 0.34, idle: 750, max: 4400, hoch: [1500, 1250], runter: [900, 1250], schlupf: 1000 };
+  return {
+    vito,
+    smax: { ...vito, ord: [[2, 0.5], [4, 1.2], [6, 0.8], [8, 1], [10, 0.6], [12, 0.8]], res: [140, 320], ab: 330, ton: 1.2, rum: 0.6, nagel: 0.7, pfeif: 4, pegel: 1.19, R: ford, fd: 3.2, idle: 780, hoch: [1500, 1400] },                      // 2.0-Diesel, leiser gedämmt, heller, Turbo hörbar
+    tourneo: { ...vito, ord: [[2, 1.1], [4, 1], [6, 1.3], [8, 0.9], [10, 1.3], [12, 0.8], [14, 1.2], [16, 0.7]], res: [75, 160], ab: 220, steil: 11.5, ton: 1.3, rum: 1.35, nagel: 4, pegel: 0.72, R: ford, fd: 3.9, r: 0.35, idle: 820, hoch: [1550, 1150] },   // Transporter-Diesel: tief, brummig, nagelt
+    bmw: { ...vito, ord: [[2, 0.9], [4, 1.3], [6, 1.1], [8, 0.8], [10, 0.7], [12, 0.5]], res: [120, 275], ab: 340, steil: 10.5, hell: [4800, 1900], ton: 1.9, rum: 0.5, nagel: 0.6, pfeif: 1.4, pegel: 0.86, R: acht, fd: 2.81, r: 0.325, idle: 800, max: 4900, hoch: [1600, 2300], runter: [1000, 1600] },   // sportlicher 4-Zylinder-Diesel, dreht höher
+    zivil: { ...vito, ord: [[3, 1.1], [6, 1.2], [9, 0.7], [12, 0.6], [15, 0.35], [18, 0.2]], res: [95, 210], ab: 300, steil: 11, hell: [4600, 1800], ton: 2.2, rum: 0.35, nagel: 0.35, pfeif: 1, pegel: 1.05, R: acht, fd: 2.65, r: 0.345, idle: 680, max: 4900, hoch: [1500, 2200], runter: [950, 1500] },   // Reihen-Sechszylinder: seidig, tief
+    porsche: { ...vito, ord: [[1.5, 0.35], [3, 1], [4.5, 0.55], [6, 1.2], [7.5, 0.45], [9, 1], [12, 0.8], [15, 0.5], [18, 0.35]], res: [190, 430], ab: 620, steil: 7.5, hell: [6500, 2600], ton: 3.0, rum: 0.22, nagel: 0.5, pfeif: 1.6, pegel: 0.42, R: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], fd: 3.39, r: 0.36, idle: 820, max: 7200, hoch: [2200, 4300], runter: [1300, 2600], schlupf: 1500 },   // Sechszylinder-Boxer: heiser, dreht weit hoch
+    motorrad: { ...vito, ord: [[1, 1.2], [2, 1], [3, 0.8], [4, 0.9], [5, 0.6], [6, 0.7], [8, 0.5], [10, 0.4]], res: [150, 360], ab: 480, steil: 8, hell: [5500, 5500], ton: 2.8, rum: 0.28, nagel: 0.6, pfeif: 0, wind: 2, pegel: 0.58, R: [2.438, 1.714, 1.296, 1.059, 0.943, 0.848], fd: 4.8, r: 0.32, idle: 1100, max: 7800, hoch: [2600, 3900], runter: [1700, 2900], schlupf: 1800 },   // Zweizylinder-Boxer, offen, kein Turbo
+    audi: { ...vito, ord: [[1, 0.8], [2, 0.6], [3, 0.4], [8, 1.5], [16, 0.7], [24, 0.9]], res: [170, 340], ab: 500, steil: 6, hell: [6500, 2600], ton: 1, rum: 0.03, nagel: 0, pfeif: 0, pegel: 0.55, R: [1], fd: 11.5, r: 0.36, idle: 0, max: 17000, hoch: [1e9, 0], runter: [-1, -1], schlupf: 0 }   // elektrisch: im Stand still, ein Gang, surrt mit dem Tempo höher
+  };
+})();
+const klangProfil = () => KLANG[WB.id] || KLANG.vito;
+function engEnv(f, load, p = KLANG.vito) {   // Klangfarbe in dB abhaengig von der Frequenz (fest, wie Karosserie- und Auspuffresonanzen)
   const l2 = Math.log2;
-  let d = f < 80 ? -9 * Math.min(1.6, l2(80 / f)) : f <= 260 ? 0 : -(13 - 4 * load) * l2(f / 260);
-  d += 3 * Math.exp(-((l2(f / 105)) ** 2) / 0.08) + 3 * Math.exp(-((l2(f / 225)) ** 2) / 0.06);   // Resonanzen ~105 und ~225 Hz
+  let d = f < 80 ? -9 * Math.min(1.6, l2(80 / f)) : f <= p.ab ? 0 : -(p.steil - 4 * load) * l2(f / p.ab);
+  d += 3 * Math.exp(-((l2(f / p.res[0])) ** 2) / 0.08) + 3 * Math.exp(-((l2(f / p.res[1])) ** 2) / 0.06);   // Resonanzen, beim Vito ~105 und ~225 Hz
   return Math.pow(10, d / 20);
 }
-function buildEngine(a, dest) {
+function buildEngine(a, dest, p = klangProfil()) {
   // v9s2 (Nutzer: phasenweises Rauschen, "als ob der Reifen eiert"): exakt harmonisch, ohne Verstimmung und ohne Drehzahl-Wackeln,
   // sonst wandert die Klangform alle paar Sekunden
   // Phasen nach Schroeder verteilt (Startversatz je Ordnung): gleichmaessige Huellkurve statt spitzer Zuendstoesse
-  const f0 = ENG.idle / 60, t0 = a.currentTime + 0.02;
-  const ord = ENGK.map((k, i) => { const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = k * f0; const g = a.createGain(); g.gain.value = 0; o.connect(g);
-    const ph = Math.PI * (i + 1) * i / ENGK.length, d = ((((-ph / (2 * Math.PI)) % 1) + 1) % 1) / (k * f0); o.start(t0 + d); return { k, o, g }; });
+  const f0 = (p.idle || 600) / 60, t0 = a.currentTime + 0.02;
+  const ord = p.ord.map(([k, w], i) => { const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = k * f0; const g = a.createGain(); g.gain.value = 0; o.connect(g);
+    const ph = Math.PI * (i + 1) * i / p.ord.length, d = ((((-ph / (2 * Math.PI)) % 1) + 1) % 1) / (k * f0); o.start(t0 + d); return { k, w, o, g }; });
   const tone = a.createGain(); ord.forEach(q => q.g.connect(tone));
   // Rauschen aus langen Puffern (13 s und 17 s): eine kurze Schleife ist als wiederkehrendes "Wuschen" hoerbar
-  const mkNoise = sec => { const b = a.createBuffer(1, Math.round(a.sampleRate * sec), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const s_ = a.createBufferSource(); s_.buffer = b; s_.loop = true; return s_; };
-  const noise = mkNoise(13), noise2 = mkNoise(17);
+  const mkBuf = sec => { const b = a.createBuffer(1, Math.round(a.sampleRate * sec), a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
+  if (!ENG.buf || ENG.buf[0].sampleRate !== a.sampleRate) ENG.buf = [mkBuf(13), mkBuf(17)];   // beim Wagenwechsel wiederverwenden
+  const mkNoise = b => { const s_ = a.createBufferSource(); s_.buffer = b; s_.loop = true; return s_; };
+  const noise = mkNoise(ENG.buf[0]), noise2 = mkNoise(ENG.buf[1]);
   const bq = (type, f, Q, g) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; if (Q != null) b.Q.value = Q; if (g != null) b.gain.value = g; return b; };
   // Grollen: Rauschen 35-400 Hz mit denselben Resonanzen, langsam schwankend (Vorlage: Schwankungen um 3-6 Hz)
-  const rHP = bq('highpass', 38, 0.7), rLP = bq('lowpass', 320, 0.6), rLP2 = bq('lowpass', 520, 0.5), rP1 = bq('peaking', 105, 1.3, 5), rP2 = bq('peaking', 225, 1.6, 4);
+  const rHP = bq('highpass', 38, 0.7), rLP = bq('lowpass', 320, 0.6), rLP2 = bq('lowpass', 520, 0.5), rP1 = bq('peaking', p.res[0], 1.3, 5), rP2 = bq('peaking', p.res[1], 1.6, 4);
   const rumG = a.createGain(); rumG.gain.value = 0;
   noise.connect(rHP).connect(rLP).connect(rLP2).connect(rP1).connect(rP2).connect(rumG);
   const mid = bq('bandpass', 905, 2.5), midG = a.createGain(); midG.gain.value = 0; noise.connect(mid).connect(midG);      // Resonanz ~900 Hz der Vorlage
@@ -2717,46 +2754,52 @@ function buildEngine(a, dest) {
   const out = a.createGain(); out.gain.value = 0;
   eng.connect(cam); rollG.connect(cam); hissG.connect(cam); windG.connect(cam); cam.connect(hp).connect(out).connect(dest);
   [noise, noise2].forEach(o => o.start(a.currentTime));
-  return { ord, tone, rLP, rLP2, rumG, midG, turbG, rollG, hissG, windG, eng, cam, out };
+  return { p, quellen: [...ord.map(q => q.o), noise, noise2], ord, tone, rLP, rLP2, rumG, midG, turbG, rollG, hissG, windG, eng, cam, out };
 }
 function setEngine(n, a, rpm, load, v, inside, vol, k) {   // k: Zeitkonstante
-  const t = a.currentTime, T = (p, x) => p.setTargetAtTime(x, t, k), f1 = rpm / 60;
-  for (const q of n.ord) { const f = q.k * f1; T(q.o.frequency, f); T(q.g.gain, (f > 1800 ? 0 : engEnv(f, load)) * (q.k === 2 ? 0.6 : 1) * 0.11); }
-  T(n.tone.gain, 0.75 + 0.45 * load);
-  T(n.rLP.frequency, 380 + rpm * 0.06 + 200 * load); T(n.rLP2.frequency, 1400 + rpm * 0.1 + 400 * load);
-  T(n.rumG.gain, 0.55 + 0.5 * load + rpm / 9000);
-  T(n.midG.gain, 0.05 + 0.05 * load);
-  T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500));
-  T(n.eng.gain, 0.55 + 0.35 * load + rpm / 12000);
-  T(n.rollG.gain, Math.min(0.35, v * 0.018)); T(n.hissG.gain, Math.min(0.06, v * 0.0035)); T(n.windG.gain, Math.min(0.03, (v / 34) ** 2 * 0.03));
-  T(n.cam.frequency, inside ? 1700 : 4200);
+  const t = a.currentTime, T = (p, x) => p.setTargetAtTime(x, t, k), f1 = rpm / 60, p = n.p, hoch = Math.min(rpm, 7500);
+  for (const q of n.ord) { const f = q.k * f1; T(q.o.frequency, f); T(q.g.gain, (f > (p === KLANG.vito ? 1800 : 5000) ? 0 : engEnv(f, load, p)) * q.w * 0.11); }
+  T(n.tone.gain, (0.75 + 0.45 * load) * p.ton);
+  T(n.rLP.frequency, 380 + hoch * 0.06 + 200 * load); T(n.rLP2.frequency, 1400 + hoch * 0.1 + 400 * load);
+  T(n.rumG.gain, (0.55 + 0.5 * load + hoch / 9000) * p.rum);
+  T(n.midG.gain, (0.05 + 0.05 * load) * p.nagel);
+  T(n.turbG.gain, 0.012 * load * Math.min(1, rpm / 2500) * p.pfeif);
+  T(n.eng.gain, (0.55 + 0.35 * load + hoch / 12000) * p.pegel);
+  T(n.rollG.gain, Math.min(0.35, v * 0.018)); T(n.hissG.gain, Math.min(0.06, v * 0.0035)); T(n.windG.gain, Math.min(0.03, (v / 34) ** 2 * 0.03) * p.wind);
+  T(n.cam.frequency, p.hell[inside ? 1 : 0]);
   T(n.out.gain, 0.3 * vol * (inside ? 1.2 : 1));
 }
 let engBus = null;
 function startEngine() {
   const a = audio(); if (!a || ENG.node) return;
   engBus = a.createGain(); engBus.connect(a.destination);
-  ENG.node = buildEngine(a, engBus); setEngine(ENG.node, a, ENG.idle, 0, 0, camMode === 1, ENG.vol, 0.3);
+  ENG.node = buildEngine(a, engBus); setEngine(ENG.node, a, ENG.node.p.idle, 0, 0, camMode === 1, ENG.vol, 0.3);
+}
+function motorWechsel(a) {   // anderer Wagen: alten Motor kurz ausblenden, neuen aufbauen
+  const n = ENG.node, t = a.currentTime; n.out.gain.cancelScheduledValues(t); n.out.gain.setTargetAtTime(0, t, 0.04); for (const q of n.quellen) q.stop(t + 0.4);
+  n.quellen[0].onended = () => n.out.disconnect(); ENG.node = buildEngine(a, engBus); ENG.gear = 1; ENG.shiftCd = 0; ENG.rpm = ENG.node.p.idle;
+}
+function motorLauf(E, p, v, rev, dt) {   // Gang und Drehzahl aus Tempo und Gas (E.thr)
+  const wheel = v / (2 * Math.PI * p.r) * 60 * p.fd; E.shiftCd -= dt;
+  if (rev || v < 0.5) E.gear = 1;
+  else if (E.shiftCd <= 0) {
+    const g = E.gear, now = wheel * p.R[g - 1];
+    if (g < p.R.length && now > p.hoch[0] + p.hoch[1] * E.thr) { E.gear++; E.shiftCd = 0.7; }        // sparsam frueh, bei Vollgas spaet
+    else if (g > 1 && now < p.runter[E.thr > 0.5 ? 1 : 0]) { E.gear--; E.shiftCd = 0.7; }   // Rueckschalten
+  }
+  let target = Math.max(p.idle, wheel * p.R[E.gear - 1]);
+  if (E.gear === 1 && v < 7) target = Math.max(target, p.idle + p.schlupf * E.thr * (1 - v / 9));   // Wandler-Schlupf beim Anfahren
+  target = Math.min(p.max, target);
+  E.rpm += (target - E.rpm) * Math.min(1, dt * (E.shiftCd > 0.45 ? 14 : 6));
 }
 function updateEngine(dt) {
-  const a = ac; if (!a || !ENG.node) return;
+  const a = ac; if (!a || !ENG.node) return; if (ENG.node.p !== klangProfil()) motorWechsel(a);
   const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown, v = Math.abs(st.v), rev = st.v < -0.3;
   const thrT = (up && st.v > -0.5) || (dn && st.v < 0.5 && !up) ? 1 : 0;   // Gas vorwaerts oder im Rueckwaertsgang
   ENG.thr += (thrT - ENG.thr) * Math.min(1, dt * 5);
-  const wheel = v / (2 * Math.PI * ENG.r) * 60 * ENG.fd;
-  ENG.shiftCd -= dt;
-  if (rev || v < 0.5) ENG.gear = 1;
-  else if (ENG.shiftCd <= 0) {
-    const g = ENG.gear, now = wheel * ENG.R[g - 1];
-    if (g < 9 && now > 1500 + 1250 * ENG.thr) { ENG.gear++; ENG.shiftCd = 0.7; }        // sparsam frueh, bei Vollgas spaet
-    else if (g > 1 && now < (ENG.thr > 0.5 ? 1250 : 900)) { ENG.gear--; ENG.shiftCd = 0.7; }   // Rueckschalten
-  }
-  let target = Math.max(ENG.idle, wheel * ENG.R[ENG.gear - 1]);
-  if (ENG.gear === 1 && v < 7) target = Math.max(target, ENG.idle + 1000 * ENG.thr * (1 - v / 9));   // Wandler-Schlupf beim Anfahren
-  target = Math.min(4400, target);
-  ENG.rpm += (target - ENG.rpm) * Math.min(1, dt * (ENG.shiftCd > 0.45 ? 14 : 6));
+  motorLauf(ENG, ENG.node.p, v, rev, dt);
   const load = ENG.thr * (ENG.shiftCd > 0.5 ? 0.4 : 1);   // kurze Zugkraftunterbrechung beim Schalten
-  setEngine(ENG.node, a, ENG.rpm * (car.userData.klang || 1), load, v, camMode === 1, REVP.open || WR.an ? 0 : mapOpen ? ENG.vol * 0.4 : ENG.vol, REVP.open ? 0.12 : 0.04);   // v9z13: Rueckblick = Pause, Motor still
+  setEngine(ENG.node, a, ENG.rpm, load, v, camMode === 1, REVP.open || WR.an ? 0 : mapOpen ? ENG.vol * 0.4 : ENG.vol, REVP.open ? 0.12 : 0.04);   // v9z13: Rueckblick = Pause, Motor still
 }
 function engineVolume(dir) {   // Tasten , und .: Motor leiser/lauter
   ENG.vol = Math.min(2, Math.max(0, dir > 0 ? (ENG.vol || 0.06) * 1.26 : ENG.vol / 1.26)); if (ENG.vol < 0.06) ENG.vol = 0;
@@ -4822,7 +4865,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
