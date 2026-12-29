@@ -3006,14 +3006,14 @@ function distStreets() {   // je Stadtteil: Strassen mit Einsatzadressen (wie pi
   return per.map(S => [S.size, [...S].filter(learnSafe).length]);
 }
 function buildDistMenu() {
-  const box = $('dlist'); box.textContent = ''; const DS = distStreets();
-  const info = L => { const [n, k] = DS[L.i]; return k ? ` ${k} von ${n} Straßen sicher` : ` ${n} Straßen`; };
+  const box = $('dlist'); box.textContent = ''; const F = distFuer, on = F ? F.on : DIST.on, DS = F ? null : distStreets();
+  const info = F ? F.info : L => { const [n, k] = DS[L.i]; return k ? ` ${k} von ${n} Straßen sicher` : ` ${n} Straßen`; };
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const boxes = [];   // [checkbox, Liste der Blatt-Indizes]
   const cb = (label, leaves, cls, extra) => {
     const l = mk('label', cls), c = document.createElement('input'); c.type = 'checkbox';
     l.append(c, ' ' + label); if (extra) l.append(mk('small', '', extra));
-    c.addEventListener('change', () => { for (const i of leaves) c.checked ? DIST.on.add(i) : DIST.on.delete(i); sync(); });
+    c.addEventListener('change', () => { for (const i of leaves) c.checked ? on.add(i) : on.delete(i); sync(); });
     boxes.push([c, leaves]); return l;
   };
   DIST.b.forEach((bn, bi) => {
@@ -3032,19 +3032,22 @@ function buildDistMenu() {
     box.append(sec);
   });
   function sync() {
-    for (const [c, leaves] of boxes) { const k = leaves.filter(i => DIST.on.has(i)).length; c.checked = k === leaves.length; c.indeterminate = k > 0 && k < leaves.length; }
-    $('dok').disabled = !DIST.on.size; $('dwarn').style.display = DIST.on.size ? 'none' : 'block';
-    if (DIST.on.size) distChanged();
+    for (const [c, leaves] of boxes) { const k = leaves.filter(i => on.has(i)).length; c.checked = k === leaves.length; c.indeterminate = k > 0 && k < leaves.length; }
+    $('dok').disabled = !on.size; $('dwarn').style.display = on.size ? 'none' : 'block';
+    if (!F && on.size) distChanged();
   }
-  $('dall').onclick = () => { for (const L of DIST.l) if (L.use) DIST.on.add(L.i); sync(); };
-  $('dnone').onclick = () => { DIST.on.clear(); sync(); };
+  $('dall').onclick = () => { for (const L of DIST.l) if (L.use) on.add(L.i); sync(); };
+  $('dnone').onclick = () => { on.clear(); sync(); };
+  $('dspiel').onclick = () => { on.clear(); for (const i of DIST.on) on.add(i); sync(); };
   sync();
 }
-let distMenuOpen = false;
-function openDistMenu(open) {
+let distMenuOpen = false, distFuer = null;   // distFuer: { on, info, zu } vom Lern-PC, sonst gilt die Auswahl für Einsätze
+function openDistMenu(open, fuer = null) {
   if (open && !DIST.l.length) { toast('Stadtteile nicht geladen'); return; }
+  if (open) { distFuer = fuer; $('dmenu').classList.toggle('lern', !!fuer); $('dmh').textContent = fuer ? 'Stadtteile zum Lernen' : 'Stadtteile für Einsätze'; }
   distMenuOpen = open; $('dmenu').style.display = open ? 'flex' : 'none';
   if (open) { buildDistMenu(); $('dok').focus(); return; }
+  if (distFuer) { const f = distFuer; distFuer = null; f.zu(); return; }
   if (menuOpen) { syncMenu(); $('gdist').focus(); }
   // Laeuft gerade ein Einsatz ausserhalb der Auswahl, kommt sofort ein neuer (nur im Spiel)
   if ($('start').style.display === 'none' && mission && !mission.ok && distFiltered()) {
@@ -4920,7 +4923,7 @@ WR.init(G, {
   spaeter: f => { clearTimeout(nextT); nextT = setTimeout(f, 1500); }, stadtBild: () => { loop.frozen = false; updateCam(0, true); }
 });
 GRUPPE.init({ alle: () => WR.alle(), geholt: () => WR.geholt, egg: i => EGGS[i], wechsel: gruppenWechsel });
-LERNPC.init({ welt: () => W, gebiete: () => DIST, ton: audio });
+LERNPC.init({ welt: () => W, gebiete: () => DIST, ton: audio, teile: f => openDistMenu(true, f) });
 WR.haendler = HAENDLER;
 WR.ausruester = AUSRUESTER;
 AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: () => { umziehen(); WR.umziehen(); } });
