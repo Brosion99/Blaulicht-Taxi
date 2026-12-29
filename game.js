@@ -398,7 +398,7 @@ async function loadTile(key, i, j) {
   MUSEUM.bau(grp, key);
   LUECKEN.bau(grp, key, MATS);
   PARKDECK.bau(grp, key, MATS);
-  FASSADEN.bau(grp, key);
+  await FASSADEN.bau(grp, key);
   HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
@@ -4940,7 +4940,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   FRIESENRING.start(W, COLL);
   PICASSO.start(W);
   MUSEUM.start(W, COLL);
-  await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden.json')]);
+  await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/')]);
   HALT.start(W, COLL);
   SCHILDER.start(COLL);
   PARKDECK.start(COLL);
