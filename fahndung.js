@@ -16,7 +16,7 @@ let X = null;   // Zugänge aus game.js
 const teil = l => X.merge(l.map(([g, c, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0]) => X.colored(X.at(g, x, y, z, ry, rx, rz), c)));
 const K = (r, t0, t1, p0 = 0, p1 = Math.PI * 2) => new THREE.SphereGeometry(r, 14, 8, p0, p1, t0, t1), Q = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // wo: k = am Körper, arm = linker Arm, handR = rechter Arm, bein = beide Beine; kopf: schließt andere Kopfbedeckung aus; farbe: eigene Farbe je Person
-const KO = l => teil(l).translate(0, -1.66, 0).scale(1.18, 1.18, 1.18).translate(0, 1.664, 0);   // Teile am Kopf (gebaut für Kopfmitte 1,66) auf die Kopfgröße der Figuren bringen
+const KO = l => teil(l).translate(0, -1.66, 0).scale(1.18, 1.18, 1.18).translate(0, 1.653, 0);   // Teile am Kopf (gebaut für Kopfmitte 1,66) auf die Kopfgröße der Figuren bringen
 const PERSON = {
   kapuze: { t: 'Kapuze über dem Kopf', wo: 'k', kopf: 1, farbe: p => p.top, bau: () => KO([[K(0.158, 0.25, 2.2, Math.PI * 1.5 + 0.72, Math.PI * 2 - 1.44), '#dcdcdc', 0, 1.672, 0.012], [K(0.158, 0, 0.42), '#dcdcdc', 0, 1.672, 0.012], [new THREE.CylinderGeometry(0.125, 0.16, 0.09, 12, 1, true), '#c4c4c4', 0, 1.515, 0.01]]) },
   cap: { t: 'dunkelrote Basecap', wo: 'k', kopf: 1, bau: () => KO([[K(0.134, 0, 1.45), '#7d2328', 0, 1.69, 0.008], [Q(0.17, 0.014, 0.12), '#6a1c21', 0, 1.705, -0.165, 0, 0.12]]) },
@@ -26,7 +26,7 @@ const PERSON = {
   bart: { t: 'Vollbart', wo: 'k', farbe: p => p.hair, bau: () => MENGE.G.vollbart || teil([[Q(0.17, 0.085, 0.09), '#fff', 0, 1.585, -0.075], [Q(0.1, 0.022, 0.03), '#fff', 0, 1.628, -0.108], [Q(0.03, 0.11, 0.07), '#fff', -0.1, 1.635, -0.03], [Q(0.03, 0.11, 0.07), '#fff', 0.1, 1.635, -0.03]]) },
   schal: { t: 'heller Schal', wo: 'k', bau: () => { const r = new THREE.TorusGeometry(0.092, 0.046, 7, 16); r.rotateX(Math.PI / 2); return teil([[r, '#d9cfb4', 0, 1.512, 0], [Q(0.08, 0.3, 0.05), '#cfc4a6', 0.06, 1.36, -0.137]]); } },
   tuete: { t: 'weiße Plastiktüte in der Hand', wo: 'handR', bau: () => teil([[Q(0.05, 0.12, 0.012), '#e9ebee', 0, -0.72, 0], [Q(0.1, 0.3, 0.24), '#e9ebee', 0, -0.92, 0]]) },
-  gips: { t: 'linker Arm eingegipst', wo: 'arm', bau: () => teil([[new THREE.CylinderGeometry(0.07, 0.076, 0.34, 10), '#f0eee6', 0, -0.4, 0]]) },
+  gips: { t: 'linker Arm eingegipst', wo: 'arm', bau: () => teil([[Q(0.142, 0.34, 0.15), '#f0eee6', 0, -0.4, 0]]) },
   schuhe: { t: 'rote Schuhe', wo: 'bein', bau: () => teil([[MENGE.G.schuh.clone().translate(0, 0.835, 0.04).scale(1.09, 1.1, 1.05).translate(0, -0.831, -0.04), '#b3201f']]) }
 };
 // Flächen auf der Karosserie: ein Raster aus Sehstrahlen legt das Teil auf jedes Automodell. ri: h = Heck (u = x, v = y), l = Fahrerseite (u = z, v = y), o = von oben (u = x, v = z)
