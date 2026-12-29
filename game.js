@@ -15,6 +15,7 @@ import { WR } from './wachraum.js';         // Wachraum mit den besonderen Kolle
 import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Kollegen (Nutzer 29.12.)
 import { SZ } from './szenen.js';           // Zufallsszenen am Straßenrand (Nutzer 29.12.)
 import { SELTEN, LISTE as SELTENE, TRANSPORT2 } from './einsaetze.js'; // seltene Einsätze und Entfernung „Zufall“ (Nutzer 29.12.)
+import { PICASSO } from './picasso.js';   // Mosaik im Pflaster (Nutzer 29.12.)
 import { FRIESENRING } from './friesenring.js';   // Polizeipräsidium nach Fotos (Nutzer 29.12.)
 import { bauModelle, variante } from './npcautos.js';   // NPC-Autos nach echten Modellen (Nutzer 29.12.)
 import { LERNPC } from './lernpc.js'; // Straßennamen lernen am PC im Wachraum (Nutzer 29.12.)
@@ -381,6 +382,7 @@ async function loadTile(key, i, j) {
     mesh.receiveShadow = true; mesh.castShadow = my > 0.6;   // Gebaeude, Gelaender, Hecken werfen Schatten, Boden nicht
   }
   FRIESENRING.bau(grp, key, MATS[20]);
+  PICASSO.bau(grp, key);
   MUSEUM.bau(grp, key);
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, Array.isArray(d) ? d : d.t); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
@@ -4965,6 +4967,7 @@ SP.laden(); ERFOLGE.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, vierte
     }
   } catch (e) { }
   FRIESENRING.start(W, COLL);
+  PICASSO.start(W);
   MUSEUM.start(W, COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
