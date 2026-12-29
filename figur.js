@@ -200,7 +200,7 @@ function kopfnetz(F) {
 export function kopf(o, head, X, mat) {   // hängt den Kopf mit Gesicht an und liefert die übrigen Teile (Ohren, Nase, Haare, Bart, Brille) mit Farbe
   const f = o.fig, F = formen(f), haut = hautF(f), st = f.st / 100, w = weibl(f), L = [];
   if (STUFE) L.push([kopfnetz(F), haut], ...zuege(f, F)); else { const m = new THREE.Mesh(kopfnetz(F), gesicht(f, o.platz || 'ich')); m.castShadow = true; m.userData.kleid = true; head.add(m); }
-  const art = o.helm || o.haube ? 'helm' : o.muetze ? 'muetze' : '', h = [...haare(f, F, { ...tiefe(o), art }), ...bart(f, F)]; if (art) for (const q of h) druecken(q[0], art); L.push(...h);
+  const art = o.helm || o.haube ? 'helm' : o.muetze ? 'muetze' : '', h = [...haare(f, F, { ...tiefe(o), art }), ...(o.helm === 'hhelm' ? [[polster(F, -2.3, 2.3, p => mix(-0.016, 0.02, sanft((Math.abs(p) - 0.35) / 0.8)), () => -0.127, 0.008, { rand: 0.01, n: 48, m: 16 }), '#14161b']] : bart(f, F))]; if (art) for (const q of h) druecken(q[0], art); L.push(...h);
   const Q = (b, a, d, x, y, z, ry = 0) => new THREE.BoxGeometry(b, a, d).rotateY(ry).translate(x, y, z), ring = (r, d, x, y, z, k = 1, n = 20) => new THREE.TorusGeometry(r, d, 5, n).scale(1, k, 1).rotateY(Math.asin(klemm(-x / 0.2, -1, 1))).translate(x, y, z);
   if (f.brille) { const c = ['', '#17181b', '#17181b', '#b08d3c', '#121316', '#b9975a', '#5a1f33'][f.brille], z = -0.1235, y = AUGE[1];
     for (const s of [-1, 1]) { const x = s * 0.0425, dr = -s * 0.2;
@@ -337,7 +337,7 @@ export const FIGUR = {
     if (this.offen) return; this.offen = true; this.seit = performance.now(); this.vorher = document.activeElement; this.e = { ...this.f }; this.seite = this.seite || 0; this.k = SEITEN[this.seite][1]; this.dreh = -0.35; this.zoom = 1; this.kopfb = false; this.w = this.h = 0;
     if (!this.ui) this.aufbau(); this.ui.style.display = 'flex'; addEventListener('keydown', this.taste, true); if (!this.S) this.buehne();
     try { const c = el('canvas'); this.halt.prepend(c); this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.halt.classList.remove('ohne'); } catch (e) { this.r = null; this.halt.classList.add('ohne'); }   // ohne zweite 3D-Fläche geht die Auswahl trotzdem
-    const t = this.X.tracht(); this.kb.hidden = !(t.muetze || t.helm); this.kb.setAttribute('aria-pressed', false); this.kb.textContent = t.helm ? 'Helm aufsetzen' : t.muetze === 'barett' ? 'Barett aufsetzen' : 'Mütze aufsetzen'; this.bauen(); this.malen(); this.schritt(); this.fertig.focus({ preventScroll: true });
+    const t = this.X.tracht(); this.kb.hidden = !(t.muetze || t.helm); this.kb.setAttribute('aria-pressed', false); this.kb.textContent = t.helm ? 'Helm aufsetzen' : t.muetze === 'barett' ? 'Barett aufsetzen' : t.muetze === 'kappe' ? 'Kappe aufsetzen' : 'Mütze aufsetzen'; this.bauen(); this.malen(); this.schritt(); this.fertig.focus({ preventScroll: true });
   },
   schliessen(speichern) {
     if (!this.offen) return; this.offen = false; cancelAnimationFrame(this.raf); removeEventListener('keydown', this.taste, true); this.ui.style.display = 'none'; this.warte = null; this.leeren(this.ich); this.ich = null; if (this.r) { const c = this.r.domElement; this.r.dispose(); this.r.forceContextLoss(); c.remove(); this.r = null; }
