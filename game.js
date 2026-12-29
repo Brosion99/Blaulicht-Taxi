@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
+import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { XP } from './xp.js';                // XP und Sterne (Nutzer 28.12.)
 import { schulterklappen } from './uniformen.js';
 import { ERFOLGE } from './erfolge.js'; // Errungenschaften (Nutzer 28.12.)
@@ -3931,7 +3932,7 @@ function updateActors(dt, t) {
 // Kampagne und Freies Lernen (Nutzer 28.12.2026): Die Kampagne speichert Punkte, XP und Freigeschaltetes; Hilfe und Unfälle kosten dort etwas, ein
 // Teleport macht den Einsatz wertlos. Freies Lernen: nur Einsätze, ohne Punkte, Wachen und Abholen, immer Vito mit Pulli und Weste; gespeichert wird nur der Lernstand.
 const LERN = { an: false };
-const PREIS = { hilfe: { 1: ['Lichtsäule', 50], 3: ['Lichtsäule + Pfeil', 75], 5: ['Wegmarkierung', 100] }, karte: 50, unfall: 25, unfallXP: 10 };   // je Einsatz einmal; ein Einsatz bringt rund 250 Punkte und 100 XP
+const PREIS = { hilfe: { 1: ['Lichtsäule', 50], 3: ['Lichtsäule + Pfeil', 75], 5: ['Wegmarkierung', 100] }, tipp: 25, karte: 50, unfall: 25, unfallXP: 10 };   // je Einsatz einmal; ein Einsatz bringt rund 250 Punkte und 100 XP
 function lernModus(an) {
   LERN.an = an; document.body.classList.toggle('lernen', an); HAENDLER.fest = an ? 'vito' : ''; AUSRUESTER.fest = an ? { kleid: 'pulli', weste: true, kopf: '' } : null;
   XP.an = !an; XP.malen(); if (an) sterneSetzen(1); hintLaden(); startKnoepfe();
@@ -3944,6 +3945,16 @@ function abziehen(n) {   // Abzüge gehen von den Punkten des laufenden Einsatze
 function hilfeKosten() {   // je Einsatz einmal; eine stärkere Hilfe kostet nur den Aufpreis
   const m = mission; if (LERN.an || MP.on || !hintMode || !m || m.ok) return; const [name, preis] = PREIS.hilfe[hintMode], n = preis - (m.hilfe || 0); if (n <= 0) return;
   m.hilfe = preis; abziehen(n); toast(`${name}: −${n} Punkte`);
+}
+function tippHolen() {   // Tipp per Funk (Nutzer 29.12.2026): kostet je Einsatz einmal, danach nur noch Wiederholung; zählt wie jede Hilfe nicht als „ohne Hilfe gefunden“
+  const m = mission; if (MP.on) { toast('Im Mehrspielermodus ohne Hilfe'); return; }
+  if (PAUSE.an || !m || m.ok) { toast('Einen Tipp gibt es im nächsten Einsatz'); return; }
+  if (!m.tipp) {
+    m.tipp = TIPP.satz({ strassen: W.streets, abstand: distToStreet, anrede: addrPhrase }, m.si, m.S[0], m.S[1]); m.help = true;
+    if (!LERN.an) { abziehen(PREIS.tipp); toast(`Tipp: −${PREIS.tipp} Punkte`); }
+    $('msg').append(` Tipp: ${m.tipp}`);
+  } else { radioCollapse(false); if (!FUNKP.pin) FUNKP.t = setTimeout(() => radioCollapse(true), 10000); }
+  radioExchange([['car', 'Gib mir mal einen Tipp, Peter.'], ['lst', m.tipp]]);
 }
 function unfall() {   // vom eigenen Wagen verursacht; mehrere Berührungen kurz nacheinander sind ein Unfall wie bei den Errungenschaften
   if (PAUSE.an) return;
@@ -4254,6 +4265,7 @@ function onKey(e) {
   if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; try { localStorage.setItem('sm_cam', camMode); } catch (e) { } }
   // Kampagne: kurz nacheinander gedrückt gibt es mehr Hilfe, später schaltet T sie aus (sonst müsste man dafür durch die teureren Stufen)
   if (e.code === 'KeyT' && !e.repeat) setHint(hintMode && !LERN.an && performance.now() - (setHint.t || 0) > 2000 ? 0 : HINT_STEPS[(HINT_STEPS.indexOf(hintMode) + 1) % HINT_STEPS.length]);
+  if (e.code === 'KeyG' && !e.repeat) tippHolen();
   if (e.code === 'KeyH') setSiren(!siren);
   if (e.code === 'KeyF' && mission && mission.spoken) say(MP.on ? mission.spoken : `${callsign}, ${mission.spoken}`);   // Wiederholung ohne Anruf
   if (e.code === 'KeyB') { if ($('rev').style.display === 'block') closeReview(); else if (ROUTE.last) showReview(ROUTE.last); else toast('Noch kein Rückblick – erst einen Einsatz abschließen'); }
@@ -4390,7 +4402,7 @@ function syncMenu() {
   $('gstreet').checked = showStreet; $('gshadow').checked = START.an && START.alt ? START.alt.schatten : sun.castShadow; $('gtouch').checked = TOUCH_UI; $('gfs').checked = fsOn(); $('gfsrow').style.display = fsOK() ? '' : 'none';
   for (const x of $('ggfx').children) x.setAttribute('aria-pressed', (x.dataset.g === 'lite') === GFX.lite);
   for (const x of $('gres').children) x.setAttribute('aria-pressed', x.dataset.r === RES.mode);
-  $('gskip').disabled = !mission || PAUSE.an; $('gpause').textContent = PAUSE.an ? 'Pause beenden, nächster Einsatz' : 'Einsatz abbrechen, Pause (X halten)';
+  $('gtipp').disabled = !mission || mission.ok || PAUSE.an; $('gskip').disabled = !mission || PAUSE.an; $('gpause').textContent = PAUSE.an ? 'Pause beenden, nächster Einsatz' : 'Einsatz abbrechen, Pause (X halten)';
 }
 function menuUI() {
   if (menuUI.done) return; menuUI.done = true;
@@ -4417,6 +4429,7 @@ function menuUI() {
   $('gres').onclick = e => { const b = e.target.closest('button'); if (b) setRes(b.dataset.r); };
   $('gwache').onchange = e => setWacheSel(e.target.value);
   $('ggfx').onclick = e => { const b = e.target.closest('button'); if (!b) return; spielwerte(() => applyGfx(b.dataset.g === 'lite', true)); syncMenu(); };
+  $('gtipp').onclick = () => { openMenu(false); tippHolen(); };
   $('gskip').onclick = () => { openMenu(false); serieRiss(); newMission(); };
   $('geggtest').onclick = eggTest; if (!window.SM_PUBLIC) $('eggrow').style.display = '';   // v9z14: Testlauf nur in der Testfassung
   $('grestart').onclick = e => {   // zur Sicherheit zweimal klicken
@@ -4816,7 +4829,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { TIPP, tippHolen, distToStreet, addrPhrase, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
