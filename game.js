@@ -6,6 +6,7 @@ import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
+import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { MENGE, VORRAT, figAus } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
@@ -433,15 +434,16 @@ function addTileTrees(grp, a) {
   const needle = new THREE.InstancedMesh(TREE.needle, TREE.mNeedle, Math.max(nn, 1));
   leaf.count = nl; needle.count = nn;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
-  let il = 0, inn = 0;
+  let nb = 0; for (let i = 0; i < n; i++) if (a[i * 5 + 4] === 2) nb++;
+  let il = nb, ib = 0, inn = 0;   // Büsche zuerst, danach die Kronen: siehe kronen()
   for (let i = 0; i < n; i++) {
     const x = a[i * 5], z = a[i * 5 + 1], r = a[i * 5 + 2], H = Math.max(3, a[i * 5 + 3]), t = a[i * 5 + 4];   // Hoehe aus nDOM
     const j = ((Math.abs(x * 7.13 + z * 3.71) * 1000) | 0) % 100 / 100;   // feste Zufallsstreuung je Baum
     if (t === 2) {   // Busch: Krone vom Boden an, kein Stamm
       const bh = Math.max(1.2, Math.min(H, 4.5)), br = Math.max(1.0, Math.min(r, 3.5));
       m.compose(v.set(x, 0, z), q, s.set(0.01, 0.01, 0.01)); trunk.setMatrixAt(i, m);
-      m.compose(v.set(x, bh * 0.5, z), q, s.set(br, bh * 0.55, br)); leaf.setMatrixAt(il, m);
-      leaf.setColorAt(il++, c.setHSL(0.25 + j * 0.05, 0.38 + j * 0.12, 0.19 + j * 0.06)); continue;
+      m.compose(v.set(x, bh * 0.5, z), q, s.set(br, bh * 0.55, br)); leaf.setMatrixAt(ib, m);
+      leaf.setColorAt(ib++, c.setHSL(0.25 + j * 0.05, 0.38 + j * 0.12, 0.19 + j * 0.06)); continue;
     }
     const th = t === 1 ? H * 0.2 : t === 3 ? Math.max(4.5, H - r * 1.9) : Math.max(1.8, H - r * 1.9);   // Lichtraumprofil ueber der Fahrbahn 4,5 m
     const Hh = t === 3 ? Math.max(H, th + 2.5) : H;
@@ -453,6 +455,14 @@ function addTileTrees(grp, a) {
     }
   }
   for (const im of [trunk, leaf, needle]) { im.userData.shared = true; im.computeBoundingSphere(); grp.add(im); }
+  leaf.userData.krone = [nb, nl]; needle.userData.krone = [0, nn]; if (KRONEN.aus) for (const im of [leaf, needle]) im.count = im.userData.krone[0];
+}
+// Ansicht von oben (Nutzer 29.12.): Baumkronen aus, damit sie die Straße nicht verdecken; Stämme und Büsche bleiben
+const KRONEN = { aus: false, alt: [] };
+function kronen(aus) {
+  if (KRONEN.aus === aus) return; KRONEN.aus = aus;
+  for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) if (m.userData.krone) m.count = m.userData.krone[aus ? 0 : 1];
+  for (const m of KRONEN.alt) m.visible = !aus;
 }
 
 let W, COLL;
@@ -872,7 +882,7 @@ function buildTrees() {
     m.compose(v.set(x, 1.5 * k, z), q, s.set(k, k, k)); trunk.setMatrixAt(i, m);
     m.compose(v.set(x, 4.6 * k, z), q, s.set(k, k * 1.15, k)); crown.setMatrixAt(i, m);
   });
-  scene.add(trunk, crown);
+  scene.add(trunk, crown); KRONEN.alt.push(crown); crown.visible = !KRONEN.aus;
 }
 // ------------------------------------------------------------ Hilfen: Geometrien zusammenfuegen (mit Vertexfarben)
 function colored(geo, col) {
@@ -2458,6 +2468,7 @@ canvas.addEventListener('pointermove', e => {
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, e => { if (CAMO.drag && CAMO.drag.id === e.pointerId) CAMO.drag = null; });
 const REV_DELAY = 2.0;    // Nutzer 20.12. 17:24: 2 s (vorher 2,5)
 function updateCam(dt, snap) {
+  COCKPIT.an = false; kronen(camMode === 2 && !START.an && !window.__freeCam);
   if (START.an) { START.kamera(dt); return; }
   if (window.__freeCam) { const [p, l] = window.__freeCam; camera.position.set(...p); camera.lookAt(...l); car.visible = true; return; }
   const upk = keys.KeyW || keys.ArrowUp;
@@ -2471,11 +2482,16 @@ function updateCam(dt, snap) {
   }
   const sr = camRev * camRev * (3 - 2 * camRev), ha = st.h - 0.5 * st.slip + Math.PI * sr + CAMO.yaw, el = CAMO.el;   // v9z15: im Drift halb in Fahrtrichtung
   const fx = -Math.sin(ha), fz = -Math.cos(ha);
+  if (camMode === 1 && !MP.schaut) {   // Fahrersicht mit Innenraum; beim Zuschauen im Mehrspieler ohne, dort ist es ein fremder Wagen
+    COCKPIT.kamera(camera, car, WB.id, st, ha - st.h, -el * 0.7); camPos.copy(camera.position); camera.getWorldDirection(camLook).multiplyScalar(20).add(camPos); car.visible = false; return;
+  }
   let p, l; const kam = car.userData.kam || 1;   // Motorrad: Kamera näher dran
   const cy = st.y, tg = Math.tan(st.pitch) * Math.cos(Math.PI * sr);   // v9t: Kamera folgt der Hoehe und Neigung
   if (camMode === 0) { p = new THREE.Vector3(st.x - fx * 9 * kam, 3.8 * kam + el * 8 + cy - tg * 9 * kam, st.z - fz * 9 * kam); l = new THREE.Vector3(st.x + fx * 6, 1.2 + cy + tg * 6, st.z + fz * 6); }
   else if (camMode === 1) { p = new THREE.Vector3(st.x + fx * 0.1, (car.userData.auge || 1.35) + cy, st.z + fz * 0.1); l = new THREE.Vector3(st.x + fx * 20, 1.2 - el * 14 + cy + tg * 20, st.z + fz * 20); }
-  else { p = new THREE.Vector3(st.x - fx * 18 * kam, 12 * kam + el * 12 + cy, st.z - fz * 18 * kam); l = new THREE.Vector3(st.x + fx * 4, cy, st.z + fz * 4); }
+  else {   // von oben: vorwärts steht der Wagen im unteren Viertel, damit man weiter vorausschaut (Nutzer 29.12.); rückwärts wie bisher
+    const zur = (15 + 3 * sr) * kam, vor = 16 * kam + (4 - 16 * kam) * sr; p = new THREE.Vector3(st.x - fx * zur, (14 - 2 * sr) * kam + el * 12 + cy, st.z - fz * zur); l = new THREE.Vector3(st.x + fx * vor, cy, st.z + fz * vor);
+  }
   if (LEVG.size && camMode !== 1) p.y = Math.max(p.y, surfAt(p.x, p.z, p.y) + 1.6);
   const k = snap || camMode === 1 ? 1 : 1 - Math.exp(-dt * 5);
   camPos.lerp(p, k); camLook.lerp(l, k); camera.position.copy(camPos); camera.lookAt(camLook);
@@ -4728,7 +4744,12 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
+  renderer.render(scene, camera); if (!COCKPIT.an) return;
+  const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
+  COCKPIT.zeichnen({ renderer, camera, scene, car, id: WB.id, st, rpm: p ? Math.max(0, Math.min(1, ENG.rpm / 7000)) : Math.min(1, 0.12 + Math.abs(st.v) / 60), kleid: AUSRUESTER.tracht().kleid, haut: FIGUR.fahrer().skin || SKIN[0], blau: siren && (ph < 70 || (ph > 140 && ph < 210) || (ph > 300 && ph < 370) || (ph > 440 && ph < 510)) });
+}
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4775,7 +4796,7 @@ function loop(t) {
     $('spd').classList.toggle('over', !!lim && !siren && kmh > lim + 5);
   }
   // v9z2: bei offener Karte/Menue steht das Spiel; das letzte Bild bleibt stehen (schont Handy-Akku, Karte reagiert flotter)
-  if (FIGUR.offen ? false : paused ? !loop.frozen : START.zeichnen(t)) renderer.render(scene, camera);   // Startbild: erst wenn die Stadt da ist, auf dem Handy mit halber Bildrate
+  if (FIGUR.offen ? false : paused ? !loop.frozen : START.zeichnen(t)) stadtBild();   // Startbild: erst wenn die Stadt da ist, auf dem Handy mit halber Bildrate
   if (!paused && !loop.frozen && GFX.lite && RES.mode === 'auto' && document.body.classList.contains('playing') && !document.hidden) resTick(rawDt, t);
   loop.frozen = paused;
   requestAnimationFrame(loop);
