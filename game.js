@@ -6,6 +6,7 @@ import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
+import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { MENGE, VORRAT, figAus } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
@@ -393,6 +394,8 @@ async function loadTile(key, i, j) {
   MUSEUM.bau(grp, key);
   LUECKEN.bau(grp, key, MATS);
   HALT.bau(grp, key);
+  await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
+  RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, LUECKEN.baeume(key, Array.isArray(d) ? d : d.t)); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
@@ -1383,7 +1386,7 @@ function pigeonBoden(f, R = 6) {   // Dreiecke um den Schwarm aus der geladenen 
   const bm = (im, r) => { const M = im.instanceMatrix.array; for (let k = 0; k < im.count * 16; k += 16) { const q = r(M, k); if (q && Math.abs(M[k + 12] - f.x) < R + q && Math.abs(M[k + 14] - f.z) < R + q) f.hin.push([M[k + 12], M[k + 14], q]); } };
   for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) {
     if (m.geometry === TREE.trunk) bm(m, () => 0.6); else if (m.geometry === TREE.leaf) bm(m, (M, k) => M[k + 13] - M[k + 5] < 0.6 ? M[k] * 1.05 + 0.2 : 0);   // Stamm; Busch oder tiefe Krone
-    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
+    if (m.isInstancedMesh || !m.geometry || !m.geometry.index || !(m.material === MATS[0] || m.userData.rasen || m.material === MATS[2] || m.material === MATS[3] || m.material === MATS[4])) continue;
     const bs = m.geometry.boundingSphere; if (bs && Math.hypot(bs.center.x - f.x, bs.center.z - f.z) > bs.radius + R) continue;
     const P = m.geometry.attributes.position.array, I = m.geometry.index.array, C = m.geometry.attributes.color.array;
     const U = pigeonBloecke(m.geometry, P, I);
