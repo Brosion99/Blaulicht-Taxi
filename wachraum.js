@@ -261,7 +261,7 @@ export const WR = {
         const n = Math.floor(T / 5.5) % this.nadeln.length, [nx, ny] = this.nadeln[n], c = T % 5.5, zx = nx - 0.17; if (!redet && Math.abs(p.x - zx) > 0.03) { const r = Math.sign(zx - p.x); p.x += r * Math.min(Math.abs(zx - p.x), dt * 0.7); will = r > 0 ? -PI / 2 : PI / 2; gang = 1; p.ho = p.h; } else { p.ho = p.h0; if (!redet && frei) { if (c > 1.2 && c < 4.6) { Z[1].copy(welt(nx + Math.sin(p.ph * 6) * 0.03, ny - 0.02 + Math.cos(p.ph * 6) * 0.03, -6.8)); kopf[0] = (ny - 1.32) * 0.8; } else Z[1].set(0.2, 1.15, -0.28); } }
         p.nach = () => { const q = p.req[0]; u.hand[1].getWorldPosition(q.position); q.rotation.set(0, p.h, 0); }; break; }
       case 8: {   // Ausrüster: streicht die gefalteten Polos glatt
-        if (!redet) { const q = Math.sin(p.ph * 1.6); Z[0].copy(welt(3.87, 1.29, 9.62 + q * 0.07)); Z[1].copy(welt(3.87, 1.29, 9.8 + q * 0.07)); kopf[0] = -0.3; } break; }
+        if (!redet) { const q = Math.sin(p.ph * 1.6); Z[0].copy(welt(8.97 + q * 0.07, 1.29, 9.73)); Z[1].copy(welt(9.15 + q * 0.07, 1.29, 9.73)); kopf[0] = -0.3; } break; }
       case 7: {   // Autohändler: poliert das Modellauto auf dem Tresen
         if (!redet) { Z[1].copy(welt(-7.45 + Math.cos(p.ph * 4) * 0.03, 1.2, 5.55 + Math.sin(p.ph * 4) * 0.06)); Z[0].copy(welt(-7.5, 1.12, 5.35)); kopf[0] = -0.25; } break; }
     }
@@ -340,7 +340,7 @@ export const WR = {
   }
 };
 // Plätze: Malin, Richard, Julia, Ron, Maik, Ceyda und der Kollege am Laptop (Reihenfolge wie LEUTE), zuletzt der Autohändler hinter dem Tresen
-const ORTE = [{ x: -4.14, z: -3.17, h0: PI / 2 }, { x: 11.35, z: 3.0, h0: 0 }, { x: 7.2, z: -5.62, h0: PI }, { x: -8.75, z: -1.32, h0: 0, akt: 'sitz' }, { x: 6.6, z: 3.2, h0: 0 }, { x: -7.3, z: -6.36, h0: 0 }, { x: -1.88, z: -3.2, h0: PI / 2, akt: 'sitz' }, { x: -7.9, z: 5.45, h0: -PI / 2 }, { x: 3.35, z: 9.5, h0: -PI / 2 }];   // Platz 8: Ausrüster hinter dem Tresen in der Umkleide
+const ORTE = [{ x: -4.14, z: -3.17, h0: PI / 2 }, { x: 11.35, z: 3.0, h0: 0 }, { x: 7.2, z: -5.62, h0: PI }, { x: -8.75, z: -1.32, h0: 0, akt: 'sitz' }, { x: 6.6, z: 3.2, h0: 0 }, { x: -7.3, z: -6.36, h0: 0 }, { x: -1.88, z: -3.2, h0: PI / 2, akt: 'sitz' }, { x: -7.9, z: 5.45, h0: -PI / 2 }, { x: 8.85, z: 10.25, h0: 0 }];   // Platz 8: Ausrüster hinter dem Tresen in der Umkleide
 function tafel(w, h, f, fein = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4 * fein; return t; }
 function neu(m, f) { const t = m.material.map, c = t.image; f(c.getContext('2d'), c.width, c.height); t.needsUpdate = true; }
 function schrift(c, s, x, y, px, col, al = 'center') { c.font = `700 ${px}px "Barlow Condensed", Arial, sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, x, y); }
