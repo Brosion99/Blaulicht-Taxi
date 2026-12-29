@@ -17,6 +17,7 @@ import { GRUPPE, LEUTE } from './kollegen.js'; // Dienstgruppen der Special Koll
 import { SZ } from './szenen.js';           // Zufallsszenen am Straßenrand (Nutzer 29.12.)
 import { SELTEN, LISTE as SELTENE, TRANSPORT2 } from './einsaetze.js'; // seltene Einsätze und Entfernung „Zufall“ (Nutzer 29.12.)
 import { PICASSO } from './picasso.js';   // Mosaik im Pflaster (Nutzer 29.12.)
+import { SCHILDER } from './schilder.js';   // Schilder bündig an der Wand (Nutzer 29.12.)
 import { FRIESENRING } from './friesenring.js';   // Polizeipräsidium nach Fotos (Nutzer 29.12.)
 import { bauModelle, variante } from './npcautos.js';   // NPC-Autos nach echten Modellen (Nutzer 29.12.)
 import { LERNPC } from './lernpc.js'; // Straßennamen lernen am PC im Wachraum (Nutzer 29.12.)
@@ -1644,15 +1645,15 @@ function updateShopSigns(px, pz) {
   near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, 70);
   while (SHOPSIGN.pool.length < near.length) { const m = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ side: THREE.FrontSide, emissive: '#ffffff', emissiveIntensity: 0.55 })); scene.add(m); SHOPSIGN.pool.push(m); }
   SHOPSIGN.pool.forEach((m, i) => {
-    const e = near[i]; m.visible = !!e; if (!e) return; const [x, z, h, name, cat, w, y] = e[1];
-    if (m.userData.key !== name + x) { m.material.map = m.material.emissiveMap = shopTexFor(name, cat, w); m.material.needsUpdate = true; m.userData.key = name + x; }
-    m.position.set(x, y, z); m.rotation.set(0, h, 0); m.scale.set(w, 0.55, 1);
+    const e = near[i], p = e && SCHILDER.laden(e[1]); m.visible = !!p; if (!p) return; const [x, , , name, cat] = e[1];   // p: [x, y, z, Drehung, Breite, Höhe] an der Wand
+    if (m.userData.key !== name + x) { m.material.map = m.material.emissiveMap = shopTexFor(name, cat, p[4] * 0.55 / p[5]); m.material.needsUpdate = true; m.userData.key = name + x; }
+    m.position.set(p[0], p[1], p[2]); m.rotation.set(0, p[3], 0); m.scale.set(p[4], p[5], 1);
   });
 }
 
 // v9o: Hausnummernschilder an der Fassade. Lage = amtliche Adresse (LoD2-Gebaeude, sonst OSM), Punkt an der Fassade zur Strasse;
-// Schild zeigt zur naechstgelegenen Achse der Adressstrasse. Nur die naechsten 36 im Umkreis von 55 m, Pool mit eigenen Canvas.
-const HNR = { pool: [], byKey: new Map(), place: new Map(), si: null, geo: new THREE.PlaneGeometry(0.56, 0.42) };
+// der Platz an der Wand kommt aus schilder.js. Nur die naechsten 36 im Umkreis von 55 m, Pool mit eigenen Canvas.
+const HNR = { pool: [], byKey: new Map(), si: null, geo: new THREE.PlaneGeometry(0.56, 0.42) };
 function hnrDraw(m, nr) {
   const c = m.userData.cv, g = c.getContext('2d');
   g.fillStyle = '#1d3f8f'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#f4f6f8'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 82);
@@ -1660,22 +1661,14 @@ function hnrDraw(m, nr) {
   while (g.measureText(nr).width > 100 && fs > 24) { fs -= 4; g.font = `bold ${fs}px sans-serif`; }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nr, 64, 51); m.material.map.needsUpdate = true;
 }
-function hnrPlace(name, nr, x, z) {
-  const key = name + '|' + nr; let p = HNR.place.get(key); if (p) return p;
+function hnrStrasse(name, x, z) {   // naechster Punkt auf der Achse der Adressstrasse
   if (!HNR.si) { HNR.si = new Map(); W.streets.forEach((s, i) => { const l = HNR.si.get(s.n); if (l) l.push(i); else HNR.si.set(s.n, [i]); }); }
-  let bq = null, bd = 1e18;
-  for (const si of HNR.si.get(name) || []) { const q = nearestOnStreet(si, x, z), d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; bq = q; } }
-  p = null;
-  if (bq && bd >= 1) {   // Schild flach an die naechste Gebaeudewand (Adresspunkt liegt 1 m vor der Fassade); ohne Wand in 2,5 m kein Schild
-    const w = nearestWall(x, z, 2.5);
-    if (w) {
-      let nx = -w[3], nz = w[2]; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
-      if (nx * (bq[0] - w[0]) + nz * (bq[1] - w[1]) < 0) { nx = -nx; nz = -nz; }
-      p = [w[0] + nx * 0.06, w[1] + nz * 0.06, Math.atan2(nx, nz)];
-    }
-  }
-  HNR.place.set(key, p); return p;
+  let bq = null, bd = 1e18; for (const si of HNR.si.get(name) || []) { const q = nearestOnStreet(si, x, z), d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; bq = q; } } return bd >= 1 ? bq : null;
 }
+function hnrNachbarn(name, x, z) {
+  const L = [], a = Math.floor(x / 50), b = Math.floor(z / 50); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const e of addrGrid.get(i * 100000 + j) || []) if (e[0] === name && Math.abs(e[2] - x) + Math.abs(e[3] - z) < 70) L.push([e[1], e[2], e[3]]); return L;
+}
+SCHILDER.init({ tiles, MATS, W: () => W, ort: () => [st.x, st.z], strasse: hnrStrasse, nummern: hnrNachbarn });
 function nearestWall(x, z, R) {   // naechster Punkt auf einer Gebaeudekante (Kollisionsraster) im Umkreis R
   let best = null, bd = R * R; const a0 = Math.floor((x - R) / CELL), a1 = Math.floor((x + R) / CELL), b0 = Math.floor((z - R) / CELL), b1 = Math.floor((z + R) / CELL);
   for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
@@ -1695,7 +1688,7 @@ function updateHouseNumbers(px, pz) {
   }
   near.sort((u, v) => u[0] - v[0]);
   const want = new Map();
-  for (const [, e] of near) { if (want.size >= 36) break; const p = hnrPlace(e[0], e[1], e[2], e[3]); if (p) want.set(e[0] + '|' + e[1], [e[1], p]); }
+  for (const [, e] of near) { if (want.size >= 36) break; const p = SCHILDER.nummer(e[0], e[1], e[2], e[3]); if (p) want.set(e[0] + '|' + e[1], [e[1], p]); }
   for (const [k, m] of HNR.byKey) if (!want.has(k)) { m.visible = false; m.userData.key = null; HNR.byKey.delete(k); }
   for (const [k, [nr, p]] of want) {
     if (HNR.byKey.has(k)) continue;
@@ -1704,7 +1697,7 @@ function updateHouseNumbers(px, pz) {
       const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
       m = new THREE.Mesh(HNR.geo, new THREE.MeshBasicMaterial({ map: tx })); m.userData.cv = cv; scene.add(m); HNR.pool.push(m);
     }
-    m.userData.key = k; HNR.byKey.set(k, m); hnrDraw(m, nr); m.position.set(p[0], 2.5, p[1]); m.rotation.set(0, p[2], 0); m.visible = true;
+    m.userData.key = k; HNR.byKey.set(k, m); hnrDraw(m, nr); m.position.set(p[0], p[1], p[2]); m.rotation.set(0, p[3], 0); m.scale.set(p[4] / 0.56, p[5] / 0.42, 1); m.visible = true;
   }
 }
 
@@ -4824,7 +4817,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function loop(t) {
   const rawDt = (t - last) / 1000;
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; NOW = MP.on ? MP.uhr() : t;
@@ -4851,6 +4844,7 @@ function loop(t) {
   updateSignals(NOW);
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
   if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); updatePigeons(dt, st.x, st.z); SZ.bild(dt, st.x, st.z); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
+  if (SCHILDER.schritt(GFX.lite ? 1.5 : 2.5)) shopT = Math.min(shopT, 0.1), hnrT = Math.min(hnrT, 0.1);
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -4973,6 +4967,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   FRIESENRING.start(W, COLL);
   PICASSO.start(W);
   MUSEUM.start(W, COLL);
+  SCHILDER.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(await r.json()); } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
