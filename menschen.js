@@ -7,7 +7,7 @@ const zahl = c => c && c.isColor ? c.getHex() : new THREE.Color(c || 0).getHex()
 function streuung(...l) { let h = 2166136261; for (const x of l) h = Math.imul(h ^ x, 16777619); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 12; return n => { h = Math.imul(h ^ (h >>> 13), 0x297a2d39); h ^= h >>> 16; return (h >>> 0) % n; }; }
 
 // ---------------------------------------------------------- Aussehen. Es folgt nur aus den Farben: im Mehrspieler sehen alle dieselben Leute, und das Fahndungsfoto passt zur Person
-const KURZ = [2, 2, 3, 3, 19, 20, 21, 22, 24, 25, 0], KURZ_F = [31, 10, 33, 24], LANG = [29, 23], LANG_F = [11, 11, 12, 14, 16, 16, 29, 30, 32, 38], LIPPENROT = ['#a8433f', '#b3122b', '#c4707a'];
+const KURZ = [2, 40, 3, 3, 19, 42, 21, 44, 24, 25, 0], KURZ_F = [31, 10, 33, 24], LANG = [29, 23], LANG_F = [11, 11, 12, 14, 16, 16, 29, 30, 32, 38], LIPPENROT = ['#a8433f', '#b3122b', '#c4707a'];
 const TYPEN = [...new Set([...KURZ, ...KURZ_F, ...LANG, ...LANG_F])], KAPPE = { kapuze: 1, cap: 1, muetze: 1 };
 export const LIPP = LIPPENROT;
 export function aussehen(p) {   // { g, hs, lippen, schnurr }; hs auch 'k'/'l' = kurzes oder langes Haar unter einer Kopfbedeckung
@@ -16,7 +16,7 @@ export function aussehen(p) {   // { g, hs, lippen, schnurr }; hs auch 'k'/'l' =
 }
 export function figAus(o) {   // Angaben von makeFigure (skin, hair, hs, beard, glasses, lips) in eine Figur übersetzen
   if (o.fig) return o; const z = streuung(zahl(o.top), zahl(o.pants), zahl(o.skin), zahl(o.hair)), w = l => l[z(l.length)], frau = !['short'].includes(o.hs) && (o.hs ? true : z(2) === 1) && !o.beard, polizei = o.officer;
-  const hs = { bun: 10, tail: 11, curly: 18, straight: 16, short: w([2, 2, 3, 21, 24, 25, 19]) }[o.hs] ?? (frau ? w([10, 11, 12, 14, 16, 29, 30, 31]) : w([2, 3, 19, 21, 22, 24, 25]));
+  const hs = { bun: 10, tail: 11, curly: 18, straight: 16, short: w([2, 40, 3, 21, 24, 25, 19, 41, 46, 50]) }[o.hs] ?? (frau ? w([10, 11, 12, 14, 16, 29, 30, 31, 54, 57]) : w([2, 3, 19, 21, 22, 24, 25, 40, 42, 44, 45]));
   const fig = { ...VORGABE, g: frau ? 1 : 0, cm: o.sc ? 176 : Math.round((frau ? 168 : 180) + z(13) - 6), st: o.sc ? 0 : z(71) - 30, mu: polizei ? 20 + z(50) : z(40), form: z(4), brauen: frau ? w([0, 1, 2]) : w([1, 1, 3]), hs, hautC: o.skin, haarC: o.hair, bartC: o.bc || o.hair,
     bart: { full: 9, light: 11, stubble: 1 }[o.beard] || 0, brille: o.glasses ? 2 : 0, lippen: o.lips ? 1 : frau && !polizei && z(3) === 0 ? 1 : 0, lippC: o.lips || LIPPENROT[z(3)], ...o.aus };
   const { beard, glasses, lips, ...rest } = o; if (o.officer && o.cap !== false) rest.muetze = true; return { ...rest, fig };
