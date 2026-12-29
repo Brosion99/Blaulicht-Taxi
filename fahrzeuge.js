@@ -695,17 +695,17 @@ export const neigung = (v, dreh) => Math.max(-0.62, Math.min(0.62, 0.85 * Math.a
 
 // ---------------------------------------------------------- Liste: Reihenfolge nur hinten ergänzen (Spielstand-Code und Mehrspieler nutzen die Nummer)
 // hl/hb = halbe Länge/Breite für Stöße, balken = Mitte des Lichtbalkens [Höhe, z] für den Schein der Mitspieler
-// leuchte = Größe, Abstand und seitliche Lage des Scheins, falls anders als beim Lichtbalken; plaetze = Kollegen, die mitfahren, vmax = Höchsttempo in km/h (Nutzer 28.12.)
+// leuchte = Größe, Abstand und seitliche Lage des Scheins, falls anders als beim Lichtbalken; plaetze = Kollegen, die mitfahren, vmax = Höchsttempo in km/h (Nutzer 28.12. und 29.12.)
 // Motorrad halb so teuer wie der S-Max; BMW etwa 30, Audi 40, Porsche und Zivilfahrzeug 50 Einsätze (Nutzer 28.12.)
 // Preise (Nutzer 27.12.): so viele Punkte bringen etwa 20 bzw. 40 Einsätze samt Abholungen. Nachgerechnet mit der Wertung des Spiels an 450
 // zufälligen Zielen: je Einsatz rund 190 Punkte bei gemütlicher Fahrt (37 km/h im Schnitt) und 250 bis 300 bei zügiger (45 km/h).
 export const ZAHLWORT = { 1: 'einen', 2: 'zwei', 4: 'vier', 6: 'sechs' };
 export const WAGEN = [
-  { id: 'vito', name: 'Mercedes Vito', preis: 0, vmax: 160, plaetze: 4, hl: 2.57, hb: 0.97, balken: [2.035, 0.02] },
-  { id: 'smax', name: 'Ford S-Max', preis: 5000, vmax: 170, plaetze: 2, bau: sMax, hl: 2.40, hb: 0.945, balken: [1.745, 0.16] },
+  { id: 'vito', name: 'Mercedes Vito', preis: 0, vmax: 150, plaetze: 4, hl: 2.57, hb: 0.97, balken: [2.035, 0.02] },
+  { id: 'smax', name: 'Ford S-Max', preis: 5000, vmax: 160, plaetze: 4, bau: sMax, hl: 2.40, hb: 0.945, balken: [1.745, 0.16] },
   { id: 'tourneo', name: 'Ford Tourneo', preis: 10000, vmax: 150, plaetze: 6, bau: tourneo, hl: 2.52, hb: 1.01, balken: [2.04, 0.10] },
   { id: 'motorrad', name: 'Polizeimotorrad', artikel: 'das', preis: 2500, vmax: 180, bau: motorrad, hl: 0.96, hb: 0.41, balken: [1.075, -0.544], leuchte: [0.22, 0.96, 0.18, 0.759], plaetze: 1 },
-  { id: 'bmw', name: 'BMW 3er', preis: 7500, vmax: 180, plaetze: 2, bau: bmw, hl: 2.31, hb: 0.905, balken: [1.55, 0.36] },
+  { id: 'bmw', name: 'BMW 3er', preis: 7500, vmax: 170, plaetze: 4, bau: bmw, hl: 2.31, hb: 0.905, balken: [1.55, 0.36] },
   { id: 'audi', name: 'Audi Q4', preis: 10000, vmax: 180, plaetze: 4, bau: audi, hl: 2.29, hb: 0.932, balken: [1.69, 0.37] },
   { id: 'porsche', name: 'Porsche 911', preis: 12500, vmax: 200, plaetze: 2, bau: porsche, hl: 2.26, hb: 0.925, balken: [1.352, 0.34], leuchte: [0.75, 0.6, 0.6, 0.56] },
   { id: 'zivil', name: 'Zivilfahrzeug', artikel: 'das', info: 'BMW ohne Beklebung', preis: 12500, vmax: 180, plaetze: 2, bau: zivil, hl: 2.365, hb: 0.934, balken: [1.52, 0.13], leuchte: [0.2, 1.2, 0.4, 0.04, -0.30] }
