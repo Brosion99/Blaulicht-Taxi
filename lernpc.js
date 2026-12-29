@@ -19,17 +19,23 @@ function abstand(a, b, max = 4) {   // Tippfehler zählen: einfügen, weglassen,
   for (let i = 1; i <= a.length; i++) { const c = [i]; let m = i; for (let j = 1; j <= b.length; j++) { let q = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); if (v && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) q = Math.min(q, v[j - 2] + 1); c[j] = q; if (q < m) m = q; } if (m > max) return max + 1; v = p; p = c; }
   return p[b.length];
 }
-const erlaubt = g => { const n = stamm(g).length; return n < 4 ? 0 : n < 8 ? 1 : n < 13 ? 2 : 3; };   // wie viele Tippfehler „fast richtig“ sind
+const erlaubt = g => { const n = stamm(g).length; return n < 4 ? 0 : n < 7 ? 1 : n < 11 ? 2 : 3; };   // wie viele Tippfehler im eigentlichen Namen „fast richtig“ sind
+const platt = g => g.replace(/([aou])e/g, '$1');   // ü als u getippt oder ein e zu viel: kein Fehler
+function naehe(e, g) {   // Abstand der Eingabe zum Namen; Vertipper in der Endung (Strase, Wge) zählen kaum, damit sie dem Namen keinen Spielraum nehmen
+  if (e === g) return 0; if (Math.abs(e.length - g.length) > 5) return 9; let d = Math.min(abstand(e, g), abstand(platt(e), platt(g)) + 0.25); const m = g.match(ENDUNG); if (!m || m.index < 2) return d;
+  const E = m[0], s = platt(g.slice(0, m.index)); for (let n = Math.max(1, E.length - 2); n <= E.length + 2 && n < e.length; n++) { const q = abstand(e.slice(-n), E, 2); if (q <= (E.length > 5 ? 2 : 1)) d = Math.min(d, abstand(platt(e.slice(0, -n)), s) + 0.25 + q * 0.2); } return d;
+}
+const passtZu = (d, g) => Math.floor(d) <= erlaubt(g);
 
 export const LERNPC = {
   offen: false, X: null, S: null, F: new Set(), B: new Set(), K: new Set(), W: new Map(), z: 0, beste: 0, wege: 0, art: '', zuende: null,   // F gefunden, B benannt, K je gewusst, W Fehlerkartei: Name -> [Stufe, fällig bei Frage z]; beste = je gewusste Straßen, wege = Wege ohne Tipp
-  wahlen: { gebiet: '', haupt: true, laenge: 0 }, v: { x: 0, z: 0, sc: 0.1 },
+  wahlen: { teile: null, haupt: true, laenge: 0 }, v: { x: 0, z: 0, sc: 0.1 },
   init(X) { this.X = X; let g = null; try { g = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } if (g && typeof g === 'object') this.lesen(g); },   // X: { welt(), gebiete(), ton() } aus game.js
   // ---------------------------------------------------------- Speichern
   lesen(g) {
     const l = q => Array.isArray(q) ? q.filter(n => typeof n === 'string') : [], n = q => Number.isFinite(q) && q > 0 ? Math.floor(q) : 0; this.F = new Set(l(g.F)); this.B = new Set(l(g.B)); this.K = new Set([...l(g.K), ...this.F, ...this.B]);
     this.W = new Map((Array.isArray(g.W) ? g.W : []).filter(q => Array.isArray(q) && typeof q[0] === 'string').map(q => [q[0], [klemm(n(q[1]), 0, 2), n(q[2])]])); this.z = n(g.z); this.beste = Math.max(n(g.beste), this.K.size); this.wege = n(g.wege); this.neu = Array.isArray(g.neu) ? g.neu : null;
-    if (g.wahlen && typeof g.wahlen === 'object') this.wahlen = { gebiet: String(g.wahlen.gebiet || ''), haupt: g.wahlen.haupt !== false, laenge: klemm(n(g.wahlen.laenge), 0, 2) };
+    if (g.wahlen && typeof g.wahlen === 'object') this.wahlen = { teile: Array.isArray(g.wahlen.teile) && g.wahlen.teile.length ? l(g.wahlen.teile) : null, haupt: g.wahlen.haupt !== false, laenge: klemm(n(g.wahlen.laenge), 0, 2) };
   },
   stand() { return { F: [...this.F], B: [...this.B], K: [...this.K].filter(n => !this.F.has(n) && !this.B.has(n)), W: [...this.W].map(([n, q]) => [n, ...q]), z: this.z, beste: this.beste, wege: this.wege, neu: this.neu || undefined, wahlen: this.wahlen }; },
   sichern() { if (DEBUG.an) return; try { localStorage.setItem(KEY, JSON.stringify(this.stand())); } catch (e) { } },
@@ -89,16 +95,25 @@ export const LERNPC = {
   nachbarn(s) { const r = new Set(); for (const c of this.stueck.get(s.i) || []) for (const b of this.st[c].zu) if (this.st[b].s !== s) r.add(this.st[b].s); return [...r]; },
 
   // ---------------------------------------------------------- Auswahl
-  imGebiet(s) { const g = this.wahlen.gebiet; if (!g) return true; const G = this.X.gebiete(); return s.orte.some(o => g[0] === 'B' ? G.b[G.p[G.l[o].p][1]] === g.slice(2) : G.l[o].n === g.slice(2)); },
-  menge() { return this.S.filter(s => s.art >= (this.wahlen.haupt ? 2 : 1) && this.imGebiet(s)); },
-  gebietName() { return this.wahlen.gebiet ? this.wahlen.gebiet.slice(2).replace(/^Münster-/, 'Bezirk ') : 'ganz Münster'; },
+  // gewählte Stadtteile: ohne eigene Auswahl gilt die des Spiels (Einsätze); sind alle gewählt, zählen auch Straßen außerhalb
+  teile() { const G = this.X.gebiete(), w = this.wahlen.teile, on = w ? new Set(G.l.filter(L => L.use && w.includes(L.n)).map(L => L.i)) : new Set(G.on); return on.size ? on : new Set(G.on); },
+  alleTeile() { return this.X.gebiete().l.filter(L => L.use).length; },
+  imGebiet(s, on) { return on.size >= this.alleTeile() || s.orte.some(o => on.has(o)); },
+  menge() { const on = this.teile(); return this.S.filter(s => s.art >= (this.wahlen.haupt ? 2 : 1) && this.imGebiet(s, on)); },
+  gebietName() { const n = this.teile().size, a = this.alleTeile(); return n >= a ? `alle (${a})` : `${n} von ${a} gewählt`; },
+  waehlen() {   // dieselbe Ansicht wie für die Einsätze (game.js openDistMenu), mit eigener Auswahl
+    const G = this.X.gebiete(), on = this.teile(), m = this.wahlen.haupt ? 2 : 1, je = new Map(); for (const s of this.S) if (s.art >= m) for (const o of s.orte) { const q = je.get(o) || [0, 0]; q[0]++; if (this.K.has(s.n)) q[1]++; je.set(o, q); }
+    this.X.teile({ on, info: L => { const [n, k] = je.get(L.i) || [0, 0]; return k ? ` ${k} von ${n} Straßen gewusst` : ` ${anz(n, 'Straße', 'Straßen')}`; }, zu: () => {
+      const gleich = on.size === G.on.size && [...on].every(i => G.on.has(i)); this.wahlen.teile = gleich ? null : G.l.filter(L => on.has(L.i)).map(L => L.n); this.sichern(); this.start(); this.heim.querySelector('.lgeb').focus(); } });
+  },
   kasten(l) { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of l) { b[0] = Math.min(b[0], s.hb[0]); b[1] = Math.min(b[1], s.hb[1]); b[2] = Math.max(b[2], s.hb[2]); b[3] = Math.max(b[3], s.hb[3]); } return b; },
   // Eingabe mit einer Straße vergleichen: genau, fast (Tippfehler), endung (nur Straße/Weg/Platz falsch oder vergessen), falsch (andere = gemeinte Straße, falls es sie gibt)
   vergleich(text, s) {
-    const e = glatt(text); if (e === s.g) return { art: 'genau' }; const d = abstand(e, s.g); let andere = null, ad = 9; for (const t of this.S) { if (t === s || !this.nennbar(t)) continue; const q = abstand(e, t.g, Math.min(ad - 1, erlaubt(t.g))); if (q < ad && q <= erlaubt(t.g)) { ad = q; andere = t; } }
-    if (d <= erlaubt(s.g) && d <= ad) return { art: 'fast' }; if (andere && !ad) return { art: 'falsch', andere }; const a = stamm(e), b = stamm(s.g); if (b !== s.g && abstand(a, b) <= Math.min(1, erlaubt(s.g))) return { art: 'endung', fehlt: a === e }; return { art: 'falsch', andere };
+    const e = glatt(text); if (e === s.g) return { art: 'genau' }; const d = naehe(e, s.g); let andere = null, ad = 9; for (const t of this.S) { if (t === s || !this.nennbar(t)) continue; const q = naehe(e, t.g); if (q < ad && passtZu(q, t.g)) { ad = q; andere = t; } }
+    if (passtZu(d, s.g) && ad > 0) return { art: 'fast' };   // nur wer eine andere Straße genau richtig schreibt, meint auch diese
+    if (andere && !ad) return { art: 'falsch', andere }; const a = stamm(e), b = stamm(s.g); if (b !== s.g && abstand(a, b) <= Math.min(1, erlaubt(s.g))) return { art: 'endung', fehlt: a === e }; return { art: 'falsch', andere };
   },
-  suche(text) { const e = glatt(text); if (!e) return []; let l = [], m = 9; for (const s of this.S) { if (!this.nennbar(s)) continue; const d = abstand(e, s.g, Math.min(m, erlaubt(s.g))); if (d > erlaubt(s.g) || d > m) continue; if (d < m) { m = d; l = []; } l.push([s, d]); } return l; },   // beim Weg: welche Straßen können gemeint sein?
+  suche(text) { const e = glatt(text); if (!e) return []; let l = [], m = 9; for (const s of this.S) { if (!this.nennbar(s)) continue; const d = naehe(e, s.g); if (!passtZu(d, s.g) || d > m) continue; if (d < m) { m = d; l = []; } l.push([s, d]); } return l; },   // beim Weg: welche Straßen können gemeint sein?
 
   // ---------------------------------------------------------- Oberfläche
   oeffnen() {
@@ -116,8 +131,8 @@ export const LERNPC = {
     z.append(zk('+', 'Näher heran', () => this.zoom(1.6)), zk('−', 'Weiter weg', () => this.zoom(1 / 1.6)), zk('⤢', 'Ganzes Gebiet zeigen', () => this.ganz())); m.append(c, this.meld, this.kette, z); s.append(k, m); u.append(h, s); document.body.append(u);
     for (const a of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart', 'touchmove']) u.addEventListener(a, e => e.stopPropagation(), { passive: true });
     u.addEventListener('click', e => { if (performance.now() - this.seit < 450) { e.stopPropagation(); e.preventDefault(); } }, true);   // Handy: der Fingertipp, der den PC öffnet, soll hier nichts auslösen
-    this.taste = e => { if (!this.offen) return; e.stopImmediatePropagation(); if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); if (this.art) this.start(); else this.schliessen(); }
-      if (e.code === 'Tab') { const l = [...u.querySelectorAll('button,input,select')].filter(q => q.offsetParent && !q.disabled), n = l.indexOf(document.activeElement); e.preventDefault(); if (l.length) l[(n < 0 ? 0 : n + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); } };
+    this.taste = e => { if (!this.offen) return; e.stopImmediatePropagation(); const dm = document.getElementById('dmenu'), dan = dm.style.display === 'flex'; if (dan && e.code === 'Escape') { e.preventDefault(); const k = document.getElementById('dok'); if (!k.disabled && !e.repeat) k.click(); return; } if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); if (this.art) this.start(); else this.schliessen(); }
+      if (e.code === 'Tab') { const l = [...(dan ? dm : u).querySelectorAll('button,input')].filter(q => q.offsetParent && !q.disabled), n = l.indexOf(document.activeElement); e.preventDefault(); if (l.length) l[(n < 0 ? 0 : n + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); } };
     this.zeiger(c); const p = () => this.passen(); addEventListener('resize', p); if (window.visualViewport) { visualViewport.addEventListener('resize', p); visualViewport.addEventListener('scroll', p); }
     if (window.ResizeObserver) new ResizeObserver(() => this.malen()).observe(m);
   },
@@ -133,18 +148,16 @@ export const LERNPC = {
 
   // ---------------------------------------------------------- Startseite
   start() {
-    clearTimeout(this.weiterT); this.art = ''; this.eingabe(false); this.heim.style.display = ''; this.spiel.style.display = 'none'; const h = this.heim, G = this.X.gebiete(), w = this.wahlen; h.textContent = '';
+    clearTimeout(this.weiterT); this.art = ''; this.eingabe(false); this.heim.style.display = ''; this.spiel.style.display = 'none'; const h = this.heim, w = this.wahlen; h.textContent = '';
     const kopf = el('div', 'lhk'); kopf.append(el('h2', '', 'Straßennamen lernen'), this.knopf('Aufstehen', 'lgelb', () => this.schliessen())); h.append(kopf);
-    if (w.gebiet && !this.S.some(s => this.imGebiet(s))) w.gebiet = '';
-    const o = el('div', 'lopt'), g = el('select'), feld = (t, x) => { const l = el('label', 'lfeld'); l.append(el('span', '', t), x); return l; }; g.append(new Option('Ganz Münster', ''));
-    G.b.forEach((b, bi) => { const l = G.l.filter(L => L.use && G.p[L.p][1] === bi); if (!l.length) return; const q = el('optgroup'); q.label = b.replace(/^Münster-/, 'Bezirk '); q.append(new Option(`${q.label} (gesamt)`, 'B:' + b)); for (const L of l) q.append(new Option(L.n, 'L:' + L.n)); g.append(q); });
-    g.value = w.gebiet; g.onchange = () => { w.gebiet = g.value; this.sichern(); this.start(); this.heim.querySelector('select').focus(); }; o.append(feld('Gebiet', g));
+    const o = el('div', 'lopt'), ge = el('div', 'lfeld'); ge.append(el('span', '', 'Gebiet'), this.knopf(`Stadtteile: ${this.gebietName()}`, 'lgeb', () => this.waehlen())); o.append(ge);
     const um = el('div', 'lseg'); for (const [t, x] of [['Haupt- und bekannte Straßen', true], ['Alle Straßen', false]]) { const b = this.knopf(t, '', () => { w.haupt = x; this.sichern(); this.start(); }); b.setAttribute('aria-pressed', w.haupt === x); um.append(b); } const uf = el('div', 'lfeld'); uf.append(el('span', '', 'Umfang'), um); o.append(uf); h.append(o);
     const M = this.menge(), n = M.length, f = M.filter(s => this.F.has(s.n)).length, b = M.filter(s => this.B.has(s.n)).length, kn = el('div', 'lkarten'), offen = [...this.W.keys()].filter(q => this.nach.has(q)).length;
     const karte = (art, t, x, st, anteil, aus) => { const q = el('button', 'lk'); q.type = 'button'; q.dataset.art = art; q.disabled = !!aus; q.append(el('b', '', t), el('p', '', x), el('span', '', st)); if (anteil !== null) { const r = el('i'), a = el('i'); a.style.width = anteil * 100 + '%'; r.append(a); q.append(r); } q.onclick = () => this.los(art); return q; };
     kn.append(karte('f', 'Straße finden', '„Wo ist die Straße?“ Klicke sie auf der Karte an.', `${f} von ${n} gefunden`, n ? f / n : 0, !n), karte('b', 'Straße benennen', 'Klicke eine Straße an und tippe ihren Namen ein.', `${b} von ${n} benannt`, n ? b / n : 0, !n),
       karte('w', 'Fehler wiederholen', 'Falsch genannte Straßen kommen wieder, bis sie dreimal sitzen.', offen ? `${anz(offen, 'Straße', 'Straßen')} offen` : 'Keine offenen Fehler', null, !offen), karte('r', 'Weg beschreiben', 'Nenne die Straßen von X nach Y, bis beide verbunden sind.', `${anz(this.wege, 'Weg', 'Wege')} ohne Tipp geschafft`, null, n < 4)); h.append(kn);
-    const l = el('div', 'lfeld lwl'), seg = el('div', 'lseg'); LAENGEN.forEach(([t, a, z], i) => { const q = this.knopf(`${t} (${a} bis ${z})`, '', () => { w.laenge = i; this.sichern(); this.start(); }); q.setAttribute('aria-pressed', w.laenge === i); seg.append(q); }); l.append(el('span', '', 'Straßen zwischen X und Y'), seg); h.append(l);
+    const wk = kn.lastChild, wr = el('div', 'lkw'); wk.replaceWith(wr);
+    const l = el('div', 'lwl'), seg = el('div', 'lseg'); LAENGEN.forEach(([t, a, z], i) => { const q = this.knopf(`${a} bis ${z}`, '', () => { w.laenge = i; this.sichern(); for (const x of seg.children) x.setAttribute('aria-pressed', x === q); }); q.title = t; q.setAttribute('aria-pressed', w.laenge === i); q.disabled = n < 4; seg.append(q); }); l.append(el('span', '', 'Straßen zwischen X und Y'), seg); wr.append(wk, l);
     const r = el('div', 'lreset'), auf = this.knopf('Lernstand zurücksetzen', 'lleise', () => { zeile.hidden = !zeile.hidden; auf.setAttribute('aria-expanded', !zeile.hidden); if (!zeile.hidden) zeile.scrollIntoView({ block: 'nearest' }); }), zeile = el('div', 'lrz'); zeile.hidden = true; auf.setAttribute('aria-expanded', false);
     for (const [was, t] of [['f', `Straße finden (${this.F.size})`], ['b', `Straße benennen (${this.B.size})`], ['w', `Fehler (${this.W.size})`], ['alles', 'Alles']]) { const q = this.knopf(t, '', () => { if (q.dataset.sicher) { this.loeschen(was); this.start(); return; } for (const y of zeile.querySelectorAll('button')) if (y.dataset.sicher) { delete y.dataset.sicher; y.textContent = y.dataset.t; } q.dataset.sicher = 1; q.dataset.t = t; q.textContent = 'Wirklich löschen?'; }); zeile.append(q); } zeile.append(el('small', '', 'Gilt für alle Gebiete. Deine Errungenschaften bleiben.')); r.append(auf, zeile); h.append(r);
   },
@@ -175,7 +188,7 @@ export const LERNPC = {
     if (this.art === 'f') { this.setzKnoepfe(['Weiter', () => this.weiter(), true]); this.spaeter(() => this.weiter(), 1100); }
   },
   weiter() { clearTimeout(this.weiterT); this.sag(''); if (this.art === 'f') this.findeNaechste(); else if (this.art === 'w') this.wiederNaechste(); else if (this.art === 'b') this.nenneBereit(); },
-  fertig(t) { this.ziel = null; this.sperre = true; this.eingabe(false); this.kopf('Geschafft', t, `Gebiet: ${this.gebietName()}`); this.sag('Wähle ein anderes Gebiet oder setze den Lernstand zurück.', 'gut'); this.setzKnoepfe(['Zu den Übungen', () => this.start(), true]); this.malen(); },
+  fertig(t) { this.ziel = null; this.sperre = true; this.eingabe(false); this.kopf('Geschafft', t, `Stadtteile: ${this.gebietName()}`); this.sag('Wähle andere Stadtteile oder setze den Lernstand zurück.', 'gut'); this.setzKnoepfe(['Zu den Übungen', () => this.start(), true]); this.malen(); },
   lage(s) { const G = this.X.gebiete(), n = this.nachbarn(s).filter(q => q.art).sort((a, b) => b.art - a.art || b.len - a.len).slice(0, 3).map(q => q.n), o = s.orte.slice(0, 2).map(i => G.l[i].n).join(' und '); return (o ? `Stadtteil ${o}` : 'am Stadtrand') + (n.length ? `, trifft auf ${n.length > 1 ? n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1] : n[0]}` : ''); },
 
   // ---------------------------------------------------------- Straße benennen
@@ -227,7 +240,8 @@ export const LERNPC = {
   },
   wegKette() { const R = this.R, k = this.kette; k.textContent = ''; const q = (t, c) => k.append(el('span', c, t)); q('X ' + R.x.n, 'x'); for (const s of R.w) q(s.n, 'g'); if (!R.fertig) q('…', 'o'); q('Y ' + R.y.n, 'x'); k.scrollLeft = k.scrollWidth; },
   wegEingabe(t) {
-    const R = this.R; if (this.sperre) return; const l = R.w[R.w.length - 1] || R.x, da = R.da[R.da.length - 1], c = this.suche(t), an = c.filter(q => q[0] !== l && this.trifft(da, q[0])), nein = m => { this.klang(false); this.feld.select(); this.sag(m, 'schlecht'); };
+    const R = this.R; if (this.sperre) return; const l = R.w[R.w.length - 1] || R.x, da = R.da[R.da.length - 1], c = this.suche(t); let an = c.filter(q => q[0] !== l && this.trifft(da, q[0])); if (!an.length && c.length && c[0][1] > 0) { const e = glatt(t); an = [...new Set([...da].flatMap(a => [...this.st[a].zu]).map(b => this.st[b].s))].filter(s => s !== l && this.nennbar(s)).map(s => [s, naehe(e, s.g)]).filter(q => passtZu(q[1], q[0].g)).sort((a, b) => a[1] - b[1]); }   // vertippt: eine passende Straße an der Kreuzung geht vor
+    const nein = m => { this.klang(false); this.feld.select(); this.sag(m, 'schlecht'); };
     if (!c.length) { const e = stamm(glatt(t)), f = [...new Set([...da].flatMap(a => [...this.st[a].zu]).map(b => this.st[b].s))].find(s => stamm(s.g) !== s.g && stamm(s.g) === e); if (f) { this.feld.select(); this.sag(glatt(t) === e ? 'Fast. Da fehlt noch etwas: Straße, Weg, Platz …?' : 'Fast. Der vordere Teil stimmt, die Endung nicht.', 'info'); } else nein(`„${t}“ kenne ich in Münster nicht.`); return; }
     if (!an.length) { const s = c[0][0]; this.zeig = [...R.w.map(q => [q, 'gut']), ...(s === l || s === R.y ? [] : [[s, 'falsch']])]; this.malen(); nein(s === l ? `Auf „${s.n}“ bist du schon.` : s === R.y ? `„${l.n}“ trifft noch nicht auf „${s.n}“.` : `„${s.n}“ schließt nicht an „${l.n}“ an.`); return; }
     const [s, d] = an[0]; if (s === R.y) { this.wegFertig(); return; } if (s === R.x || R.w.includes(s)) { nein(`„${s.n}“ hast du schon genannt.`); return; }
@@ -270,8 +284,8 @@ export const LERNPC = {
   malen() { if (this.raf || !this.offen || !this.art) return; this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.offen && this.art) this.zeichnen(); }); },
   zeichnen() {
     const [w, h] = this.groesse(), c = this.c, q = Math.min(2, window.devicePixelRatio || 1), W = Math.round(w * q), H = Math.round(h * q); if (!W || !H) return; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d'), { x, z, sc } = this.v, G = this.X.gebiete();
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = FARBE.grund; g.fillRect(0, 0, W, H); const k = sc * q, welt = () => g.setTransform(k, 0, 0, k, W / 2 - x * k, H / 2 - z * k); welt(); const x0 = x - w / 2 / sc, x1 = x + w / 2 / sc, z0 = z - h / 2 / sc, z1 = z + h / 2 / sc, da = s => s.bb[0] < x1 && s.bb[2] > x0 && s.bb[1] < z1 && s.bb[3] > z0, wg = this.wahlen.gebiet;
-    for (const L of G.l) { if (!L.use || L.bb[0] > x1 || L.bb[2] < x0 || L.bb[1] > z1 || L.bb[3] < z0) continue; g.beginPath(); for (const r of L.r) { for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[i], r[i + 1]); g.closePath(); } if (this.art === 'w' || !wg || (wg[0] === 'B' ? G.b[G.p[L.p][1]] === wg.slice(2) : L.n === wg.slice(2))) { g.fillStyle = FARBE.gebiet; g.fill(); } g.strokeStyle = '#35486c'; g.lineWidth = 1 / sc; g.setLineDash([6 / sc, 5 / sc]); g.stroke(); g.setLineDash([]); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = FARBE.grund; g.fillRect(0, 0, W, H); const k = sc * q, welt = () => g.setTransform(k, 0, 0, k, W / 2 - x * k, H / 2 - z * k); welt(); const x0 = x - w / 2 / sc, x1 = x + w / 2 / sc, z0 = z - h / 2 / sc, z1 = z + h / 2 / sc, da = s => s.bb[0] < x1 && s.bb[2] > x0 && s.bb[1] < z1 && s.bb[3] > z0, wahlT = this.teile();
+    for (const L of G.l) { if (!L.use || L.bb[0] > x1 || L.bb[2] < x0 || L.bb[1] > z1 || L.bb[3] < z0) continue; g.beginPath(); for (const r of L.r) { for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[i], r[i + 1]); g.closePath(); } if (this.art === 'w' || wahlT.has(L.i)) { g.fillStyle = FARBE.gebiet; g.fill(); } g.strokeStyle = '#35486c'; g.lineWidth = 1 / sc; g.setLineDash([6 / sc, 5 / sc]); g.stroke(); g.setLineDash([]); }
     g.fillStyle = FARBE.wasser; g.fill(this.wasser, 'evenodd'); const zeig = new Map((this.zeig || []).map(t => [t[0], t[1]])), gut = this.gut(), R = this.art === 'r' ? this.R : null; if (R) for (const s of [R.x, R.y]) if (!zeig.has(s)) zeig.set(s, 'frage');
     const strich = (s, farbe, min, plus = 0) => { g.strokeStyle = farbe; g.lineWidth = Math.max(min, s.br * 0.8 * sc) / sc + plus / sc; g.stroke(s.p); }, eng = sc < 0.12; g.lineCap = g.lineJoin = eng ? 'butt' : 'round'; if (eng) g.lineJoin = 'bevel'; const gruen = [], hell = [];
     for (const s of this.S) { if (!da(s) || zeig.has(s)) continue; if (gut && gut.has(s.n)) { gruen.push(s); continue; } if (this.klickbar.has(s) && this.art !== 'r') { hell.push(s); continue; } const a = /^motorway/.test(s.k), b = /^trunk/.test(s.k) || NUMMER.test(s.n); strich(s, a ? FARBE.auto : b ? FARBE.bund : R && s.art > 1 ? FARBE.klick : R || this.art === 'w' || this.wahlen.haupt && s.art ? FARBE.neben : FARBE.fern, a || b ? 1.6 : R && s.art > 1 ? 1.4 : 0.7); }
@@ -295,11 +309,12 @@ const STIL = `#lpc{position:fixed;left:0;right:0;top:0;height:100vh;display:none
 #lpc .lheim{flex:1;min-height:0;overflow:auto;touch-action:pan-y;padding:18px calc(24px + env(safe-area-inset-right)) 18px calc(24px + env(safe-area-inset-left));box-sizing:border-box;width:100%;max-width:1180px;margin:0 auto}
 #lpc .lhk{display:flex;align-items:center;gap:12px;margin-bottom:14px}#lpc h2{font:700 34px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}
 #lpc .lopt{display:flex;flex-wrap:wrap;gap:12px 20px;margin-bottom:14px}#lpc .lfeld{display:flex;flex-direction:column;gap:4px;flex:1 1 280px;min-width:0;margin:0}#lpc .lfeld>span{font:600 15px/1.2 "Barlow Condensed",sans-serif;color:#a9bad8}
-#lpc select{min-height:44px;width:100%;margin:0;font-size:17px;background:#17243d;color:#fff;border:1px solid #2f4570;border-radius:6px;padding:0 10px}
+#lpc .lgeb{text-align:left;font-size:18px}
+#lpc .lkw{display:flex;flex-direction:column;gap:8px;min-width:0}#lpc .lkw .lk{flex:1;width:100%}#lpc .lwl>span{display:block;font:600 15px/1.2 "Barlow Condensed",sans-serif;color:#a9bad8;margin-bottom:4px}
 #lpc .lseg{display:flex;gap:6px}#lpc .lseg button{flex:1 1 0;min-width:0;padding:0 8px;line-height:1.1}
 #lpc .lkarten{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}#lpc .lk{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:14px;background:#1a2c4a;border:2px solid #35507f;border-radius:8px;min-height:150px}#lpc .lk:not(:disabled):hover{border-color:var(--acc)}
 #lpc .lk b{font:700 24px/1.1 "Barlow Condensed",sans-serif}#lpc .lk p{margin:6px 0 10px;font:400 15px/1.35 Barlow,sans-serif;color:#c6d2e6;flex:1}#lpc .lk span{font:600 16px/1.2 "Barlow Condensed",sans-serif;color:#8fe3a5}#lpc .lk>i{display:block;width:100%;height:7px;margin-top:7px;background:#0a1426;border-radius:4px;overflow:hidden}#lpc .lk>i i{display:block;height:100%;background:#43d675}
-#lpc .lwl{margin-top:14px;max-width:520px}#lpc .lreset{margin-top:16px}#lpc .lleise{background:none;border-color:#35486c;color:#c6d2e6}#lpc .lrz{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}#lpc .lrz small{color:#a9bad8;font-size:14px}#lpc .lrz [data-sicher]{background:#a3271c;border-color:#ff8a7d}
+#lpc .lreset{margin-top:16px}#lpc .lleise{background:none;border-color:#35486c;color:#c6d2e6}#lpc .lrz{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}#lpc .lrz small{color:#a9bad8;font-size:14px}#lpc .lrz [data-sicher]{background:#a3271c;border-color:#ff8a7d}
 #lpc .lspiel{flex:1;min-height:0;display:flex;flex-direction:column}#lpc .lkopf{display:flex;align-items:center;gap:8px 12px;padding:8px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));background:#0c1526;border-bottom:1px solid #2a3c5e}
 #lpc .lfrage{flex:1 1 200px;min-width:0}#lpc .lfrage small{display:block;font:600 14px/1.2 "Barlow Condensed",sans-serif;color:#a9bad8}#lpc .lfrage b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif;color:var(--acc);overflow-wrap:anywhere}#lpc .lfrage .lunt{color:#8fe3a5}
 #lpc form{display:flex;gap:8px;margin:0;flex:1 1 300px;max-width:460px}#lpc input{flex:1;min-width:0;min-height:44px;box-sizing:border-box;margin:0;background:#17243d;color:#fff;border:1px solid #4a679c;border-radius:6px;font-size:18px;padding:0 12px}#lpc input:focus{outline:3px solid var(--acc);outline-offset:0}
