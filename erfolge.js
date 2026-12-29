@@ -1,7 +1,8 @@
-// Errungenschaften (Nutzer 28.12.2026): elf Reihen mit Bronze, Silber und Gold. Board an der Nordwand des Wachraums, große Ansicht davor mit F oder im Menü.
+// Errungenschaften (Nutzer 28.12.2026): Reihen mit Bronze, Silber und Gold. Board an der Nordwand des Wachraums, große Ansicht davor mit F oder im Menü.
 // Gezählt wird nur im Einzelspieler. Freigeschaltetes und Schießergebnisse liest pruefe() einmal je Sekunde aus den anderen Modulen;
 // neue Wagen oder Kleidungsstücke zählen dadurch von selbst mit. Eine erreichte Stufe bleibt, auch wenn „alle“ später mehr werden.
 import { DEBUG } from './debug.js';
+import { FAHND } from './fahndung.js';   // Fahndungen (Nutzer 29.12.)
 import { GRUPPE } from './kollegen.js';   // Dienstgruppen (Nutzer 29.12.)
 import { WR } from './wachraum.js';
 import { SP } from './schiess.js';
@@ -32,7 +33,9 @@ const LISTE = [
   { id: 'dienst', setz: n => { sperren(teile.map(q => q.id), n); }, name: 'Shopping Queen', ziele: [1, 2, teile.length], wert: () => anzahl(teile, AUSRUESTER), was: 'Uniformteile', text: `Schalte 1, 2, alle ${teile.length} Uniformteile beim Ausrüster frei.`, bild: 'M8.5 3.5L2.8 7l2 4L7 10v10.5h10V10l2.2 1 2-4-5.7-3.5a3.5 3.5 0 0 1-7 0z' },
   { id: 'juergen', setz: n => { sperren(wagen.map(q => q.id), n); }, name: 'Jürgen freut sich', ziele: [2, 4, wagen.length], wert: () => anzahl(wagen, HAENDLER), was: 'Fahrzeuge', text: `Schalte für Jürgen 2, 4, alle ${wagen.length} Fahrzeuge beim Autohändler frei.`, bild: 'M3.5 17v-4l2-5.5A2 2 0 0 1 7.4 6h9.2a2 2 0 0 1 1.9 1.5l2 5.5v4zM3.5 13h17M6 17v2.2M18 17v2.2M7 15h1.5M15.5 15H17' },
   { id: 'gehoben', setz: n => { XP.xp = n; }, name: 'Reif für den gehobenen Dienst', ziele: [3, 4, 5], wert: () => XP.stufe, roh: () => XP.xp, vor: z => Math.max(0, AB[z - 1] - XP.je), einheit: 'XP', was: 'Sternen', text: 'Trage 3, 4, 5 Sterne auf der Schulterklappe. Sterne gibt es für XP aus Einsätzen.', extra: () => XP.rest() + '.', bild: 'M12 2.5l2.75 4.75h5.5L17.5 12l2.75 4.75h-5.5L12 21.5l-2.75-4.75h-5.5L6.5 12 3.75 7.25h5.5z' },
-  { id: 'heil', setz: n => { D.heil = D.heilmax = n; }, name: 'Nicht UB01', ziele: [5, 10, 20], wert: () => D.heilmax, was: 'in Folge', text: 'Schließe 5, 10, 20 Einsätze hintereinander ohne Unfall ab.', extra: () => `Aktuelle Serie: ${D.heil}. Jeder Unfall beendet sie.`, bild: 'M12 2.5l8 3v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6zM8 12l3 3 5.2-5.6' }
+  { id: 'heil', setz: n => { D.heil = D.heilmax = n; }, name: 'Nicht UB01', ziele: [5, 10, 20], wert: () => D.heilmax, was: 'in Folge', text: 'Schließe 5, 10, 20 Einsätze hintereinander ohne Unfall ab.', extra: () => `Aktuelle Serie: ${D.heil}. Jeder Unfall beendet sie.`, bild: 'M12 2.5l8 3v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6zM8 12l3 3 5.2-5.6' },
+  { id: 'fahndp', setz: n => { FAHND.n.p = n; }, name: 'Kennt seine Pappenheimer', ziele: [2, 8, 20], wert: () => FAHND.n.p, was: 'Personen', text: 'Stelle 2, 8, 20 Personen, nach denen gefahndet wird.', extra: () => 'Die Fahndungen hängen an der Tafel in jeder Wache.', bild: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5M10.5 6.8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.9 14.3c.5-1.7 1.9-2.6 3.6-2.6s3.1.9 3.6 2.6' },
+  { id: 'fahndw', setz: n => { FAHND.n.w = n; }, name: 'Schleierfahnder', ziele: [2, 8, 20], wert: () => FAHND.n.w, was: 'Fahrzeuge', text: 'Stoppe 2, 8, 20 Fahrzeuge, nach denen gefahndet wird.', extra: () => 'Die Fahndungen hängen an der Tafel in jeder Wache.', bild: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5M6.5 13v-2.4l1.1-2.4h5.8l1.1 2.4V13zM8.2 13v1.2M12.8 13v1.2' }
 ];
 
 function medaille(s, bild, gr) {   // als SVG: Scheibe in der Farbe der Stufe mit dem Zeichen der Reihe
@@ -66,7 +69,7 @@ export const ERFOLGE = {
   debug(an) {   // Debug-Modus: eigener Stand, am Anfang alles Gold; beim Verlassen kommt der echte zurück
     if (an === !!this.echt) return; this.reihe.length = 0; this.ort = '';
     if (an) { this.echt = JSON.stringify(D); Object.assign(D, { unfall: 120, blau: 3600, serie: 30, beste: 30, p: 100, k: 25, heil: 20, heilmax: 20, gold: 1, v: Object.fromEntries(ORTE.map(o => [o, BEZIRK[2]])), st: Object.fromEntries(LISTE.map(l => [l.id, 3])) }); SP.werte(); }
-    else { Object.assign(D, JSON.parse(this.echt)); this.echt = null; } XP.gold = !!D.gold; XP.debug(an);
+    else { Object.assign(D, JSON.parse(this.echt)); this.echt = null; } XP.gold = !!D.gold; XP.debug(an); FAHND.debug(an);
   },
   setzen(l, n) {   // nur Debug-Modus: Stand einer Reihe; tiefere Werte nehmen Stufe und goldenen Stern zurück, höhere lösen die Freischaltung aus
     if (!DEBUG.an || !Number.isFinite(n)) return; l.setz(Math.max(0, l.id === 'blau' || l.id === 'fang' ? n : Math.floor(n)), this.ort); XP.probe = 0; for (const q of LISTE) D.st[q.id] = Math.min(D.st[q.id], stufe(q.wert(), q.ziele));
@@ -102,13 +105,14 @@ export const ERFOLGE = {
   // ---------------------------------------------------------- Texte
   stand(l) { const n = l.wert(), s = this.stufe(l); if (l.id === 'bezirk' && s) { const n = ORTE.filter(o => D.v[o] >= BEZIRK[s - 1]).length; return `${STUFEN[s - 1]} in ${n} von ${ORTE.length} Vierteln`; } if (s > 2) return 'Alles geschafft'; const z = l.ziele[s]; return `${zahl(Math.floor(n))} von ${zahl(z)} ${z === 1 ? l.eins || 'Uniformteil' : l.was} bis ${STUFEN[s]}`; },
   anteil(l) { const s = this.stufe(l); return s > 2 ? 1 : Math.min(1, l.wert() / l.ziele[s]); },
-  tafel(c, w, h, schrift) {   // Board im Raum: vier Zeilen mit je drei Feldern, das letzte zeigt den Dienstgrad
+  tafel(c, w, h, schrift) {   // Board im Raum: je Zeile drei Felder, das letzte zeigt den Dienstgrad; mehr als vier Zeilen werden flacher
+    const zl = Math.max(4, Math.ceil((LISTE.length + 1) / 3)), ab = 504 / zl, m = ab / 126, kl = Math.sqrt(m);
     c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h); schrift(c, 'Errungenschaften', 30, 46, 58, '#ffd23f', 'left'); const z = [1, 2, 3].map(s => LISTE.filter(l => this.stufe(l) === s).length);
     z.forEach((n, i) => { const x = w - 330 + i * 115; malMedaille(c, x, 44, 24, i + 1, ''); schrift(c, String(n), x + 34, 47, 40, '#fff', 'left'); });
-    const eng = (t, x, y, px, max, f) => { c.font = `700 ${px}px "Barlow Condensed", Arial, sans-serif`; const br = c.measureText(t).width; schrift(c, t, x, y, br > max ? Math.floor(px * max / br) : px, f, 'left'); }, feld = (i, s) => { const x = 20 + (i % 3) * 502, y = 88 + Math.floor(i / 3) * 126; c.fillStyle = s ? '#24508f' : '#1a2c4a'; c.fillRect(x, y, 490, 117); c.strokeStyle = s ? FARBE[s][0] : '#33486c'; c.lineWidth = 4; c.strokeRect(x, y, 490, 117); return [x, y]; };
-    LISTE.forEach((l, i) => { const s = this.stufe(l), [x, y] = feld(i, s); malMedaille(c, x + 58, y + 58, 43, s, l.bild); eng(l.name, x + 116, y + 31, 36, 360, '#fff'); eng(this.stand(l), x + 116, y + 66, 25, 360, s ? '#dbe8fb' : '#a9bad8');
-      c.fillStyle = '#0d1a30'; c.fillRect(x + 116, y + 88, 358, 14); c.fillStyle = FARBE[Math.min(3, s + 1)][0]; c.fillRect(x + 116, y + 88, 358 * this.anteil(l), 14); });
-    const [x, y] = feld(LISTE.length, 0), n = XP.sterne; eng(XP.rang(n), x + 20, y + 31, 36, 450, '#ffd23f'); eng(XP.rest(), x + 20, y + 66, 25, 450, '#a9bad8'); c.fillStyle = '#ffd23f'; if (n > 5) schrift(c, '★', x + 20, y + 95, 36, '#ffc928', 'left'); else for (let k = 0; k < 5; k++) { c.globalAlpha = k < n ? 1 : 0.2; schrift(c, '★', x + 20 + k * 30, y + 96, 30, '#dfe5ec', 'left'); } c.globalAlpha = 1;
+    const eng = (t, x, y, px, max, f) => { c.font = `700 ${px}px "Barlow Condensed", Arial, sans-serif`; const br = c.measureText(t).width; schrift(c, t, x, y, br > max ? Math.floor(px * max / br) : px, f, 'left'); }, feld = (i, s) => { const x = 20 + (i % 3) * 502, y = 88 + Math.floor(i / 3) * ab; c.fillStyle = s ? '#24508f' : '#1a2c4a'; c.fillRect(x, y, 490, 117 * m); c.strokeStyle = s ? FARBE[s][0] : '#33486c'; c.lineWidth = 4; c.strokeRect(x, y, 490, 117 * m); return [x, y]; };
+    LISTE.forEach((l, i) => { const s = this.stufe(l), [x, y] = feld(i, s); malMedaille(c, x + 58, y + 58 * m, 43 * m, s, l.bild); eng(l.name, x + 116, y + 31 * m, 36 * kl, 360, '#fff'); eng(this.stand(l), x + 116, y + 66 * m, 25 * kl, 360, s ? '#dbe8fb' : '#a9bad8');
+      c.fillStyle = '#0d1a30'; c.fillRect(x + 116, y + 88 * m, 358, 14 * m); c.fillStyle = FARBE[Math.min(3, s + 1)][0]; c.fillRect(x + 116, y + 88 * m, 358 * this.anteil(l), 14 * m); });
+    const [x, y] = feld(LISTE.length, 0), n = XP.sterne; eng(XP.rang(n), x + 20, y + 31 * m, 36 * kl, 450, '#ffd23f'); eng(XP.rest(), x + 20, y + 66 * m, 25 * kl, 450, '#a9bad8'); c.fillStyle = '#ffd23f'; if (n > 5) schrift(c, '★', x + 20, y + 95 * m, 36 * kl, '#ffc928', 'left'); else for (let k = 0; k < 5; k++) { c.globalAlpha = k < n ? 1 : 0.2; schrift(c, '★', x + 20 + k * 30, y + 96 * m, 30 * kl, '#dfe5ec', 'left'); } c.globalAlpha = 1;
   },
   // ---------------------------------------------------------- große Ansicht
   oeffnen() {

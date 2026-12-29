@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { DEBUG } from './debug.js';
 import { AUSRUESTER, SCHNITTE, arm as uniArm, bein as uniBein, unterarm } from './uniformen.js';   // Kleidung vom Ausrüster (Nutzer 28.12.)
 import { SP } from './schiess.js';   // Minispiel auf Bahn 2 (Nutzer 28.12.)
+import { FAHND } from './fahndung.js';   // Fahndungstafel (Nutzer 29.12.)
 import { ERFOLGE } from './erfolge.js';   // Errungenschaften (Nutzer 28.12.)
 const $ = id => document.getElementById(id), PI = Math.PI, lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 import { GRUPPE, LEUTE, ALT } from './kollegen.js';   // Dienstgruppen (Nutzer 29.12.)
@@ -80,7 +81,7 @@ export const WR = {
     setTimeout(() => { if (n !== this.nr) return; this.schluss(); $('fade').style.opacity = 0; }, 850);
   },
   schluss(verwerfen) {   // sofort zurück in die Stadt (auch bei „Zum Hauptmenü“ und „Zurücksetzen“, dort ohne aufgeschobenen Funkspruch)
-    if (!this.an && !this.wechsel) return; SP.schliessen(); const war = this.an; this.nr = (this.nr || 0) + 1; this.an = this.wechsel = false; document.body.classList.remove('wr'); this.stick = this.zieh = null; $('wrj').style.display = 'none'; $('fade').style.opacity = 0;
+    if (!this.an && !this.wechsel) return; SP.schliessen(); FAHND.schliessen(); const war = this.an; this.nr = (this.nr || 0) + 1; this.an = this.wechsel = false; document.body.classList.remove('wr'); this.stick = this.zieh = null; $('wrj').style.display = 'none'; $('fade').style.opacity = 0;
     if (war) this.X.stadtBild(); this.X.weiterZeit(this.zeit); const f = this.pend; this.pend = null; if (f && !verwerfen) this.X.spaeter(f);
   },
   // ---------------------------------------------------------- Raum
@@ -144,6 +145,7 @@ export const WR = {
     // Stadtkarte aus dem echten Straßennetz und Board der Errungenschaften an der Nordwand
     B(4.15, 2.25, 0.05, -6.4, 0.8, -6.99, '#6b5236'); bild(this.karte(), 4, 2.1, -6.4, 1.925, -6.955, 0, false); this.nadeln = [[-7.15, 1.2], [-6.5, 1.42], [-5.85, 1.1], [-6.95, 1.5], [-5.6, 1.45], [-6.2, 1.05]]; for (const [x, y] of this.nadeln) { const g = new THREE.SphereGeometry(0.022, 8, 6); g.translate(x, y, -6.94); teile.push(colored(g, '#d8262c')); }
     B(5.9, 2.35, 0.06, 0.2, 0.72, -6.99, '#2b3646'); this.erfolge = bild(tafel(1536, 601, () => { }), 5.7, 2.23, 0.2, 1.895, -6.95);
+    B(3.62, 1.82, 0.06, -7.32, 0.99, 6.99, '#5b4227'); this.fahndung = bild(tafel(1280, 620, () => { }), 3.5, 1.695, -7.32, 1.9, 6.95, PI);
     B(0.06, 1.72, 4.22, 9.99, 0.99, -4.35, '#2b3646'); this.tafel = bild(tafel(1024, 400, () => { }), 4.1, 1.6, 9.95, 1.85, -4.35, -PI / 2);
     // Asservatenecke: Regal mit Kartons, Tisch mit Waage
     for (const y of [0.1, 0.75, 1.4, 2.05]) B(3.4, 0.04, 0.5, 7, y, -6.72, '#8b929a'); for (const x of [5.32, 7, 8.68]) for (const z of [-6.95, -6.5]) B(0.05, 2.5, 0.05, x, 0, z, '#6d747c'); fest.push([5.3, 8.7, -7, -6.45, 0, 2.5]);
@@ -173,9 +175,11 @@ export const WR = {
       for (const [min, br, col] of [[0, 1.5, '#8d969e'], [8, 3, '#dd9230'], [12, 4.2, '#c9631f']]) { c.strokeStyle = col; c.lineWidth = br; for (const s of W.streets) for (const l of s.l) if (l[0] >= min) zug(l); }
       c.fillStyle = 'rgba(31,79,160,.92)'; c.fillRect(0, 0, 232, 44); schrift(c, 'Münster', 116, 23, 32, '#fff'); c.fillStyle = '#1f4fa0'; for (const o of this.orte) { c.beginPath(); c.arc(w / 2 + o.x * k, h / 2 + o.z * k, 8, 0, 7); c.fill(); } }, 4);
   },
+  malFahndung() { neu(this.fahndung, (c, w, h) => FAHND.tafel(c, w, h, schrift, umbruch)); },
+  vorFahndung() { return this.x > -9.2 && this.x < -5.5 && this.z > 4.9 && Math.abs(dreh(this.h, PI)) < 1; },   // vor der Fahndungstafel an der Südwand, Blick zu ihr
   malErfolge() { neu(this.erfolge, (c, w, h) => ERFOLGE.tafel(c, w, h, schrift)); },
   vorBoard() { return this.x > -2 && this.x < 2.4 && this.z < -4.9; },
-  belegt() { return this.zu() || ERFOLGE.offen || GRUPPE.offen; },   // irgendein Menü offen
+  belegt() { return this.zu() || ERFOLGE.offen || GRUPPE.offen || FAHND.offen; },   // irgendein Menü offen
   malTafel() { neu(this.tafel, (c, w, h) => GRUPPE.tafel(c, w, h, schrift, umbruch)); },
   kopf() { $('wrkopf').children[1].textContent = GRUPPE.nr < 0 ? 'Noch keine Dienstgruppe freigeschaltet' : `${GRUPPE.name()}: ${GRUPPE.frei().length} von ${GRUPPE.leute().length} Special Kollegen`; },
   neuBesetzen() { if (!this.an || !this.raum) return; this.redet = this.wer = null; this.besetzen(); this.kopf(); },   // andere Dienstgruppe gewählt
@@ -201,7 +205,7 @@ export const WR = {
   },
   // ---------------------------------------------------------- Kollegen und ihre Beschäftigungen
   besetzen() {
-    if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); ERFOLGE.pruefe(); this.malErfolge(); const S = this.raum, { colored, merge } = this.X;
+    if (this.da) for (const p of this.da) { p.g.removeFromParent(); for (const r of p.req) r.removeFromParent(); } this.da = []; this.malTafel(); SP.besetzen(); ERFOLGE.pruefe(); this.malErfolge(); this.malFahndung(); const S = this.raum, { colored, merge } = this.X;
     const ding = (p, l) => { const m = new THREE.Mesh(merge(l.map(([w, h, d, x, y, z, c]) => { const e = new THREE.BoxGeometry(w, h, d); e.translate(x, y, z); return colored(e, c); })), this.mat); m.castShadow = true; S.add(m); p.req.push(m); return m; };
     const hd = this.haendler, wer = GRUPPE.frei().filter(i => GRUPPE.platz(i) < 7).map(i => [GRUPPE.platz(i), this.X.EGGS[i], LEUTE[i].name]); if (hd) wer.push([7, { v: { g: 'm', p: 0.95, r: 1.05 }, ...hd.figur, ...(hd.v ? { v: hd.v } : {}), t: hd.spruch || '' }, hd.name]);
     wer.push([8, { ...AUSRUESTER.figur, v: AUSRUESTER.v, t: AUSRUESTER.spruch }, AUSRUESTER.name]); this.umziehen();
@@ -261,7 +265,7 @@ export const WR = {
   },
   zu() { return !!(this.haendler && this.haendler.offen) || AUSRUESTER.offen; },   // Menü des Autohändlers offen
   ansprechen() {
-    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
+    if (!this.an || this.wechsel || this.belegt() || SP.an) return; if (SP.zone(this.x, this.z)) { SP.oeffnen(); return; } if (this.vorAlbum()) { GRUPPE.oeffnen(); return; } if (!this.wer && this.vorFahndung()) { FAHND.oeffnen(); return; } if (!this.wer && this.vorBoard()) { ERFOLGE.oeffnen(); return; } const p = this.wer; if (!p || (this.redet === p && performance.now() < this.bis)) return; if (this.redet && performance.now() < this.bis) return;
     this.redet = p; p.rt = 0; p.bekannt = true; this.bis = performance.now() + 2500 + p.e.t.length * 85; $('wrname').firstChild.textContent = p.name; if (p.e.t) this.X.sag(p.e, p.name); if (p.i === 7) this.haendler.oeffnen(); if (p.i === 8) AUSRUESTER.oeffnen();
   },
   // ---------------------------------------------------------- Laufen, Kamera, Bild
@@ -293,7 +297,7 @@ export const WR = {
   },
   anzeige(touch) {
     const n = $('wrname'), b = $('wrf'), p = this.redet, w = this.wer; if (p) { _a.set(p.x, (p.akt === 'sitz' ? 1.42 : 1.95 * p.g.scale.y + (p.g.scale.y > 1.2 ? -0.25 : 0.06)), p.z).project(this.cam); n.style.display = _a.z < 1 ? 'block' : 'none'; n.style.left = klemm((_a.x + 1) / 2 * innerWidth, 70, innerWidth - 70) + 'px'; n.style.top = klemm((1 - _a.y) / 2 * innerHeight, 70, innerHeight * 0.7) + 'px'; } else n.style.display = 'none';
-    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || al) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : al ? 'Album' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
+    const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), fa = !w && this.vorFahndung(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || fa || al) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : fa ? 'Fahndungen ansehen' : al ? 'Album' : bo ? 'Errungenschaften' : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
   taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
