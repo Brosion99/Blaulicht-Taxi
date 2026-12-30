@@ -223,16 +223,16 @@ const VK = {
   f(x, z) { const k = Math.floor(x / 150) * 100000 + Math.floor(z / 150); let f = this.dichte.get(k); if (!f) this.dichte.set(k, f = G.dichte(k)); return f; },
   bauen(art, zelle, platz, ep, beginn) {   // Weg und Sollstrecke einer Fahrt; nur Grundrechenarten, damit alle Geräte dasselbe erhalten
     const N = G.netz(), { E, out, grid } = N, rnd = wuerfel(hash(seed, zelle, platz * 2 + (art === 'rad' ? 1 : 0), ep)), l = grid.get(zelle); if (!l) return null;
-    let i = -1, e = null; const rad = art === 'rad';
-    for (let k = 0; k < 12; k++) { const j = l[Math.floor(rnd() * l.length)], q = E[j]; if (q.lg) continue; if (rad ? q.v > 16 || G.keinRad(j) : (q.v < 3 && rnd() < 0.8) || (q.v < 9 && q.lanes < 2 && rnd() < 0.5)) continue; i = j; e = q; break; }
+    let i = -1, e = null; const rad = art === 'rad', bab = !rad && G.fern(l, E);
+    for (let k = 0; k < 12; k++) { const j = l[Math.floor(rnd() * l.length)], q = E[j]; if (q.lg) continue; if (rad ? q.v > 16 || G.keinRad(j) : (q.v < 3 && rnd() < 0.8) || (q.v < 9 && q.lanes < 2 && rnd() < 0.5) || (bab && q.kl < 4 && rnd() < 0.6)) continue; i = j; e = q; break; }
     if (!e) return null;
-    let d = e.ow ? 1 : rnd() < 0.5 ? 1 : -1, s = rnd() * e.L; const s0 = s, look = rad ? G.radAussehen(rnd) : G.autoAussehen(rnd), vf = 0.85 + rnd() * 0.25, pe = [i], pr = [d], pd = [-s0]; let D = 0, Ds = null, w = 0; const weg = { pe, pr };
-    const weiter = () => { const end = d > 0 ? e.t : e.f; let nx = (out.get(end) || []).filter(([j, dj]) => !(j === i && dj === -d) && !E[j].lg && (rad ? E[j].v <= 16 && !G.keinRad(j) : G.abbiegen(i, j))); if (!nx.length) nx = [[i, -d]]; pd.push(pd[pd.length - 1] + e.L); const p = nx[Math.floor(rnd() * nx.length)]; i = p[0]; d = p[1]; e = E[i]; pe.push(i); pr.push(d); };
+    let d = e.ow ? 1 : rnd() < 0.5 ? 1 : -1, s = rnd() * e.L; const s0 = s, look = rad ? G.radAussehen(rnd) : G.autoAussehen(rnd, e), vf = 0.85 + rnd() * 0.25, pe = [i], pr = [d], pd = [-s0]; let D = 0, Ds = null, w = 0; const weg = { pe, pr };
+    const weiter = () => { const end = d > 0 ? e.t : e.f; let nx = (out.get(end) || []).filter(([j, dj]) => !(j === i && dj === -d) && !E[j].lg && (rad ? E[j].v <= 16 && !G.keinRad(j) : G.abbiegen(i, j))); if (!nx.length) nx = [[i, -d]]; if (look.gr) nx = G.strassen(nx, E); pd.push(pd[pd.length - 1] + e.L); const p = nx[Math.floor(rnd() * nx.length)]; i = p[0]; d = p[1]; e = E[i]; pe.push(i); pr.push(d); };
     if (rad) { const soll = look.v * (DAUER + NACH); while (pd[pd.length - 1] + e.L < soll && pe.length < 900) weiter(); }
     else {
       const n = (DAUER + NACH) / TAKT; Ds = new Float32Array(n + 1); let v = e.v * 0.6, q = e, L = e.L; const voraus = () => { while (L - s < 45 && pe.length < 900) { weiter(); L += e.L; } }; voraus();
       for (let k = 1; k <= n; k++) {
-        let vt = Math.min(q.v * vf, G.kurve(weg, w, s)); const sl = G.haltelinien(pe[w], pr[w]), T = beginn + k * TAKT * 1000;
+        let vt = Math.min(q.v * vf, look.vmax || 99, G.kurve(weg, w, s)); const sl = G.haltelinien(pe[w], pr[w]), T = beginn + k * TAKT * 1000;
         if (sl) for (const [sa, J, p] of sl) { const ds = sa - s; if (ds < -0.3 || ds > 45) continue; const ph = G.ampel(J, p, T); if (ph === 2 || (ph === 1 && ds > 6)) vt = Math.min(vt, Math.max(0, (ds - 1.5) * 0.9)); }
         v += Math.max(-7 * TAKT, Math.min(2.2 * TAKT, vt - v)); s += v * TAKT; D += v * TAKT; Ds[k] = D;
         while (s > q.L && w < pe.length - 1) { s -= q.L; L -= q.L; q = E[pe[++w]]; } voraus();
@@ -299,7 +299,7 @@ const VK = {
     const [Ds, vs] = this.soll(c.f, uhr()); let gap = Ds - c.D;
     if (c.dist > 200) { if (Math.abs(gap) > 60) { c.D = Ds; c.v = vs; return this.setzen(c); } vt = 99; }   // weit weg: ungehindert und ohne Sprung zurück auf die gemeinsame Bahn
     if (this.fehlt > 0 && gap > 0 && c.v > 0.5 && c.dist > 30) { const n = Math.min(gap, c.v * this.fehlt); c.D += n; gap -= n; }   // nach einem Ruckler die verlorene Zeit nachholen
-    const frei = vt >= G.netz().E[c.e].v * c.vf * 0.97;
+    const frei = vt >= Math.min(c.vmax || 99, G.netz().E[c.e].v * c.vf) * 0.97;
     const ziel = Math.min(Math.max(0, vs + Math.max(-4, Math.min(4, gap * 0.5))), frei ? vt * 1.3 : vt);
     c.v += Math.max(-brems * dt, Math.min(3.2 * dt, ziel - c.v)); c.D += c.v * dt; if (frei && Math.abs(gap) < 1.5) c.D += gap * Math.min(1, dt * 1.5);
     this.setzen(c);
