@@ -149,11 +149,11 @@ export const TANK = {
   frei(x, z) { return D.some(o => Math.abs(o.x - x) < 70 && Math.abs(o.z - z) < 70 && (o.neu.some(p => nahe(p, x, z, 2.4)) || o.dach.some(d => nahe(d.p, x, z, 1)))); },   // hier parkt niemand: Zapfinsel, Mast, unter dem Dach
   bau(grp, key) {
     const L = D.filter(o => o.k.includes(key)); if (!L.length) return; let weg = 0;
-    const O = L.map(o => ({ x: o.x, z: o.z, zu: o.zu, d: o.dach, b: o.bau.filter(b => b.a !== 'blende') }));
+    const O = L.map(o => ({ x: o.x, z: o.z, zu: o.zu, d: o.dach, b: o.bau.filter(b => b.a !== 'blende') })), U = [Math.min(...L.map(o => o.x)) - 76, Math.max(...L.map(o => o.x)) + 76, Math.min(...L.map(o => o.z)) - 76, Math.max(...L.map(o => o.z)) + 76];   // weiter weg liegt keine Tankstelle
     for (const m of grp.children) {
       if (m.isInstancedMesh || !m.geometry?.index || !m.geometry.attributes.color) continue; const P = m.geometry.attributes.position.array, I = m.geometry.index.array; let raus = null;
       for (let i = 0; i < I.length; i += 3) {
-        const a = I[i] * 3; for (const o of O) { if (Math.abs(P[a] - o.x) > 75 || Math.abs(P[a + 2] - o.z) > 75) continue; const t = [a, I[i + 1] * 3, I[i + 2] * 3], lo = Math.min(...t.map(v => P[v + 1])), hi = Math.max(...t.map(v => P[v + 1])); if (hi < .35 || hi > 12) continue;
+        const a = I[i] * 3; if (P[a] < U[0] || P[a] > U[1] || P[a + 2] < U[2] || P[a + 2] > U[3]) continue; for (const o of O) { if (Math.abs(P[a] - o.x) > 75 || Math.abs(P[a + 2] - o.z) > 75) continue; const t = [a, I[i + 1] * 3, I[i + 2] * 3], lo = Math.min(...t.map(v => P[v + 1])), hi = Math.max(...t.map(v => P[v + 1])); if (hi < .35 || hi > 12) continue;
           const xs = t.map(v => P[v]), zs = t.map(v => P[v + 2]), pfosten = hi > 2.8 && Math.max(...xs) - Math.min(...xs) < .7 && Math.max(...zs) - Math.min(...zs) < .7;
           const klein = hi < 3.2 && Math.max(...xs) - Math.min(...xs) < 2.5 && Math.max(...zs) - Math.min(...zs) < 2.5;   // Türen und Vordächer der alten Kästen
           const ok = t.every((v, j) => o.b.some(b => hi < b.alt && nahe(b.p, xs[j], zs[j], klein ? 1.1 : .5)) || o.d.some(d => hi < d.alt && (lo > 3 || pfosten || o.zu) && nahe(d.p, xs[j], zs[j], hi - lo < .5 ? 2.2 : 1.3)));

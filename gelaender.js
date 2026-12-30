@@ -11,8 +11,8 @@ const DICK = 0.8, WEG = 0.85, STR = 0.6, KH = 0.2, LUECKE = 3;   // Deckdicke; V
 const Q = 20, ks = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), kf = (x, z) => Math.round(x * 20) * 1e6 + Math.round(z * 20);
 const NEU = [];                       // Seiten der Wege-Brücken: { x, z, h, s: Verbreiterung, g: Geländer? }
 const SG = new Map(), DG = new Map(), AG = new Map(); // Gitter dieser Seiten, aller Decks und aller erhöhten Straßen in deren Nähe
-const rein = (G, x, z, o) => { const k = Math.floor(x / Q) * 1e5 + Math.floor(z / Q); let l = G.get(k); if (!l) G.set(k, l = []); l.push(o); };
-function* nah(G, x, z) { const a = Math.floor(x / Q), b = Math.floor(z / Q); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const l = G.get(i * 1e5 + j); if (l) yield* l; } }
+const rein = (G, x, z, o) => { if (G.nb) G.nb = null; const k = Math.floor(x / Q) * 1e5 + Math.floor(z / Q); let l = G.get(k); if (!l) G.set(k, l = []); l.push(o); };
+function nah(G, x, z) { const a = Math.floor(x / Q), b = Math.floor(z / Q), k = a * 1e5 + b; if (!G.nb) G.nb = new Map(); let L = G.nb.get(k); if (L) return L; G.nb.set(k, L = []); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const l = G.get(i * 1e5 + j); if (l) for (let n = 0; n < l.length; n++) L.push(l[n]); } return L; }   // Nachbarschaft gemerkt, bis rein() etwas ändert
 // Lage eines Punkts zu einem Deckstück: [seitlich (+ links), Höhe dort, längs drin?]
 // Höhenabweichung (m) an der Stelle t längs, q quer: 16. Feld in lev.json, wo eine Straße auf die Höhe einer wichtigeren gezogen ist
 function abw(a, t, q) { const D = a[15]; if (!D) return 0; const c = Math.max(0, Math.min(1, t)), v = Math.max(0, Math.min(3.999, 2 + 2 * q / Math.max(q > 0 ? a[6] : a[7], 0.1))), i = Math.floor(v), f = v - i; return ((D[i] * (1 - f) + D[i + 1] * f) * (1 - c) + (D[i + 5] * (1 - f) + D[i + 6] * f) * c) / 100; }
@@ -86,7 +86,7 @@ export const GELAENDER = {
     if (!this.an) return; const seiten = [], ST = stoffe(), N = new Netz(), F = new Netz(); F.t = []; const schub = new Map();
     for (const m of grp.children) {
       if (!m.isMesh || !m.geometry.index || m.geometry.attributes.uv || m.name) continue; const pa = m.geometry.attributes.position, ca = m.geometry.attributes.color; if (!pa || !ca) continue; const p = pa.array, c = ca.array, nv = pa.count, art = new Int8Array(nv).fill(-1); let da = false;
-      for (let i = 0; i < nv; i++) { const r = c[3 * i], g = c[3 * i + 1], b = c[3 * i + 2]; for (let k = 0; k < LIN.length; k++) if (Math.abs(r - LIN[k][0]) < 2e-3 && Math.abs(g - LIN[k][1]) < 2e-3 && Math.abs(b - LIN[k][2]) < 2e-3) { art[i] = k; da = true; break; } }
+      for (let i = 0, r0 = -1, g0 = -1, b0 = -1, k0 = -1; i < nv; i++) { const r = c[3 * i], g = c[3 * i + 1], b = c[3 * i + 2]; if (r === r0 && g === g0 && b === b0) { art[i] = k0; continue; } r0 = r; g0 = g; b0 = b; k0 = -1; for (let k = 0; k < LIN.length; k++) if (Math.abs(r - LIN[k][0]) < 2e-3 && Math.abs(g - LIN[k][1]) < 2e-3 && Math.abs(b - LIN[k][2]) < 2e-3) { art[i] = k0 = k; da = true; break; } }
       if (!da) continue; const V = [], y = i => p[3 * i + 1], gl = (i, j) => Math.abs(p[3 * i] - p[3 * j]) < 0.03 && Math.abs(p[3 * i + 2] - p[3 * j + 2]) < 0.03;
       for (let i = 0; i + 3 < nv;) {   // Vierecke: vier Punkte derselben Farbe
         const k = art[i]; if (k < 0 || art[i + 1] !== k || art[i + 2] !== k || art[i + 3] !== k) { i++; continue; }
@@ -96,8 +96,8 @@ export const GELAENDER = {
         if (t) V.push({ i, t, p }); i += t || steht ? 4 : 1;
       }
       if (!V.length) continue;
-      const nor = new Map(V.filter(v => v.t === 'str' || v.t === 'weg').map(v => [v.i, null])), ix = m.geometry.index.array;
-      if (nor.size) for (let i = 0; i < ix.length; i += 3) { const u = Math.min(ix[i], ix[i + 1], ix[i + 2]); if (nor.get(u) !== null) continue; const [a, b, d] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], e1 = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]], e2 = [p[d] - p[a], p[d + 1] - p[a + 1], p[d + 2] - p[a + 2]]; let nx = e1[1] * e2[2] - e1[2] * e2[1], nz = e1[0] * e2[1] - e1[1] * e2[0]; const l = Math.hypot(nx, nz) || 1; nor.set(u, [nx / l, nz / l]); }
+      const nor = new Map(V.filter(v => v.t === 'str' || v.t === 'weg').map(v => [v.i, null])), ix = m.geometry.index.array, nf = new Uint8Array(nv); for (const i of nor.keys()) nf[i] = 1;
+      if (nor.size) for (let i = 0; i < ix.length; i += 3) { const u = Math.min(ix[i], ix[i + 1], ix[i + 2]); if (!nf[u] || nor.get(u) !== null) continue; const [a, b, d] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], e1 = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]], e2 = [p[d] - p[a], p[d + 1] - p[a + 1], p[d + 2] - p[a + 2]]; let nx = e1[1] * e2[2] - e1[2] * e2[1], nz = e1[0] * e2[1] - e1[1] * e2[0]; const l = Math.hypot(nx, nz) || 1; nor.set(u, [nx / l, nz / l]); }
       const ecke = i => [p[3 * i], p[3 * i + 1], p[3 * i + 2]];
       const innen = new Map(); for (const v of V) if (v.t === 'innen') { const a = ecke(v.i), b = ecke(v.i + 1); rein(innen, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2, a[1]]); }
       for (const v of V) {
@@ -141,9 +141,10 @@ export const GELAENDER = {
         Z.push({ ...s, a: A(w - 0.12, KH + 0.05), b: B(w - 0.12, KH + 0.05), steg: [A(w - 0.19, -DICK), B(w - 0.19, -DICK)] });
       }
     }
+    let sx0 = 1e9, sx1 = -1e9, sz0 = 1e9, sz1 = -1e9; if (schub.size) for (const s of seiten) for (const q of [s.a, s.b]) { sx0 = Math.min(sx0, q[0] - 1); sx1 = Math.max(sx1, q[0] + 1); sz0 = Math.min(sz0, q[2] - 1); sz1 = Math.max(sz1, q[2] + 1); }
     if (schub.size) for (const m of grp.children) {   // Belag der Wege-Brücken mitnehmen
       if (!m.isMesh || m.name || !m.geometry.attributes.uv && !m.geometry.attributes.position) continue; const pa = m.geometry.attributes.position, p = pa.array; if (!m.geometry.index) continue; let da = false;
-      for (let i = 0; i < p.length; i += 3) { if (p[i + 1] < 0.4) continue; const s = schub.get(kf(p[i], p[i + 2])); if (s && Math.abs(p[i + 1] - s[2] - 0.15) < 0.035) { p[i] += s[0]; p[i + 2] += s[1]; da = true; } } if (da) pa.needsUpdate = true;
+      for (let i = 0; i < p.length; i += 3) { if (p[i + 1] < 0.4 || p[i] < sx0 || p[i] > sx1 || p[i + 2] < sz0 || p[i + 2] > sz1) continue; const s = schub.get(kf(p[i], p[i + 2])); if (s && Math.abs(p[i + 1] - s[2] - 0.15) < 0.035) { p[i] += s[0]; p[i + 2] += s[1]; da = true; } } if (da) pa.needsUpdate = true;
     }
     this.zuege(Z, N, F, hoehe);
     for (const s of STUETZEN) if (s[5] === key) this.stuetze(N, s, hoehe);

@@ -82,7 +82,7 @@ function L2S(v) { return Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (
 // Fest bleiben Punkte an Nachbarflächen anderer Grünarten (sonst entstünden Spalten), am Kachelrand und an langen geraden Kanten.
 class Tafel {   // Zahl -> Zahl mit offener Adressierung, etwa fünfmal so schnell wie Map (am Handy zählt jede Millisekunde beim Nachladen)
   constructor(n) { let g = 1024; while (g < n * 2) g *= 2; this.m = g - 1; this.k = new Float64Array(g).fill(-1); this.v = new Int32Array(g); }
-  ort(k) { let h = (Math.imul(k % 4294967296 | 0, 0x9E3779B1) ^ Math.imul(k / 4194304 | 0, 0x85EBCA6B)); h = (h ^ (h >>> 15)) & this.m; while (this.k[h] !== -1 && this.k[h] !== k) h = (h + 1) & this.m; return h; }
+  ort(k) { let h = (Math.imul(k - Math.floor(k / 4294967296) * 4294967296 | 0, 0x9E3779B1) ^ Math.imul(k / 4194304 | 0, 0x85EBCA6B)); h = (h ^ (h >>> 15)) & this.m; while (this.k[h] !== -1 && this.k[h] !== k) h = (h + 1) & this.m; return h; }
 }
 function glatt(P, I, gr) {
   let ne = 0, nv = 0; for (let t = 0; t < I.length; t += 3) if (gr[I[t]] === 1 || gr[I[t]] === 8) ne += 3; if (!ne) return; for (let i = 0; i < gr.length; i++) if (gr[i]) nv++;

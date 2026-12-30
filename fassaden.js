@@ -2,13 +2,15 @@
 // Daten in ms/fassaden/<Kachel>.json, erzeugt von patches/fassaden/bau.py aus haeuser.py (dort steht je Haus eine Zeile). Maße in Metern, Koordinaten der Wand: s entlang, y hoch, d nach außen.
 import * as THREE from 'three';
 let D = new Set(), ORDNER = '', STOFF = null;
+// Eigenständig (greift auf nichts außerhalb zu): leistung.js lässt denselben Text auch im Hintergrundprozess laufen
+export function farbrechner() {
 // Farbton so wählen, dass er nach Licht und Tonemapping ungefähr so aussieht wie angegeben (ACES macht Ziegelrot sonst dunkel und grell)
 const M1 = [[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]], M2 = [[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]];
 const mal = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]), lin = c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 const LICHT = [0.54, 0.51, 0.44].map(c => c * 1.15 / 0.6);   // Mittel aus Sonnen- und Schattenseite im Spiel, samt warmem Sonnenton
 const aces = v => mal(M2, mal(M1, v.map((c, i) => c * LICHT[i])).map(c => (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.432951) + 0.238081)));
 const SPEICHER = new Map();
-export function wandfarbe(r, g, b) {   // Bytes hinein, lineare Vertexfarbe heraus
+function wandfarbe(r, g, b) {   // Bytes hinein, lineare Vertexfarbe heraus
   const k = r << 16 | g << 8 | b; let v = SPEICHER.get(k); if (v) return v;
   let z = [r, g, b].map(c => lin(c / 255));
   for (let n = 0; n < 14; n++) {   // zu hell für dieses Licht: insgesamt dunkler zielen, damit der Farbton bleibt
@@ -18,15 +20,18 @@ export function wandfarbe(r, g, b) {   // Bytes hinein, lineare Vertexfarbe hera
   v = v.map(c => Math.min(1, c));
   SPEICHER.set(k, v); return v;
 }
-const hex = h => { const n = parseInt(h, 16); return wandfarbe(n >> 16, n >> 8 & 255, n & 255); };
-
 // Wandnetze der Kacheln: Bytes in Vertexfarben, die wie gemeint aussehen. Boden, Dächer und Kleinteile (0, 2, 3, 4, 8, 16) bleiben, wie sie sind
 const WANDNETZ = new Set([1, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]);
-export function wandfarben(mat, col) {
+function wandfarben(mat, col) {
   if (!WANDNETZ.has(mat)) return null; const o = new Float32Array(col.length); let l = -1, f;
   for (let k = 0; k < col.length; k += 3) { const h = col[k] << 16 | col[k + 1] << 8 | col[k + 2]; if (h !== l) { f = wandfarbe(col[k], col[k + 1], col[k + 2]); l = h; } o[k] = f[0]; o[k + 1] = f[1]; o[k + 2] = f[2]; }
   return o;
 }
+return { wandfarbe, wandfarben };
+}
+export const { wandfarbe, wandfarben } = farbrechner();
+const hex = h => { const n = parseInt(h, 16); return wandfarbe(n >> 16, n >> 8 & 255, n & 255); };
+
 // Fassade gewöhnlicher Häuser (Achse 3,2 m x 3 m) mit weißen Fensterrahmen in eigener Farbe, Zeile 0 = Unterkante; ladenBild: Schaufensterachse 4 m x 4 m
 export const wandBild = (maskTex, ziegel) => maskTex(256, 256, P => {
   if (ziegel) for (let y = 0; y < 256; y += 6) for (let x = -((y / 6) % 2) * 10; x < 256; x += 20) { P.W(Math.max(0, x), y, x + 20, y + 6, 206); P.W(Math.max(0, x), y, x + 18, y + 5, 222 + P.rnd() * 33 | 0); }

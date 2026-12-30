@@ -135,7 +135,7 @@ export const SCHILDER = {
       const t = tiles.get(`t_${i}_${j}`); if (!t) continue; if (!t.obj) { da = false; continue; } let w = this.w.get(t.obj); if (!w) this.w.set(t.obj, w = new Waende(this.netze(t.obj))); L.push(w); if (!w.fertig) da = false;
     } return da && L.length ? L : (this.offen = L.find(w => !w.fertig) || this.offen, null);
   },
-  netze(o) { const L = []; o.traverse(m => { if (!m.isMesh || m.isInstancedMesh || !m.geometry.index) return; const k = this.X.MATS.indexOf(m.material); if (k === 2 || k === 3 || k === 4 || k === 8) return; L.push({ pos: m.geometry.attributes.position.array, idx: m.geometry.index.array, art: k < 0 ? 2 : k ? 1 : 0 }); }); return L; },
+  netze(o) { const L = []; o.traverse(m => { if (!m.isMesh || m.isInstancedMesh || !m.geometry.index || m.userData.teil) return; const k = this.X.MATS.indexOf(m.material); if (k === 2 || k === 3 || k === 4 || k === 8) return; L.push({ pos: m.geometry.attributes.position.array, idx: m.geometry.index.array, art: k < 0 ? 2 : k ? 1 : 0 }); }); return L; },
   // fertiger Platz, null = keine passende Wand, undefined = kommt noch
   hole(key, x, z, suche) { if (this.fest.has(key)) return this.fest.get(key); if (!this.warte.has(key)) this.warte.set(key, [x, z, suche]); },
   nachbarn(x, z) { const L = [], a = Math.floor(x / 16), b = Math.floor(z / 16); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) L.push(...this.belegt.get(zelle(i, j)) || []); return L; },
