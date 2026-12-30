@@ -6,6 +6,7 @@ import { SP } from './schiess.js';
 import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden.js';   // Häuser nach Referenzfotos (Nutzer 29.12.)
+import { LEISTUNG } from './leistung.js';   // nur Sichtbares zeichnen, Kacheln im Hintergrund entpacken (Nutzer 30.12.)
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
 import { GELAENDER } from './gelaender.js';   // Geländer, Kappen, Breite und Stützen aller Brücken (Nutzer 30.12.)
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
@@ -69,7 +70,7 @@ async function fetchJSON(url, label, share, base) {
     if (total) $('prog').firstChild.style.width = (base + share * got / total) * 100 + '%';
   }
   $('prog').firstChild.style.width = (base + share) * 100 + '%';
-  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+  return new Response(new Blob(parts)).json();
 }
 
 // ------------------------------------------------------------ Renderer
@@ -80,7 +81,7 @@ catch (e) { $('plog').textContent = 'Dein Browser stellt kein WebGL bereit. Bitt
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene();
+const scene = new THREE.Scene(); LEISTUNG.init(scene);
 const SKY = new THREE.Color('#c9d8e8');
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 320, 1500);
@@ -391,41 +392,43 @@ async function decodeTile(txt, cx, cz) {
   return out;
 }
 async function loadTile(key, i, j) {
-  const txt = await (await fetch(`${DATA}tiles/${key}.txt`)).text();
+  const an = await fetch(`${DATA}tiles/${key}.txt`); if (!an.ok) throw new Error(an.status); const roh = await an.arrayBuffer();
   const [cx, cz] = tileCenter(i, j); const grp = new THREE.Group();
-  for (const { pos, col, uv, idx, mat } of await decodeTile(txt, cx, cz)) {
+  for (const { pos, col, uv, idx, mat, lc: fertig, my: hoch, tauben } of await LEISTUNG.hinten.tu('kachel', { roh, cx, cz }) || await decodeTile(new TextDecoder().decode(roh), cx, cz)) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    let lc = wandfarben(mat, col); if (!lc) { lc = new Float32Array(col.length); for (let k = 0; k < col.length; k++) lc[k] = S2L[col[k]]; }
+    let lc = fertig || wandfarben(mat, col); if (!lc) { lc = new Float32Array(col.length); for (let k = 0; k < col.length; k++) lc[k] = S2L[col[k]]; }
     geo.setAttribute('color', new THREE.BufferAttribute(lc, 3));
     if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, MATS[mat] || tileMat); mesh.matrixAutoUpdate = false; grp.add(mesh);
-    if (mat === 2) addTilePigeons(key, pos, idx, cx, cz, 0); else if (mat === 0 && grp.children.length === 1) addTilePigeons(key, pos, idx, cx, cz, 2, col);   // Plaetze fuer Tauben: Kopfsteinpflaster, Gruen (erstes Netz = Boden)
+    if (mat === 2) addTilePigeons(key, pos, idx, cx, cz, 0, null, tauben); else if (mat === 0 && grp.children.length === 1) addTilePigeons(key, pos, idx, cx, cz, 2, col, tauben);   // Plaetze fuer Tauben: Kopfsteinpflaster, Gruen (erstes Netz = Boden)
     if (mat === 8) { mesh.renderOrder = -1; mesh.castShadow = mesh.receiveShadow = false; continue; }
-    let my = 0; for (let k = 1; k < pos.length; k += 3) if (pos[k] > my) my = pos[k];
+    let my = hoch || 0; if (hoch === undefined) for (let k = 1; k < pos.length; k += 3) if (pos[k] > my) my = pos[k];
     mesh.receiveShadow = true; mesh.castShadow = my > 0.6;   // Gebaeude, Gelaender, Hecken werfen Schatten, Boden nicht
   }
-  FRIESENRING.bau(grp, key, MATS[20]);
+  const luft = () => new Promise(r => setTimeout(r));
+  await luft(); FRIESENRING.bau(grp, key, MATS[20]);
   PICASSO.bau(grp, key);
-  MUSEUM.bau(grp, key);
+  await luft(); MUSEUM.bau(grp, key);
   LUECKEN.bau(grp, key, MATS);
-  PARKDECK.bau(grp, key, MATS);
+  await luft(); PARKDECK.bau(grp, key, MATS);
   await FASSADEN.bau(grp, key);
-  BRUECKEN.bau(grp, key, MATS);
+  await luft(); BRUECKEN.bau(grp, key, MATS);
   THEATER.bau(grp, key);
-  HALT.bau(grp, key);
+  await luft(); HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
-  TANK.bau(grp, key);
-  LOKALE.bau(grp, key, GFX.lite);
+  await luft(); TANK.bau(grp, key);
+  await luft(); LOKALE.bau(grp, key, GFX.lite);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
-  KRONE.bau(grp, MATS);   // Hecken und Gebüsch mit Laub
+  await luft(); KRONE.bau(grp, MATS); await luft();   // Hecken und Gebüsch mit Laub
   if (TREE_TILES.has(key)) {
     try { const d = await treeData(key); if (!d) throw new Error('fehlt'); addTileTrees(grp, LUECKEN.baeume(key, Array.isArray(d) ? d : d.t)); if (d.w) addTileWalk(key, key === 't_10_13' ? MUSEUM.wege(d.w) : d.w); if (d.b) addTileBike(key, d.b); }
     catch (e) { console.warn('Baeume', key, e); }
   }
+  await LEISTUNG.teilen(grp);   // zuletzt: große Netze in Stücke, die einzeln aus dem Bild fallen
   return grp;
 }
 window.__decodeTile = decodeTile;
@@ -483,7 +486,7 @@ function addTileTrees(grp, a) {
     }
   }
   for (const im of [trunk, leaf, needle]) { im.userData.shared = true; im.computeBoundingSphere(); grp.add(im); }
-  leaf.userData.krone = [nb, nl]; needle.userData.krone = [0, nn]; if (KRONEN.aus) for (const im of [leaf, needle]) im.count = im.userData.krone[0];
+  leaf.userData.krone = [nb, nl]; needle.userData.krone = [0, nn]; LEISTUNG.baeume(grp, trunk, leaf, needle, nb); if (KRONEN.aus) for (const im of [leaf, needle]) im.count = im.userData.krone[0];
   KRONE.neu();
 }
 // Ansicht von oben (Nutzer 29.12.): Baumkronen aus, damit sie die Straße nicht verdecken; Stämme und Büsche bleiben
@@ -492,7 +495,7 @@ function kronen(aus) {
   if (KRONEN.aus === aus) return; KRONEN.aus = aus;
   for (const t of tiles.values()) if (t.obj) for (const m of t.obj.children) if (m.userData.krone) m.count = m.userData.krone[aus ? 0 : 1];
   for (const m of KRONEN.alt) m.visible = !aus;
-  KRONE.neu();
+  KRONE.neu(); LEISTUNG.neu();
 }
 
 let W, COLL;
@@ -523,8 +526,9 @@ const LEVG = new Map(), E3G = new Map(), LC = 20;
 function initLev(L) {
   // v9w5 (Nutzer 21:22, Brueckenaufgaenge holperig): Segmente, die sich an einem Endpunkt fortsetzen (gleiche Hoehe), bekommen dort
   // eine runde Kappe statt 0,5 m Ueberstand -> keine Keil-Luecke an Knicken (Deck nur mit Deck, Gelaende mit allem). Wie road3d.T.
-  const seen = new Set(), U = [], EK = new Map(), ek = (x, z) => Math.round(x * 2) * 1e6 + Math.round(z * 2);
-  for (const k in L.s || {}) for (const a of L.s[k]) { const key = a.join(','); if (seen.has(key)) continue; seen.add(key); U.push(a); }
+  const U = [], EK = new Map(), ek = (x, z) => Math.round(x * 2) * 1e6 + Math.round(z * 2);
+  const gleich = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && String(a[i]) !== String(b[i])) return false; return true; }, da = new Map();
+  for (const k in L.s || {}) for (const a of L.s[k]) { const key = a[0] * 8192 + a[1] + a[3] / 64 + a[4] / 4096, l = da.get(key); if (l) { if (l.some(b => gleich(a, b))) continue; l.push(a); } else da.set(key, [a]); U.push(a); }
   for (const a of U) for (const [x, z, h] of [[a[0], a[1], a[2]], [a[3], a[4], a[5]]]) { const k = ek(x, z); let l = EK.get(k); if (!l) EK.set(k, l = []); l.push([a, h]); }
   const joint = (a, x, z, h) => (EK.get(ek(x, z)) || []).some(([b, g]) => b !== a && Math.abs(g - h) < 0.3 && (!a[10] || b[10]));
   for (const a of U) {
@@ -828,8 +832,8 @@ function buildProps() {
   const inst = (geo, mat, list, place) => {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => { const [ox, oy, oz] = place || [0, 0, 0]; q.setFromEuler(e.set(0, p[3], 0)); v.set(ox, oy, oz).applyQuaternion(q); m4.compose(v.add(new THREE.Vector3(p[1], p.y || 0, p[2])), q, one); im.setMatrixAt(i, m4); });
-    im.frustumCulled = false; scene.add(im); return im;
-  };
+    im.frustumCulled = false; NETZE.push(im); return im;   // nicht in die Szene: LEISTUNG zeichnet daraus, was im Blickfeld liegt
+  }, NETZE = [];
   const grey = new THREE.MeshLambertMaterial({ color: '#6e7277' }), dark = new THREE.MeshLambertMaterial({ color: '#25282b' });
   const L = by.get('L') || [];
   if (L.length) {
@@ -864,6 +868,7 @@ function buildProps() {
     inst(back, new THREE.MeshLambertMaterial({ map: tex, color: '#000', emissive: '#80868c', transparent: true, alphaTest: 0.5 }), list);
   }
   buildFurniture(by, inst);
+  LEISTUNG.kleinteile(NETZE);
 }
 // v9m: Umlauf 40 s je Kreuzung (Versatz je Kreuzung): Phase 0 gruen 0-16 s, Phase 1 gruen 20-36 s, je 3 s gelb, dazwischen alles rot.
 // Phase 2 (Fussgaengerampel auf der Strecke): fuer Autos 30 s gruen, 3 s gelb, 7 s rot. Rueckgabe 0 gruen, 1 gelb, 2 rot.
@@ -1397,9 +1402,9 @@ function pigeonNear(x, z, R, fn) {   // erster Platz im Umkreis (grob, je Raster
   return null;
 }
 // Kopfsteinpflaster (art 0) oder Gruen (art 2, nach der Bodenfarbe) einer geladenen Kachel: je 50-m-Feld der Punkt darauf, der einem festen Zufallspunkt am naechsten liegt
-function addTilePigeons(key, pos, idx, cx, cz, art, col) {
-  const F = 50, best = new Map();
-  for (let i = 0; i < idx.length; i += 3) {
+function addTilePigeons(key, pos, idx, cx, cz, art, col, fertig) {
+  const F = 50, best = fertig || new Map();
+  if (!fertig) for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ax = pos[a], az = pos[a + 2], ux = pos[b] - ax, uz = pos[b + 2] - az, vx = pos[c] - ax, vz = pos[c + 2] - az;
     if (art === 2 && !(col[a + 1] > col[a] + 15 && col[a + 1] > col[a + 2] + 40)) continue;
     if (Math.abs(ux * vz - uz * vx) < 1) continue;                            // Splitter unter 0,5 m2
@@ -1780,16 +1785,23 @@ function buildFurniture(by, inst) {
 // ------------------------------------------------------------ Kachel-Streaming
 function tileCenter(i, j) { return [W.x0 + (i + 0.5) * W.tile, W.z0 - (j + 0.5) * W.tile]; }
 function updateTiles(px, pz) {
+  const neu = [];
   for (const [i, j] of W.tiles) {
     const key = `t_${i}_${j}`; const [cx, cz] = tileCenter(i, j); const d = Math.hypot(cx - px, cz - pz);
     const t = tiles.get(key);
-    if (d < GFX.load && !t) {
+    if (d < GFX.load && !t) neu.push([d, key, i, j]);
+    else if (d > GFX.drop && t && t.obj) {
+      LEISTUNG.weg(t.obj); scene.remove(t.obj); t.obj.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); }); tiles.delete(key); PEDS.lines.delete(key); BIKES.lines.delete(key);
+    }
+  }
+  let frei = 4; for (const t of tiles.values()) if (t.loading) frei--;
+  if (neu.length && frei > 0) {
+    neu.sort((a, b) => a[0] - b[0]);
+    for (const [, key, i, j] of neu.slice(0, frei)) {
       tiles.set(key, { loading: true });
       loadTile(key, i, j).then(obj => {
-        const cur = tiles.get(key); if (!cur) return; cur.obj = obj; cur.loading = false; scene.add(obj);
+        const cur = tiles.get(key); if (!cur) return; cur.obj = obj; cur.loading = false; const [x, z] = tileCenter(i, j); LEISTUNG.dazu(obj, START.an || Math.hypot(x - camera.position.x, z - camera.position.z) < 800); updateTiles(st.x, st.z);
       }).catch(e => { console.error('Kachel', key, String(e && e.stack || e)); tileErr++; setTimeout(() => tiles.delete(key), 3000); });
-    } else if (d > GFX.drop && t && t.obj) {
-      scene.remove(t.obj); t.obj.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); }); tiles.delete(key); PEDS.lines.delete(key); BIKES.lines.delete(key);
     }
   }
 }
@@ -4838,9 +4850,9 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { LOKALE, REGLER, GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { LEISTUNG, LOKALE, REGLER, GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
-  KRONE.schritt(scene, camera, tiles, GFX.lite); renderer.render(scene, camera); if (!COCKPIT.an) return;
+  KRONE.schritt(scene, camera, tiles, GFX.lite); LEISTUNG.schritt(camera, KRONE.S); renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
   COCKPIT.zeichnen({ renderer, camera, scene, car, id: WB.id, st, rpm: p ? Math.max(0, Math.min(1, ENG.rpm / 7000)) : Math.min(1, 0.12 + Math.abs(st.v) / 60), kleid: AUSRUESTER.tracht().kleid + (AUSRUESTER.tracht().weste === 'training' ? '+' : ''), haut: FIGUR.fahrer().skin || SKIN[0], blau: siren && (ph < 70 || (ph > 140 && ph < 210) || (ph > 300 && ph < 370) || (ph > 440 && ph < 510)) });
 }
@@ -4885,7 +4897,7 @@ function loop(t) {
   }
   if (sirenNode) sirenNode.lp.frequency.value = camMode === 1 ? 2600 : 6500;   // im Wagen gedaempft
   if (tileErr && !loop.warned) { loop.warned = true; toast('Kartenteile konnten nicht geladen werden'); }
-  const kmh = Math.round(Math.abs(st.v) * 3.6); $('spd').firstChild.textContent = kmh + ' ';
+  const kmh = Math.round(Math.abs(st.v) * 3.6); if (kmh !== loop.kmh) { loop.kmh = kmh; $('spd').firstChild.textContent = kmh + ' '; }
   { // v9l: belegtes Tempolimit der aktuellen Strasse (OSM maxspeed / Tempo-30-Zone); Tacho rot, wenn deutlich zu schnell (ohne Martinshorn)
     const lim = ROUTE.cur && W.nets ? W.nets[ROUTE.cur.i] : 0, el = $('lim');
     if (lim !== ROUTE.lim) { ROUTE.lim = lim; el.textContent = lim || ''; el.style.display = lim ? 'flex' : 'none'; }
@@ -5015,10 +5027,10 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   // v9s (Nutzer): Poller ohne Kollision. Manche stehen in Wirklichkeit nicht (mehr) da, und im Einsatz darf die Polizei sie
   // herausnehmen. Sperrlinien (2-Punkt-Eintraege in coll.json), auf denen ein Poller steht, entfallen; Schranken und Tore bleiben.
   { const pg = new Map(), PC = 4; for (const p of W.props || []) if (p[0] === 'B') { const k = Math.floor(p[1] / PC) * 100000 + Math.floor(p[2] / PC); let l = pg.get(k); if (!l) pg.set(k, l = []); l.push(p); }
-    let nb = 0;
+    let nb = 0; const um = new Set(); for (const k of pg.keys()) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) um.add(k + a * 100000 + b);   // Felder, in deren Nähe überhaupt ein Poller steht
     for (const k in COLL) COLL[k] = COLL[k].filter(e => {
       if (e.length !== 4) return true;
-      for (let t = 0; t <= 1; t += 0.5) { const x = e[0] + (e[2] - e[0]) * t, z = e[1] + (e[3] - e[1]) * t, cx = Math.floor(x / PC), cz = Math.floor(z / PC);
+      for (let t = 0; t <= 1; t += 0.5) { const x = e[0] + (e[2] - e[0]) * t, z = e[1] + (e[3] - e[1]) * t, cx = Math.floor(x / PC), cz = Math.floor(z / PC); if (!um.has(cx * 100000 + cz)) continue;
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of pg.get((cx + a) * 100000 + cz + b) || []) if (pdist(q[1], q[2], e[0], e[1], e[2], e[3]) < 0.15) { nb++; return false; } }
       return true;
     });
