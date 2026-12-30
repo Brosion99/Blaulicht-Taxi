@@ -75,11 +75,12 @@ const KAPITEL = [
     { t: 'Raus geht es durch den Kreis an der Tür oder mit dem Knopf „Wache verlassen“ oben rechts.', z: '#wrraus', raum: 1, ort: [0, 3.2, PI], tun: 'Verlass die Wache', ok: () => TUT.drin && !WR.an && !WR.wechsel, hilf: () => WR.schluss(true) }] },
   { n: 'Das Menü', l: [
     { t: ['<kbd>Esc</kbd> öffnet das Menü. Das Spiel steht dann, auch deine Einsatzzeit.', 'Hier öffnest du das Menü. Das Spiel steht dann, auch deine Einsatzzeit.'], z: ['#menubtn', '#tM'], menue: 1, tun: 'Öffne das Menü', ok: () => X.menue(), hilf: () => X.menueAuf(true) },
-    { t: 'Ganz oben stehen dein Dienstgrad, deine Figur und die Errungenschaften.', menue: 2, z: '#xpf', roll: '#xpf' },
+    { t: ['Die Einstellungen sind in Reiter geteilt. Unter „Gameplay“ stehen zuerst dein Dienstgrad, deine Figur und die Errungenschaften.', 'Die Einstellungen sind links in Reiter geteilt. Unter „Gameplay“ stehen zuerst dein Dienstgrad, deine Figur und die Errungenschaften.'], menue: 2, z: '#gtab-spiel,#xpf', roll: '#xpf' },
     { t: 'Wähle hier, in welchen Stadtteilen deine Einsätze liegen, von welcher Wache du startest und wie weit die Fahrten sind. Fang ruhig klein an.', menue: 2, z: '#gdist,#gwache,#gdiff', roll: '#gdist' },
-    { t: 'Unter „Spielstand“ bekommst du einen Code. Damit nimmst du alles auf ein anderes Gerät mit.', menue: 2, z: '#gscode', roll: '#gscode' },
-    { t: 'Darunter stellst du Funkstimme und Lautstärke ein, dann Kamera, Schärfe und Grafik. Ruckelt es, hilft „Einfache Grafik“.', menue: 2, z: '#gvoice,#geinf', roll: '#gvoice' },
-    { t: ['Unten stehen alle Tasten zum Nachlesen. Mit „Zum Hauptmenü“ hörst du auf, in der Kampagne wird dabei gespeichert.', 'Mit „Zum Hauptmenü“ hörst du auf, in der Kampagne wird dabei gespeichert.'], menue: 2, z: '#ghaupt' },
+    { t: 'Unter „Grafik“ bestimmst du, wie viel in der Stadt los ist: geparkte Autos, Verkehr, Fußgänger, Radfahrer, Busse. Ruckelt es, hilft weniger davon oder „Einfache Grafik“.', menue: 2, z: '#gtab-grafik,[data-stufe=auto]', roll: '[data-stufe=park]' },
+    { t: 'Unter „Ton“ wählst du die Funkstimme und die Lautstärken.', menue: 2, z: '#gtab-ton,#gvoice', roll: '#gvoice' },
+    { t: 'Unter „Speichern“ bekommst du einen Code. Damit nimmst du deinen Spielstand auf ein anderes Gerät mit.', menue: 2, z: '#gtab-stand,#gscode', roll: '#gscode' },
+    { t: ['Unter „Steuerung“ stehen Kamera und alle Tasten zum Nachlesen. Mit „Zum Hauptmenü“ hörst du auf, in der Kampagne wird dabei gespeichert.', 'Unter „Steuerung“ stehen Kamera und Bedienung. Mit „Zum Hauptmenü“ hörst du auf, in der Kampagne wird dabei gespeichert.'], menue: 2, z: '#gtab-steuer,#ghaupt', roll: '#gcam' },
     { t: ['Schließ das Menü mit <kbd>Esc</kbd> oder „Weiterfahren“.', 'Schließ das Menü mit „Weiterfahren“.'], menue: 2, z: '#gclose', tun: 'Schließ das Menü', ok: () => !X.menue(), hilf: () => X.menueAuf(false) },
     { t: 'Im Hauptmenü wartet neben der Kampagne auch das Freie Lernen: nur Einsätze, ohne Punkte, alle Hilfen frei.' },
     { t: 'Und es gibt den Mehrspieler: Bis zu acht Streifenwagen fahren um die Wette zum selben Einsatz.' }] },
@@ -138,7 +139,7 @@ export const TUT = {
     if (!s.raum && (WR.an || WR.wechsel) && !s.wache) WR.schluss(true); if (s.raum && !WR.an && !WR.wechsel) X.hinein();
     if (s.pause === 2 && !X.pause()) X.pausieren(true); else if (!s.pause && X.pause()) X.pausieren(false);
     if (s.einsatz && !(m() && !m().ok && m().kind === (s.einsatz === 'holen' ? 'pickup' : 'deliver'))) this.einsatz(s.einsatz);
-    if (s.vor) s.vor(); this.text(); if (s.roll) requestAnimationFrame(() => { const q = document.querySelector(s.roll), b = q && q.closest('.mbody'), o = q && (q.closest('.opt') || q); if (b) b.scrollTop += o.getBoundingClientRect().top - b.getBoundingClientRect().top - 8; });
+    if (s.vor) s.vor(); this.text(); if (s.roll) requestAnimationFrame(() => { const q = document.querySelector(s.roll), r = q && q.closest('section[data-r]'), b = q && q.closest('.mbody'); if (r) document.getElementById('gtab-' + r.dataset.r).click(); const o = q && (q.closest('.opt') || q); if (b) b.scrollTop += o.getBoundingClientRect().top - b.getBoundingClientRect().top - 8; });
   },
   einsatz(art) { const pr = this.kap === PRUEFUNG; X.einsatz(art, pr ? 350 : 220, pr ? 800 : 520); },
   neu() {   // X, Menü „Einsatz überspringen“ und Ende der Pause
