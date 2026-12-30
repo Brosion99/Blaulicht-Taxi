@@ -28,21 +28,22 @@ function naehe(e, g) {   // Abstand der Eingabe zum Namen; Vertipper in der Endu
 }
 const passtZu = (d, g) => Math.floor(d) <= erlaubt(g);
 
+const UMBENANNT = {'Lüderitzweg': 'Rotkehlchenweg', 'Woermannweg': 'Zaunkönigweg'};   // alter Name: neuer Name, seit 30.12. im Spiel
 export const LERNPC = {
   ...BLITZ, offen: false, X: null, S: null, F: new Set(), B: new Set(), K: new Set(), W: new Map(), z: 0, beste: 0, wege: 0, art: '', zuende: null,   // F gefunden, B benannt, K je gewusst, W Fehlerkartei: Name -> [Stufe, fällig bei Frage z]; beste = je gewusste Straßen, wege = Wege ohne Tipp
   wahlen: { teile: null, haupt: true, laenge: 0 }, v: { x: 0, z: 0, sc: 0.1 },
   init(X) { this.X = X; let g = null; try { g = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } if (g && typeof g === 'object') this.lesen(g); },   // X: { welt(), gebiete(), ton() } aus game.js
   // ---------------------------------------------------------- Speichern
   lesen(g) {
-    const l = q => Array.isArray(q) ? q.filter(n => typeof n === 'string') : [], n = q => Number.isFinite(q) && q > 0 ? Math.floor(q) : 0; this.F = new Set(l(g.F)); this.B = new Set(l(g.B)); this.K = new Set([...l(g.K), ...this.F, ...this.B]);
-    this.W = new Map((Array.isArray(g.W) ? g.W : []).filter(q => Array.isArray(q) && typeof q[0] === 'string').map(q => [q[0], [klemm(n(q[1]), 0, 2), n(q[2])]])); this.z = n(g.z); this.beste = Math.max(n(g.beste), this.K.size); this.wege = n(g.wege); this.blitz = n(g.blitz); this.neu = Array.isArray(g.neu) ? g.neu : null;
+    const l = q => Array.isArray(q) ? q.filter(n => typeof n === 'string').map(n => UMBENANNT[n] || n) : [], n = q => Number.isFinite(q) && q > 0 ? Math.floor(q) : 0; this.F = new Set(l(g.F)); this.B = new Set(l(g.B)); this.K = new Set([...l(g.K), ...this.F, ...this.B]);
+    this.W = new Map((Array.isArray(g.W) ? g.W : []).filter(q => Array.isArray(q) && typeof q[0] === 'string').map(q => [UMBENANNT[q[0]] || q[0], [klemm(n(q[1]), 0, 2), n(q[2])]])); this.z = n(g.z); this.beste = Math.max(n(g.beste), this.K.size); this.wege = n(g.wege); this.blitz = n(g.blitz); this.neu = Array.isArray(g.neu) ? g.neu : null;
     if (g.wahlen && typeof g.wahlen === 'object') this.wahlen = { teile: Array.isArray(g.wahlen.teile) && g.wahlen.teile.length ? l(g.wahlen.teile) : null, haupt: g.wahlen.haupt !== false, laenge: klemm(n(g.wahlen.laenge), 0, 2) };
   },
   stand() { return { F: [...this.F], B: [...this.B], K: [...this.K].filter(n => !this.F.has(n) && !this.B.has(n)), W: [...this.W].map(([n, q]) => [n, ...q]), z: this.z, beste: this.beste, wege: this.wege, blitz: this.blitz, neu: this.neu || undefined, wahlen: this.wahlen }; },
   sichern() { if (DEBUG.an) return; try { localStorage.setItem(KEY, JSON.stringify(this.stand())); } catch (e) { } },
   debug(an) { if (an === !!this.echt) return; if (an) { this.echt = this.stand(); this.lesen({ beste: 300, wege: 30, wahlen: this.wahlen }); } else { const g = this.echt; this.echt = null; this.lesen(g); } },   // Debug-Modus: eigener Stand, danach gilt wieder der echte
   // Teil des Spielstand-Codes: Straßen als Bitfeld in der Reihenfolge von world.json, mit Prüfwert der Liste. Passt sie nicht (andere Kartenfassung), zählen nur beste und wege.
-  sig() { const S = this.X.welt().streets; let h = 7; for (const s of S) for (let i = 0; i < s.n.length; i++) h = Math.imul(h, 31) + s.n.charCodeAt(i) | 0; return h; },
+  sig() { /* mit den alten Namen gerechnet, sonst gälten alte Codes nicht mehr */ const NEU = Object.fromEntries(Object.entries(UMBENANNT).map(([a, b]) => [b, a])); const S = this.X.welt().streets; let h = 7; for (const s of S) { const n = NEU[s.n] || s.n; for (let i = 0; i < n.length; i++) h = Math.imul(h, 31) + n.charCodeAt(i) | 0; } return h; },
   code() {
     const W = this.X.welt(), d = this.echt ? { ...this.echt, K: [...this.echt.K, ...this.echt.F, ...this.echt.B] } : { ...this.stand(), K: [...this.K] }, a = [d.beste, d.wege]; if (!W || !d.K.length && !d.W.length) return { lp: a };
     const nr = new Map(W.streets.map((s, i) => [s.n, i])), bits = l => { const b = new Uint8Array(Math.ceil(W.streets.length / 8)); let m = 0; for (const n of l) { const i = nr.get(n); if (i === undefined) continue; b[i >> 3] |= 1 << (i & 7); m = Math.max(m, (i >> 3) + 1); } return btoa(String.fromCharCode(...b.subarray(0, m))).replace(/=+$/, ''); };
