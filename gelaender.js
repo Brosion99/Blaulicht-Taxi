@@ -14,7 +14,9 @@ const SG = new Map(), DG = new Map(), AG = new Map(); // Gitter dieser Seiten, a
 const rein = (G, x, z, o) => { const k = Math.floor(x / Q) * 1e5 + Math.floor(z / Q); let l = G.get(k); if (!l) G.set(k, l = []); l.push(o); };
 function* nah(G, x, z) { const a = Math.floor(x / Q), b = Math.floor(z / Q); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const l = G.get(i * 1e5 + j); if (l) yield* l; } }
 // Lage eines Punkts zu einem Deckstück: [seitlich (+ links), Höhe dort, längs drin?]
-function lage(a, x, z) { const dx = a[3] - a[0], dz = a[4] - a[1], L = Math.hypot(dx, dz) || 1, t = ((x - a[0]) * dx + (z - a[1]) * dz) / (L * L), c = Math.max(0, Math.min(1, t)); return [(dz * (x - a[0]) - dx * (z - a[1])) / L, a[2] + (a[5] - a[2]) * c, t * L > -0.6 && (t - 1) * L < 0.6]; }
+// Höhenabweichung (m) an der Stelle t längs, q quer: 16. Feld in lev.json, wo eine Straße auf die Höhe einer wichtigeren gezogen ist
+function abw(a, t, q) { const D = a[15]; if (!D) return 0; const c = Math.max(0, Math.min(1, t)), v = Math.max(0, Math.min(3.999, 2 + 2 * q / Math.max(q > 0 ? a[6] : a[7], 0.1))), i = Math.floor(v), f = v - i; return ((D[i] * (1 - f) + D[i + 1] * f) * (1 - c) + (D[i + 5] * (1 - f) + D[i + 6] * f) * c) / 100; }
+function lage(a, x, z) { const dx = a[3] - a[0], dz = a[4] - a[1], L = Math.hypot(dx, dz) || 1, t = ((x - a[0]) * dx + (z - a[1]) * dz) / (L * L), c = Math.max(0, Math.min(1, t)); const q = (dz * (x - a[0]) - dx * (z - a[1])) / L; return [q, a[2] + (a[5] - a[2]) * c + abw(a, t, q), t * L > -0.6 && (t - 1) * L < 0.6]; }
 const ENDEN = new Map();              // Brückenenden (freie Enden der Deckketten) im Gitter: [x, z, Höhe]
 const gruen = (x, z) => BRUECKEN.gruen.some(g => { let d = false; for (let i = 0, j = g.p.length - 1; i < g.p.length; j = i++) { const a = g.p[i], b = g.p[j]; if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) d = !d; } return d; });   // Grünbrücken haben eigene Ränder
 
@@ -58,7 +60,7 @@ export const GELAENDER = {
     for (const o of D) if (o.a[6] <= 1.5 && o.a[7] <= 1.5) { if (!steil(o.a)) { S.add(o); continue; }   // Treppen: Geländer ja, aber keine Verbreiterung und keine Sperren
       const a = o.a, l = Math.hypot(a[3] - a[0], a[4] - a[1]) || 1; for (const s of [1, -1]) { const w = { x: (a[0] + a[3]) / 2 + s * (a[4] - a[1]) / l * (s > 0 ? a[6] : a[7]), z: (a[1] + a[4]) / 2 - s * (a[3] - a[0]) / l * (s > 0 ? a[6] : a[7]), h: (a[2] + a[5]) / 2, s: 0.3, g: true, l }; NEU.push(w); rein(SG, w.x, w.z, w); } }
     // Nachbardeck in ähnlicher Höhe: Abstand vom Rand oder null
-    const nachbar = (a, s) => { const dx = a[3] - a[0], dz = a[4] - a[1], l = Math.hypot(dx, dz) || 1, e = s > 0 ? a[6] : a[7]; for (const w of [0.4, 1, 1.6, 2.2, 2.9]) { const x = (a[0] + a[3]) / 2 + s * dz / l * (e + w), z = (a[1] + a[4]) / 2 - s * dx / l * (e + w), h = (a[2] + a[5]) / 2;
+    const nachbar = (a, s) => { const dx = a[3] - a[0], dz = a[4] - a[1], l = Math.hypot(dx, dz) || 1, e = s > 0 ? a[6] : a[7]; for (const w of [0.4, 1, 1.6, 2.2, 2.9]) { const x = (a[0] + a[3]) / 2 + s * dz / l * (e + w), z = (a[1] + a[4]) / 2 - s * dx / l * (e + w), h = (a[2] + a[5]) / 2 + abw(a, 0.5, s * e);
       for (const b of nah(DG, x, z)) { if (b === a) continue; const [q, y, d] = lage(b, x, z); if (d && Math.abs(y - h) < 0.7 && q < b[6] && -q < b[7]) { const m = lage(b, (a[0] + a[3]) / 2 + s * dz / l * e, (a[1] + a[4]) / 2 - s * dx / l * e)[0]; return Math.max(0, m > 0 ? m - b[6] : -m - b[7]); } } } return null; };
     let n = 0;
     while (S.size) {   // Kette aus gleichgerichteten Stücken
@@ -68,8 +70,8 @@ export const GELAENDER = {
       for (const s of [1, -1]) {
         const N = K.map(q => nachbar(q.a, s)), da = N.filter(v => v !== null), eng = da.length * 2 > K.length, br = eng ? Math.min(LUECKE, Math.max(...da) + 0.05) : WEG; plus[s > 0 ? 0 : 1] = br;
         for (const { a, k } of K) { const dx = a[3] - a[0], dz = a[4] - a[1], l = Math.hypot(dx, dz) || 1, e = s > 0 ? a[6] : a[7], ux = s * dz / l, uz = -s * dx / l;
-          const w = { x: (a[0] + a[3]) / 2 + ux * e, z: (a[1] + a[4]) / 2 + uz * e, h: (a[2] + a[5]) / 2, s: br, g: !eng, l }; NEU.push(w); rein(SG, w.x, w.z, w);
-          if (!eng) { const r = v => Math.round(v * 10) / 10, f = e + br - 0.25; if (!gruen(w.x, w.z)) SPERR.push([(a[0] + a[3]) / 2 + ux * (e + br + 1.2), (a[1] + a[4]) / 2 + uz * (e + br + 1.2), Math.max(Math.abs(a[2]), Math.abs(a[5])) < 0.5, [r(a[0] + ux * f), r(a[1] + uz * f), r(a[3] + ux * f), r(a[4] + uz * f), r(Math.min(a[2], a[5]) - 1), r(Math.max(a[2], a[5]) + 1.6)], [0.05, 0.5, 0.95].map(t => [a[0] + ux * f + dx * t, a[1] + uz * f + dz * t, a[2] + (a[5] - a[2]) * t])]); } }
+          const w = { x: (a[0] + a[3]) / 2 + ux * e, z: (a[1] + a[4]) / 2 + uz * e, h: (a[2] + a[5]) / 2 + abw(a, 0.5, s * e), s: br, g: !eng, l }, ha = a[2] + abw(a, 0, s * e), hb = a[5] + abw(a, 1, s * e); NEU.push(w); rein(SG, w.x, w.z, w);
+          if (!eng) { const r = v => Math.round(v * 10) / 10, f = e + br - 0.25; if (!gruen(w.x, w.z)) SPERR.push([(a[0] + a[3]) / 2 + ux * (e + br + 1.2), (a[1] + a[4]) / 2 + uz * (e + br + 1.2), Math.max(Math.abs(ha), Math.abs(hb)) < 0.5, [r(a[0] + ux * f), r(a[1] + uz * f), r(a[3] + ux * f), r(a[4] + uz * f), r(Math.min(ha, hb) - 1), r(Math.max(ha, hb) + 1.6)], [0.05, 0.5, 0.95].map(t => [a[0] + ux * f + dx * t, a[1] + uz * f + dz * t, ha + (hb - ha) * t])]); } }
       }
       for (const { a } of K) { a[6] += plus[0]; a[7] += plus[1]; if (plus[0] === WEG) a[6] -= 0.3; if (plus[1] === WEG) a[7] -= 0.3; }
     }
@@ -148,7 +150,7 @@ export const GELAENDER = {
     if (N.p.length) grp.add(N.mesh(ST.fest, true)); if (F.p.length) { const m = F.mesh(ST.stab, false); m.renderOrder = 1; grp.add(m); }
   },
   // steht (x, z, h) mitten auf einer Fahrbahn oder einem Weg gleicher Höhe?
-  imWeg(x, z, h) { for (const a of nah(AG, x, z)) { const dx = a[3] - a[0], dz = a[4] - a[1], l2 = dx * dx + dz * dz || 1, t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; if (t < 0 || t > 1) continue; const q = (dz * (x - a[0]) - dx * (z - a[1])) / Math.sqrt(l2); if (q < a[6] - 0.55 && -q < a[7] - 0.55 && Math.abs(a[2] + (a[5] - a[2]) * t - h) < 0.75) return true; } return false; },
+  imWeg(x, z, h) { for (const a of nah(AG, x, z)) { const dx = a[3] - a[0], dz = a[4] - a[1], l2 = dx * dx + dz * dz || 1, t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; if (t < 0 || t > 1) continue; const q = (dz * (x - a[0]) - dx * (z - a[1])) / Math.sqrt(l2); if (q < a[6] - 0.55 && -q < a[7] - 0.55 && Math.abs(a[2] + (a[5] - a[2]) * t + abw(a, t, q) - h) < 0.75) return true; } return false; },
   // liegt an (x, z) in Höhe h schon ein Deck?
   belegt(x, z, h) { for (const b of nah(DG, x, z)) { const [q, y, d] = lage(b, x, z); if (d && Math.abs(y - h) < 1.5 && q < b[6] + 0.3 && -q < b[7] + 0.3) return true; } return false; },
   zuege(Z, N, F, hoehe) {
