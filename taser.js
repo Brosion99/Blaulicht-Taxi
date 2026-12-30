@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { DEBUG } from './debug.js';
 const KEY = 'sm_taser', GELB = '#f0cf1c', SCHWARZ = '#131519', RILLE = '#5a626f', GRIFF = '#3b414b', KOECHER = '#30353f';
 export const KARTUSCHEN = 2, SCHEIBEN = 6, NOETIG = 5;   // Kartuschen im Gerät, Scheiben je Probe, nötige Treffer
-const ZEIT = 5, SPREIZ = Math.tan(7 * Math.PI / 180), PX = 400, BREIT = 0.72, HOCH = 1.84;   // Sekunden je Scheibe, Winkel zwischen den Pfeilen, Bildpunkte je Meter, Größe der Scheibe
-const WEGE = [[3.2, -0.1, 0], [4.2, 0.35, 0], [5.2, -0.3, 0], [4.6, 0, 0.45], [6.2, 0.1, 0.4], [7, 0, 0.55]];   // je Scheibe Entfernung zum Auge, Platz, Tempo zur Seite in m/s
+const ZEIT = 3, SPREIZ = Math.tan(7 * Math.PI / 180), PX = 400, BREIT = 0.72, HOCH = 1.84;   // Sekunden je Scheibe, Winkel zwischen den Pfeilen, Bildpunkte je Meter, Größe der Scheibe
+const WEGE = [[3.6, -0.15, 0], [4.6, 0.1, 0.45], [5.4, -0.1, 0.55], [5, 0, 0.7], [6.4, 0.1, 0.65], [7, 0, 0.8]];   // je Scheibe Entfernung zum Auge, Platz, Tempo zur Seite in m/s (in der Spitze das Anderthalbfache); schwerer seit dem zweiten Wunsch vom 30.12.
 export const TASER = {
   frei: false, an: true, probe: null, wechsel: () => { },
   laden() { try { const g = JSON.parse(localStorage.getItem(KEY)) || {}; this.frei = !!g.frei; this.an = g.an !== false; } catch (e) { } },
@@ -78,7 +78,7 @@ export const PROBE = {
   bild(dt, c) {   // je Bild, solange die Übung zu sehen ist
     const { s } = this, laeuft = s.phase === 'laeuft', q = this.g; if (laeuft && dt > 0) {
       this.t += dt; if (this.zu > 0) this.zu -= dt; else q.rotation.y = this.fertig && this.rest < 0.3 ? Math.min(Math.PI / 2, q.rotation.y + dt * 8) : Math.max(0, q.rotation.y - dt * 8);
-      if (this.v && !this.fertig) q.position.x = this.X + this.x0 + Math.sin(this.t * this.v / 0.5) * 0.5;
+      if (this.v && !this.fertig) q.position.x = this.X + this.x0 + Math.sin(this.t * this.v / 0.5) * 0.42 + Math.sin(this.t * this.v / 0.5 * 2.3 + 1) * 0.14;   // zwei Schwingungen, damit die Umkehr nicht vorhersehbar ist
       if (this.zu <= 0 && (this.rest -= dt) <= 0) { if (!this.fertig) { this.liste.push(false); this.fertig = true; this.rest = 0.8; const [x, y] = s.punkt(); s.melden('Zu spät', x, y, 'weg'); s.stand(); } else if (++this.n >= SCHEIBEN) { this.weg(); s.phase = 'aus'; s.uhr = 0.3; } else { this.naechste(); s.stand(); } } }
     const zeig = laeuft && !(s.laedt > 0) && !this.fertig; if (laeuft) { const [nx, ny] = s.punkt(); this.punkte(c, nx, ny).forEach(([x, y], i) => { const m = this.laser[i], r = 0.0042 * (c.position.z - q.position.z); m.visible = zeig; m.scale.setScalar(Math.max(0.012, r)); m.position.set(x, y, q.position.z + 0.02); }); } else for (const m of this.laser) m.visible = false;
     if (this.draht.visible) { const a = this.draht.geometry.attributes.position, m = new THREE.Vector3(); s.waffe.updateMatrixWorld(); this.enden.forEach(([x, y], i) => { this.waffe.localToWorld(m.set(i ? 0.008 : -0.008, 0.014, -0.18)); a.setXYZ(i * 2, m.x, m.y, m.z); a.setXYZ(i * 2 + 1, x, y, q.position.z + 0.012); }); a.needsUpdate = true; if (this.rest < 0.3 || !laeuft) this.draht.visible = false; }
