@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { KLANG, buildEngine, setEngine, motorLauf } from './motor.js';   // Motorgeräusche (Nutzer 29.12.)
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
 import { SP } from './schiess.js';
+import { TASER, taserHolster } from './taser.js';
+import { westenmass } from './uniformen.js';
 import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden.js';   // Häuser nach Referenzfotos (Nutzer 29.12.)
@@ -3268,7 +3270,7 @@ function unb64u(s) { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); re
 function saveCode(g = curSave()) {
   const J = l => JSON.stringify([...l, HAENDLER.maske()]), b = b64u(J([g.score | 0, g.done | 0, g.crew | 0, g.sinceWache | 0, g.wacheAt | 0, g.x, g.z, Math.round((g.h || 0) * 1000), g.wsel || '', g.callsign || '', WR.maske()]));
   const c = b64u(JSON.stringify([...JSON.parse(unb64u(b)), ERFOLGE.code(), XP.xp, GRUPPE.code(WR.geholt), FAHND.code(), LERNPC.code(), TUT.code()]));   // dreizehntes Feld: Errungenschaften, vierzehntes: XP, fünfzehntes: Dienstgruppe und weitere Kollegen
-  const d = b64u(JSON.stringify([...JSON.parse(unb64u(c)), FIGUR.code(), XP.code(), AUSRUESTER.code()]));   // eigene Figur als { fig: [...] }, unabhängig vom Platz in der Liste
+  const d = b64u(JSON.stringify([...JSON.parse(unb64u(c)), FIGUR.code(), XP.code(), AUSRUESTER.code(), TASER.code()]));   // eigene Figur als { fig: [...] }, unabhängig vom Platz in der Liste
   return `BT1.${d}.${saveHash(d)}`;
 }
 function parseCode(s) {
@@ -3277,10 +3279,10 @@ function parseCode(s) {
     const a = JSON.parse(unb64u(m[1])); if (!Array.isArray(a) || a.length < 10) return null;
     const [score, done, crew, sinceWache, wacheAt, x, z, h, wsel, cs] = a;
     if (![score, done, crew, sinceWache, wacheAt, x, z, h].every(Number.isFinite) || done < 0 || Math.abs(x) > 3e4 || Math.abs(z) > 3e4) return null;
-    return { v: 1, uf: (a.find(q => q && Number.isInteger(q.uf)) || {}).uf, tu: TUT.aus(a), fig: FIGUR.aus(a), xs: XP.aus(a), erf: a[12], xp: a[13], dgr: a[14], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', fa: (a.find(q => q && Array.isArray(q.fa)) || {}).fa, lp: (a.find(q => q && Array.isArray(q.lp)) || {}).lp, koll: a[10] | 0 };
+    return { v: 1, tz: TASER.aus(a), uf: (a.find(q => q && Number.isInteger(q.uf)) || {}).uf, tu: TUT.aus(a), fig: FIGUR.aus(a), xs: XP.aus(a), erf: a[12], xp: a[13], dgr: a[14], t: Date.now(), score, done, crew, sinceWache, wacheAt, callsign: typeof cs === 'string' ? cs.slice(0, 40) : '', x, z, h: h / 1000, wagen: a[11] | 0, wsel: typeof wsel === 'string' ? wsel.slice(0, 80) : '', fa: (a.find(q => q && Array.isArray(q.fa)) || {}).fa, lp: (a.find(q => q && Array.isArray(q.lp)) || {}).lp, koll: a[10] | 0 };
   } catch (e) { return null; }
 }
-function storeSave(g) { FAHND.dazu(g.fa); LERNPC.dazu(g.lp); WR.dazu(g.koll | 0, g.dgr); AUSRUESTER.dazuNeu(g.uf); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done, g.xs); ERFOLGE.dazu(g.erf); FIGUR.dazu(g.fig); TUT.dazu(g.tu); }
+function storeSave(g) { FAHND.dazu(g.fa); LERNPC.dazu(g.lp); WR.dazu(g.koll | 0, g.dgr); AUSRUESTER.dazuNeu(g.uf); try { localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { } HAENDLER.dazu(g.wagen | 0); if (g.wsel) setWacheSel(g.wsel); XP.dazu(g.xp, g.done, g.xs); ERFOLGE.dazu(g.erf); FIGUR.dazu(g.fig); TUT.dazu(g.tu); TASER.dazu(g.tz); }
 const BAD_CODE = 'Der Code ist unvollständig oder hat einen Tippfehler.';
 function initImport() {   // Startbildschirm: Code eines anderen Geraets uebernehmen
   const b = $('impb'); if (!b) return;
@@ -3470,7 +3472,7 @@ function figurBauen(o) {   // Blickrichtung -z
     boxG(0.17, 0.06, 0.15, 0, 1.5, 0, '#a9c3e2'), boxG(0.12, 0.13, 0.04, -0.11, 1.09, -0.155, UNI.pouch), boxG(0.12, 0.13, 0.04, 0.11, 1.09, -0.155, UNI.pouch),
     boxG(0.09, 0.08, 0.04, 0.12, 1.24, -0.152, UNI.pouch), boxG(0.06, 0.12, 0.04, -0.15, 1.39, -0.16, '#0c0d10'), boxG(0.012, 0.07, 0.012, -0.135, 1.48, -0.16, '#0c0d10'),
     boxG(0.46, 0.04, 0.05, 0, 1.47, 0.0, UNI.vest));
-  if (uni) uniRumpf(o, g, UX, figMat); else add(merge(body), g);
+  if (uni) { uniRumpf(o, g, UX, figMat); taserHolster(o, g, UX, figMat, westenmass); } else add(merge(body), g);
   const head = new THREE.Group(); head.position.y = 1.63; g.add(head);
   const hp = figKopf(o, head, UX, figMat);
   if (o.muetze) { const n = head.children.length, l = uniMuetze(UX, head, o.muetze); hp.push(...muetzeHoch(l, head.children.slice(n))); } else if (o.helm) hp.push(...uniHelm(UX, undefined, o.helm, head));
