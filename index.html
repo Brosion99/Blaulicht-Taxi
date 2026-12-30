@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '428b991f81f2';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '2bbe18cb4f61';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -408,6 +408,8 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div class="szwei"><button type="button" id="sfigur" disabled>Deine Figur</button><button type="button" id="seinst" disabled>Einstellungen</button></div>
 </div>
 <div class="sseite" data-s="einzel" hidden>
+<button type="button" class="sgross drei" id="tutstart">Tutorial <small id="tutstand"></small></button>
+<p class="tutt">Lerne als Kommissaranwärter alle Bereiche und Knöpfe kennen und verdiene deinen ersten Stern.</p>
 <button type="button" class="sgross" data-zu="schicht" data-modus="kampagne">Kampagne <small id="kstand"></small></button>
 <p>Sammle Punkte und XP, schalte Streifenwagen und Uniformen frei. Dein Stand wird gespeichert. Hilfe und Unfälle kosten Punkte.</p>
 <button type="button" class="sgross zwei" data-zu="schicht" data-modus="lernen">Freies Lernen <small>ohne Punkte</small></button>
@@ -473,6 +475,7 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./uniformen.js'] = './uniformen.js' + v;
   m['./erfolge.js'] = './erfolge.js' + v;
   m['./xp.js'] = './xp.js' + v;
+  m['./tutorial.js'] = './tutorial.js' + v;
   m['./tipp.js'] = './tipp.js' + v;
   m['./museum.js'] = './museum.js' + v;
   m['./cockpit.js'] = './cockpit.js' + v;
