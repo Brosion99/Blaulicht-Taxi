@@ -25,9 +25,9 @@ export const WR = {
   init(G, X) {
     this.G = G; this.X = X; this.laden();
     const css = document.createElement('style'); css.textContent = CSS; document.head.append(css);
-    const d = this.ui = document.createElement('div'); d.id = 'wrui'; d.innerHTML = `<div id="wrkopf"><b></b><span></span></div><div id="wrname"><b></b></div><button id="wrf" type="button"></button><button id="wrraus" type="button">Wache verlassen</button>
+    const d = this.ui = document.createElement('div'); d.id = 'wrui'; d.innerHTML = `<div id="wrkopf"><b></b><span></span></div><div id="wrname"><b></b></div><button id="wrf" type="button"></button><button id="wrraus" type="button">Wache verlassen</button><button id="wrcam" type="button" aria-label="Kamera wechseln" title="Kamera wechseln (C)"><svg class="ic" viewBox="0 0 30 24" aria-hidden="true"><path d="M2.5 8.5h4l1.8-2.6h6.4l1.8 2.6h4V19h-18z"/><circle cx="11.5" cy="13.6" r="3"/><path d="M22.5 5h5.5M26 3l2 2-2 2M28 10.5h-5.5M24.5 8.5l-2 2 2 2" stroke-width="1.7"/></svg><kbd>C</kbd></button>
 <div id="wrk"><kbd>W A S D</kbd> gehen · <kbd>Umschalt</kbd> laufen · <kbd>Maus ziehen</kbd> umsehen · <kbd>F</kbd> ansprechen · <kbd>C</kbd> Kamera · <kbd>Esc</kbd> Menü</div><div id="wrj"><i></i></div>`;
-    $('fade').before(d); this.eingabe();
+    $('fade').before(d); this.eingabe(); this.augen = lies('sm_camw', 0) === 1;
   },
   // ---------------------------------------------------------- Errungenschaften
   laden() {
@@ -288,6 +288,12 @@ export const WR = {
     for (let n = 0; n < 2; n++) { for (const f of this.fest) { if (f[4] > 1.7) continue; const px = klemm(this.x, f[0], f[1]), pz = klemm(this.z, f[2], f[3]), dx = this.x - px, dz = this.z - pz, d = Math.hypot(dx, dz); if (d >= r) continue; if (d > 1e-5) { this.x = px + dx / d * r; this.z = pz + dz / d * r; } else { const w = [this.x - f[0], f[1] - this.x, this.z - f[2], f[3] - this.z], k = w.indexOf(Math.min(...w)); if (k === 0) this.x = f[0] - r; else if (k === 1) this.x = f[1] + r; else if (k === 2) this.z = f[2] - r; else this.z = f[3] + r; } }
       for (const p of this.da) { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz), R = 0.55; if (d < R && d > 1e-5) { this.x = p.x + dx / d * R; this.z = p.z + dz / d * R; } } }
   },
+  ausweichen(dt, ho, q, max) {   // Zusatzneigung (hoch) und Schulter (seite: 1 rechts, -1 links), mit denen die Kamera genug Abstand zur Figur behält
+    const reicht = (h, s) => { const p = this.pitch + h, cp = Math.cos(p), sp = Math.sin(p), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let d = 0.1; for (; d <= soll; d += 0.1) { const r = Math.min(1, d / 1.4) * q * s; if (!this.frei(this.x + sy * cp * d + cy * r, ho + sp * d, this.z + cy * cp * d - sy * r)) break; } return d - 0.1; }, soll = Math.min(max, 1.4);
+    let best = -1, zh = 0, zs = 1; const s0 = this.zs ?? 1;
+    suche: for (let h = 0; ; h += 0.15) { const n = Math.min(h, Math.max(0, 1.42 - this.pitch)); for (const s of [s0, 0, -s0 || 1]) { const d = reicht(n, s) - n * 0.02; if (d > best + 0.05) { best = d; zh = n; zs = s; } if (d >= soll - 0.15 - n * 0.02) break suche; } if (n < h) break; }
+    this.zs = zs; const k = dt > 0.0011 ? 1 - Math.exp(-dt * 7) : dt > 0 ? 1 : 0; this.hoch = (this.hoch || 0) + (zh - (this.hoch || 0)) * k; this.seite = (this.seite ?? 1) + (zs - (this.seite ?? 1)) * k;
+  },
   bild(dt, t, halt) {
     if (LERNPC.offen) return;   // die Lernkarte deckt alles zu
     const { G } = this, k = G.keys, touch = this.X.touch(); let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (this.stick) { ix = this.stick.dx; iz = -this.stick.dy; } if (this.wechsel || halt || this.belegt() || SP.an) ix = iz = 0;
@@ -303,11 +309,11 @@ export const WR = {
     // nächste ansprechbare Person: nah und nicht durch die Wand
     let w = null, wd = 2.3; for (const p of this.da) { const d = Math.hypot(p.x - this.x, p.z - this.z), dh = Math.abs(dreh(this.h, Math.atan2(-(p.x - this.x), -(p.z - this.z)))); if (zone(p.x, p.z) !== zone(this.x, this.z)) continue; const e = d + (dh > 1.6 ? 0.5 : 0); if (e < wd) { wd = e; w = p; } } this.wer = SP.zone(this.x, this.z) ? null : SPIEGEL.vor(this) ? SPIEGEL : w;
     // Kamera hinter der Figur, vor Wänden und Möbeln näher heran; C = eigene Augen
-    const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55 * klemm(FIGUR.f.cm / 176, 0.92, 1.1);
+    const c = this.cam, a = innerWidth / innerHeight; if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix(); } const pi = this.pitch + (this.augen || SP.an ? 0 : this.hoch || 0), cp = Math.cos(pi), sp = Math.sin(pi), bx = Math.sin(this.yaw) * cp, bz = Math.cos(this.yaw) * cp, ho = 1.55 * klemm(FIGUR.f.cm / 176, 0.92, 1.1);
     if (SP.an) { SP.bild(dt, c); this.ich.visible = false; }
     else if (this.augen) { c.position.set(this.x, FIGUR.auge, this.z); c.lookAt(this.x - bx, FIGUR.auge - sp, this.z - bz); this.ich.visible = false; }
-    else { this.nah = (this.nah || 0) + ((this.redet || this.belegt() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q, rz = -Math.sin(this.yaw) * q, ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
-      let d = 0; for (; d < max; d += 0.1) if (!this.frei(...ort(d))) break; d = Math.max(0, d - 0.1); this.weit = d < this.weit ? d : this.weit + (d - this.weit) * Math.min(1, dt * 4); const o = ort(this.weit); c.position.set(...o); c.lookAt(o[0] - bx * 2, o[1] - sp * 2, o[2] - bz * 2); this.ich.visible = this.weit > 0.75; }
+    else { this.nah = (this.nah || 0) + ((this.redet || this.belegt() ? 1 : 0) - (this.nah || 0)) * Math.min(1, dt * 4); const q = 0.55 + this.nah * 0.5, max = 2.9 - this.nah * 0.9, rx = Math.cos(this.yaw) * q * (this.seite ?? 1), rz = -Math.sin(this.yaw) * q * (this.seite ?? 1), ort = d => { const s = Math.min(1, d / 1.4); return [this.x + bx * d + rx * s, ho + sp * d, this.z + bz * d + rz * s]; };   // etwas über die rechte Schulter, damit die eigene Figur nichts verdeckt
+      this.ausweichen(dt, ho, q, max); let d = 0; for (; d < max; d += 0.1) if (!this.frei(...ort(d))) break; d = Math.max(0, d - 0.1); this.weit = d < this.weit ? d : this.weit + (d - this.weit) * Math.min(1, dt * 4); const o = ort(this.weit); c.position.set(...o); const v = pi - (this.hoch || 0) * 0.35; c.lookAt(o[0] - Math.sin(this.yaw) * Math.cos(v), o[1] - Math.sin(v), o[2] - Math.cos(this.yaw) * Math.cos(v)); this.ich.visible = this.weit > 0.5; }
     if (this.pcT != null) { const q = sanft(this.pcT), [p, r] = this.pcVon; c.position.set(-6.65, 1.16, -1.62); c.lookAt(-6.65, 1.05, -2.295); c.position.lerpVectors(p, _a.copy(c.position), q); c.quaternion.slerpQuaternions(r, c.quaternion.clone(), q); this.ich.visible = this.pcT < 0.5; }
     this.licht.castShadow = G.sun.castShadow; c.updateMatrixWorld(); if (!FIGUR.offen) { if (!SP.an) SPIEGEL.zeichnen(this, G.renderer, c); G.renderer.render(this.raum, c); } this.anzeige(touch);
   },
@@ -316,10 +322,12 @@ export const WR = {
     const sp = SP.zone(this.x, this.z), al = this.vorAlbum(), fa = !w && this.vorFahndung(), pc = !al && this.vorPc(), bo = !w && this.vorBoard(), zeig = (w || sp || bo || fa || al || pc) && (!p || sp) && !this.belegt() && !this.wechsel && !SP.an, s = zeig ? (sp ? 'Schießen' : fa ? 'Fahndungen ansehen' : al ? 'Album' : pc ? 'An den PC setzen' : bo ? 'Errungenschaften' : w.text ? w.text : w.bekannt ? `${w.name} ansprechen` : 'Ansprechen') : ''; if (b.dataset.s !== s + touch) { b.dataset.s = s + touch; b.style.display = zeig ? '' : 'none'; b.innerHTML = touch ? '' : '<kbd>F</kbd> '; b.append(s); }
   },
   // ---------------------------------------------------------- Bedienung
-  taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.augen = !this.augen; },
+  blick(augen) { this.augen = !!augen; try { localStorage.setItem('sm_camw', augen ? 1 : 0); } catch (e) { } },   // Kamera: eigene Augen oder hinter der Figur
+  taste(e) { if (SP.an) { SP.taste(e); return; } if (e.repeat || this.belegt()) return; if (e.code === 'KeyF' || e.code === 'Enter') this.ansprechen(); else if (e.code === 'KeyC') this.blick(!this.augen); },
   eingabe() {
     const d = this.ui; $('wrf').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.G.ton(); this.ansprechen(); }); $('wrraus').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.raus(); });
-    for (const id of ['wrf', 'wrraus']) $(id).tabIndex = -1;
+    $('wrcam').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!this.belegt()) this.blick(!this.augen); });
+    for (const id of ['wrf', 'wrraus', 'wrcam']) $(id).tabIndex = -1;
     d.addEventListener('contextmenu', e => e.preventDefault());
     d.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); this.G.ton();
       if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && !this.stick) { this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; const j = $('wrj'); j.style.display = 'block'; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.firstChild.style.transform = ''; }
@@ -355,6 +363,7 @@ body.wr #fade,body.wr #toast,body.wr #sub{z-index:2}body.wr.touch #topl{z-index:
 #wrname{position:absolute;display:none;transform:translate(-50%,-100%);pointer-events:none;background:var(--acc);color:#111;border-radius:6px;padding:3px 16px;font:700 30px/1.15 "Barlow Condensed",sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.45)}
 #wrf{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--acc);padding:4px 18px;font-size:22px;white-space:nowrap}#wrf kbd,#wrk kbd{font:600 .85em "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 6px;color:#fff}
 #wrraus{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));padding:0 16px;background:var(--panel)}
+#wrcam{position:absolute;top:calc(66px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));display:flex;align-items:center;gap:8px;padding:0 12px;min-height:44px;background:var(--panel)}#wrcam kbd{font:600 14px "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 6px;color:#fff}body.touch #wrcam{top:calc(58px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right))}body.touch #wrcam kbd{display:none}
 #wrk{position:absolute;left:16px;bottom:16px;background:var(--panel);padding:8px 12px;border-radius:6px;font-size:13px;color:#c6d2e6}
 #wrj{position:absolute;display:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(10,18,32,.3);pointer-events:none}#wrj i{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.55)}
 body.touch #wrk{display:none}body.touch #wrkopf{padding:3px 14px;font-size:14px;top:calc(6px + env(safe-area-inset-top))}body.touch #wrkopf b{font-size:17px}body.touch #wrraus{top:calc(6px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right))}

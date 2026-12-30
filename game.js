@@ -4380,6 +4380,7 @@ function syncMenu() {
   for (const x of $('gdiff').children) x.setAttribute('aria-pressed', +x.dataset.d === diff);
   for (const x of $('ghint').children) x.setAttribute('aria-pressed', +x.dataset.h === hintMode);
   for (const x of $('gcam').children) x.setAttribute('aria-pressed', +x.dataset.c === camMode);
+  for (const x of $('gcamw').children) x.setAttribute('aria-pressed', !!+x.dataset.c === !!WR.augen);
   const vs = $('gvoice'); vs.textContent = '';
   if (!VOICE.list.length) { const o = document.createElement('option'); o.textContent = 'keine deutsche Stimme im Browser'; vs.append(o); vs.disabled = true; }
   else { vs.disabled = false; for (const v of VOICE.list) { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name.replace(/^Microsoft /, '') + (/natural|online|neural/i.test(v.name) ? ' (natürlich)' : ''); o.selected = v === VOICE.lst; vs.append(o); } }
@@ -4413,6 +4414,7 @@ function menuUI() {
   $('geng').oninput = e => { setEngVol(+e.target.value / 200); $('gengv').textContent = Math.round(ENG.vol * 200) + ' %'; };
   $('gstreet').onchange = e => { showStreet = e.target.checked; try { localStorage.setItem('sm_street', showStreet ? 1 : 0); } catch (e) { } };
   $('gwisch').onchange = e => { CAMO.um = e.target.checked ? -1 : 1; try { localStorage.setItem('sm_wisch', e.target.checked ? 1 : 0); } catch (e) { } };
+  $('gcamw').onclick = e => { const b = e.target.closest('button'); if (!b) return; WR.blick(+b.dataset.c); syncMenu(); };
   $('gwischw').onchange = e => { WR.um = e.target.checked ? -1 : 1; try { localStorage.setItem('sm_wischw', e.target.checked ? 1 : 0); } catch (e) { } };
   $('gshadow').onchange = e => spielwerte(() => setShadows(e.target.checked));
   $('gtouch').onchange = e => setTouchUI(e.target.checked, true);
