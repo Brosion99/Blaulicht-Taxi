@@ -7,8 +7,11 @@ import { sterneSetzen } from './uniformen.js';
 import { MUSEUM } from './museum.js';        // LWL-Museum an der Rothenburg (Nutzer 29.12.)
 import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden.js';   // Häuser nach Referenzfotos (Nutzer 29.12.)
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
+import { GELAENDER } from './gelaender.js';   // Geländer, Kappen, Breite und Stützen aller Brücken (Nutzer 30.12.)
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
+import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
+import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
@@ -407,7 +410,11 @@ async function loadTile(key, i, j) {
   PARKDECK.bau(grp, key, MATS);
   await FASSADEN.bau(grp, key);
   BRUECKEN.bau(grp, key, MATS);
+  THEATER.bau(grp, key);
   HALT.bau(grp, key);
+  await new Promise(r => setTimeout(r));   // eigener Rechenschritt
+  GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
+  TANK.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
   KRONE.bau(grp, MATS);   // Hecken und Gebüsch mit Laub
@@ -538,14 +545,14 @@ function initLev(L) {
 }
 function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (fuer Decks), -1e3 = nur Gelaende, 1e3 = hoechstes Deck
   const l = LEVG.get(Math.floor(x / LC) * 100000 + Math.floor(z / LC)); if (!l) return 0;
-  let num = 0, den = 0, dk = -1e9, di = -1e9, td = 0, tn = 1e9, t0 = 1e9, t1 = -1e9;
+  let num = 0, den = 0, dk = -1e9, di = -1e9, dn = -1e9, du = 1e9, td = 0, tn = 1e9, t0 = 1e9, t1 = -1e9;
   for (const o of l) {
     const t = ((x - o.x1) * o.dx + (z - o.z1) * o.dz) / o.L2, al = t * o.L;
     const ue = o.dk ? 1.5 : 0.5, cap = al < -ue ? o.j1 : al > o.L + ue ? o.j2 : null; if (cap === false || cap === undefined) continue;   // v9w5: Kappe an Stossstellen
     const tc = t < 0 ? 0 : t > 1 ? 1 : t, lat = (o.dz * (x - o.x1) - o.dx * (z - o.z1)) / o.L; let hh = o.h1 + tc * (o.h2 - o.h1);
     const e = lat > 0 ? o.eL : o.eR, a = cap ? Math.hypot(al < 0 ? al : al - o.L, lat) : Math.abs(lat);
     if (o.dv) { const q = Math.max(0, Math.min(3.999, 2 + 2 * lat / Math.max(e, 0.1))), i = Math.floor(q), f = q - i, D = o.dv; hh += ((D[i] * (1 - f) + D[i + 1] * f) * (1 - tc) + (D[i + 5] * (1 - f) + D[i + 6] * f) * tc) / 100; }   /* Kontakt: Hoehe der wichtigeren Strasse */
-    if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3) { if (hh > dk) dk = hh; if (al >= 0 && al <= o.L && hh > di) di = hh; } continue; }
+    if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3) { if (hh > dk) dk = hh; const ue_ = al < 0 ? -al : al > o.L ? al - o.L : 0; if (ue_ < du) { du = ue_; dn = hh; } if (al >= 0 && al <= o.L && hh > di) di = hh; } continue; }
     const sw = lat > 0 ? o.s1 + tc * (o.s2 - o.s1) : o.r1 + tc * (o.r2 - o.r1);
     let r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3); if (a <= e && al >= 0 && al <= o.L) { td = 1; if (Math.abs(hh - y) < Math.abs(tn - y)) tn = hh; if (hh < t0) t0 = hh; if (hh > t1) t1 = hh; }
     if (cap) { const bey = al < 0 ? -al : al - o.L; if (bey > r * 2.5) r = bey / 2.5; }   // v9z28: Kappe hinter dem Segmentende schnell abschwaechen (sonst Treppe an Hangstrecken)
@@ -553,6 +560,7 @@ function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (
     const w = ((1 - r) / (r + 0.02)) ** 2; num += w * hh * (1 - r); den += w;   // gewichtetes Mittel wie road3d.T
   }
   const T = t1 - t0 > 1.2 ? tn : den > 0 ? num / den : 0;
+  if (di < -1e8 && dk - dn < 1.5) dk = dn;
   if (di > -1e9 && dk - di < 1.2) dk = di; else if (di < -1e8 && td && Math.abs(dk - T) < 1.3) return T;
   if (dk > -1e9 && T > y + 1.3) return dk;   // v9w3: im Tunnel (Gelaende darueber)
   return dk > T ? dk : T;
@@ -1165,6 +1173,7 @@ async function initParked() {
   for (let i = 0; i < n; i++) {
     const x = xi[i] / 100, z = zi[i] / 100; P.x[i] = x; P.z[i] = z; P.h[i] = hi[i] / 65536 * Math.PI * 2 - Math.PI; P.c[i] = (ci[3 * i] << 16) | (ci[3 * i + 1] << 8) | ci[3 * i + 2];
     if (wsp.some(([a, b]) => Math.abs(a - x) < 6.5 && Math.abs(b - z) < 6.5)) continue;   // nicht auf dem Startplatz an der Wache
+    if (TANK.frei(x, z)) continue;   // nicht auf Zapfinseln
     const k = Math.floor(x / P.GC) * 100000 + Math.floor(z / P.GC); let l = P.grid.get(k); if (!l) P.grid.set(k, l = []); l.push(i);
   }
   P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110; P.nahR = GFX.lite ? 26 : 42;
@@ -4814,7 +4823,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
   KRONE.schritt(scene, camera, tiles, GFX.lite); renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
@@ -5015,10 +5024,11 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   MUSEUM.start(W, COLL);
   await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/')]);
   HALT.start(W, COLL);
+  await TANK.start(W, COLL, DATA + 'tankstellen.json');
   SCHILDER.start(COLL);
   PARKDECK.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
-  try { const r = await fetch(DATA + 'lev.json'); if (r.ok) initLev(PARKDECK.decks(await r.json())); } catch (e) { console.warn('lev.json', e); }   // v9t
+  try { const r = await fetch(DATA + 'lev.json'); if (r.ok) { initLev(GELAENDER.decks(PARKDECK.decks(await r.json()))); initLev(GELAENDER.sperren((x, z) => surfAt(x, z, -1e3))); } } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   initRules(); initRoutes(); initSigLines();
