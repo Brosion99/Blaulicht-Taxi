@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { DEBUG } from './debug.js';
 const $ = id => document.getElementById(id), klemm = (x, a, b) => Math.max(a, Math.min(b, x)), KEY = 'sm_schiess2';   // neuer Schlüssel seit Kimme und Korn: Die leichteren Bestwerte davor sind nicht vergleichbar
 const X = 13.5, AUGE = [X, 1.62, 2.75], ZY = 1.55, FERN = -8.3, STAND = -5, HOL = 0.9;   // Bahnmitte, Augenpunkt, Höhe der Scheibe, Ruheplatz, Schussentfernung, herangeholt
-const RING = 0.038, SCHUSS = 10, MAGAZIN = 12, DAUER = 30, KLAPP = 0.15;                  // Ringbreite in Metern, Schusszahl, Magazin und Sekunden bei den Klappscheiben, deren Radius
+const RING = 0.038, SCHUSS = 10, MAGAZIN = 15, DAUER = 30, KLAPP = 0.15;                  // Ringbreite in Metern, Schusszahl, Schüsse je Magazin (Nutzer 30.12.), Sekunden bei den Klappscheiben, deren Radius
 const TIEFE = 1.2, KIMME = [0.055, 0.01], LINIE = 0.17;   // Abstand der Kimme vom Auge, ihre Lage an der Waffe (Höhe, Tiefe), Weg bis zum Korn
 // Schwanken der Waffe, Wandern des Korns, Verstärkung am Ziel, Bildgröße der Waffe; alles in halben Bildhöhen
 const HALTUNG = { p: { arm: 0.11, korn: 0.06, weg: 5, gross: 14 }, k: { arm: 0.04, korn: 0.032, weg: 3, gross: 10 } }, KORNMAX = 0.13; HALTUNG.v = HALTUNG.p; HALTUNG.d = HALTUNG.b = HALTUNG.l = HALTUNG.k;
@@ -25,7 +25,8 @@ const ARTEN = ['p', 'k', 'd', 'b', 'v', ...(ideeAn('ballons') ? ['l'] : [])], ze
 const _v = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3();
 
 export const SP = {
-  an: false, phase: '', art: 'p', best: LEER(), probe: null, ziel: { x: 0, y: 0 }, korr: { x: 0, y: 0 }, tasten: new Set(),
+  an: false, phase: '', art: 'p', best: LEER(), probe: null, mag: MAGAZIN,   // mag gilt ohne Zeitdruck über die Runde hinaus, sonst käme bei zehn Schuss nie ein Nachladen
+  ziel: { x: 0, y: 0 }, korr: { x: 0, y: 0 }, tasten: new Set(),
   // ---------------------------------------------------------- Bahn 2 im Raum; H: { S, B, bild, tafel, neu, schrift, schild, colored, merge, mat } aus wachraum.js
   bauen(W, H) {
     this.W = W; this.H = H; const { S, B, bild, tafel, schild, colored, merge, mat } = H;
@@ -71,7 +72,7 @@ export const SP = {
   zone(x, z) { return x > 12.6 && x < 14.6 && z > 2.5 && z < 4.3; },
   oeffnen() {
     if (this.an) return; const W = this.W; this.an = true; W.redet = null; W.stick = W.zieh = null; W.vx = W.vz = 0; $('wrj').style.display = 'none'; for (const k in W.G.keys) W.G.keys[k] = false;
-    document.body.classList.add('sp'); this.tasten.clear(); this.blick = null; this.haende.visible = true; addEventListener('keydown', this.esc, true); addEventListener('keyup', this.los); this.wahl();
+    document.body.classList.add('sp'); this.mag = MAGAZIN; this.tasten.clear(); this.blick = null; this.haende.visible = true; addEventListener('keydown', this.esc, true); addEventListener('keyup', this.los); this.wahl();
   },
   schliessen() {
     if (!this.an) return; this.an = false; this.phase = ''; document.body.classList.remove('sp'); removeEventListener('keydown', this.esc, true); removeEventListener('keyup', this.los); this.finger = this.kfinger = null; if (this.ui.contains(document.activeElement)) document.activeElement.blur();
@@ -81,8 +82,8 @@ export const SP = {
   steigen(q, warte) { q.ab = warte; q.weg = false; q.gold = Math.random() < 0.12; const mat = this.lfarben[q.gold ? BALLON.farben.length : Math.floor(Math.random() * BALLON.farben.length)]; q.h.material = q.k.material = mat; const i = Math.floor(Math.random() * 3); q.z = BALLON.z[i]; q.x0 = X + (Math.random() * 2 - 1) * (0.62 + i * 0.1); q.y = 0.2; q.v = (0.55 + Math.random() * 0.35 + this.t * 0.012) * (q.gold ? 1.35 : 1); q.ph = Math.random() * 7; q.m.visible = false; },   // gegen Ende steigen sie schneller, goldene immer
   wahl() { this.phase = 'wahl'; this.duell = false; this.ui.classList.remove('duell'); this.aufbau('p'); this.ziel.x = this.ziel.y = 0; const b = this.werte(); this.fenster('Schießstand', 'Das grüne Korn mittig und bündig in die Kimme, sonst geht der Schuss versetzt.', ARTEN.map((k, i) => ({ k: String(i + 1), t: UEBUNG[k].name, s: UEBUNG[k].info + (b[k] ? k === 'v' ? ` (${zeig(k, b[k])})` : ` · Bestwert ${zeig(k, b[k]).replace(/ (Ringe|Punkte|Schüsse)$/, '')}` : ''), f: () => this.start(k) })).concat({ k: 'Esc', t: 'Zurück in den Wachraum', leise: 1, f: () => this.schliessen() }), 'breit'); },
   start(art) {
-    Object.assign(this, { art, phase: 'vor', uhr: 3, t: 0, punkte: 0, schuss: 0, mag: uhrwerk(art) ? MAGAZIN : SCHUSS, laedt: 0, pause: 0, stoss: 0, wackel: Math.random() * 50, naechste: 0.2, letzte: -1, treffer: 0, falsch: 0, zeiten: [], frueh: 0, gruen: null, warten: 0, rich: { n: 0, punkte: 0, uhr: 0 } }); this.duell = art === 'v'; this.ziel.x = 0; this.ziel.y = -0.1; this.korr.x = this.korr.y = 0; this.finger = this.kfinger = null;
-    this.fensterZu(); this.ui.classList.toggle('klapp', uhrwerk(art)); this.ui.classList.toggle('duell', this.duell); this.aufbau(art); if (art === 'd') this.naechsteDeut(); this.ballons.forEach((q, i) => this.steigen(q, i * 0.55)); for (const q of this.laeufer) { q.weg = false; q.m.visible = true; } if (this.duell) this.blattRichard(); for (const p of this.platten) { p.hoch = p.soll = 0; p.m.visible = false; } if (rund(art)) this.H.neu(this.blatt, malRinge); $('wrsm').textContent = ''; this.stand();
+    Object.assign(this, { art, phase: 'vor', uhr: 3, t: 0, punkte: 0, schuss: 0, mag: uhrwerk(art) || art === 'd' ? MAGAZIN : this.mag, laedt: 0, pause: 0, stoss: 0, wackel: Math.random() * 50, naechste: 0.2, letzte: -1, treffer: 0, falsch: 0, zeiten: [], frueh: 0, gruen: null, warten: 0, rich: { n: 0, punkte: 0, uhr: 0 } }); this.duell = art === 'v'; this.ziel.x = 0; this.ziel.y = -0.1; this.korr.x = this.korr.y = 0; this.finger = this.kfinger = null;
+    this.fensterZu(); this.ui.classList.toggle('duell', this.duell); this.aufbau(art); if (art === 'd') this.naechsteDeut(); this.ballons.forEach((q, i) => this.steigen(q, i * 0.55)); for (const q of this.laeufer) { q.weg = false; q.m.visible = true; } if (this.duell) this.blattRichard(); for (const p of this.platten) { p.hoch = p.soll = 0; p.m.visible = false; } if (rund(art)) this.H.neu(this.blatt, malRinge); $('wrsm').textContent = ''; this.stand();
   },
   ende() {
     this.phase = 'ende'; const art = this.art, von = (n, s, wenig) => ['Meisterlich!', 'Stark geschossen!', 'Solide Leistung!', 'Übung macht den Meister.'][(i => i < 0 ? 3 : i)(s.findIndex(q => wenig ? n <= q : n >= q))]; let titel, text, neu;
@@ -115,13 +116,11 @@ export const SP = {
       const q = this.laeufer.find(q => !q.weg && flach({ x: q.x, y: q.y, z: BAHN.z }, BAHN.r)); if (q) { q.weg = true; q.m.visible = false; this.treffer++; W.ton('metall', W.x, W.z, 0.6); this.melden('Treffer', ax, ay, 'gut'); if (this.treffer >= this.laeufer0) { this.phase = 'aus'; this.uhr = 0.9; } } else this.melden('Daneben', ax, ay, 'weg', schief);
     } else if (this.art === 'l') {
       const q = this.ballons.filter(q => q.m.visible && flach({ x: q.x, y: q.y, z: q.z }, BALLON.r * 1.08)).sort((a, b) => b.z - a.z)[0]; if (q) { const n = q.gold ? 3 : 1; this.treffer++; this.punkte += n; if (q.gold) this.falsch++; W.ton('metall', W.x, W.z, 0.35); this.melden(`+${n}`, ax, ay, 'gut'); this.steigen(q, 0.25 + Math.random() * 0.5); } else this.melden('', ax, ay, 'weg', schief);   // falsch zählt hier die goldenen
-      if (this.mag <= 0) this.nachladen();
     } else {
       let hit = null; for (const p of this.platten) if (p.soll && p.hoch > 0.5) { const [x, y] = auf(p.z); if (Math.hypot(x - p.x, y - p.y) < KLAPP + 0.012) { hit = p; break; } }
       if (hit) { hit.soll = 0; W.ton('metall', W.x, W.z, 0.6); if (hit.blau) { this.falsch++; this.punkte = Math.max(0, this.punkte - 2); this.melden('Blau: −2', ax, ay, 'weg'); } else { this.treffer++; this.punkte++; this.melden('+1', ax, ay, 'gut'); } } else if (schief) this.melden('', ax, ay, 'weg', schief);
-      if (this.mag <= 0) this.nachladen();
     }
-    this.stoss += rund(this.art) ? 0.2 : 0.07; this.fuehren((Math.random() - 0.5) * 0.03, Math.random() * 0.02); this.stand();   // der Rückstoß verschiebt auch das Korn
+    if (this.mag <= 0) this.nachladen(); this.stoss += rund(this.art) ? 0.2 : 0.07; this.fuehren((Math.random() - 0.5) * 0.03, Math.random() * 0.02); this.stand();   // der Rückstoß verschiebt auch das Korn
   },
   // Deutschüsse: grau warten, nach zufälliger Zeit grün; gewertet wird je Durchgang die Zeit bis zum Treffer samt Aufschlag
   naechsteDeut() { this.gruen = null; this.straf = 0; this.warten = 1.5 + Math.random() * 3.5; let i; do i = Math.floor(Math.random() * DEUT.orte.length); while (i === this.ort); this.ort = i; const [x, y] = DEUT.orte[i]; this.deut.position.set(X + x, y, DEUT.z); this.licht.material = this.farben.grau; },
@@ -132,20 +131,21 @@ export const SP = {
     const r = this.rich; let z = Math.random(), n = 4; for (const [k, p] of RICHARD) if ((z -= p) < 0) { n = k; break; } const d = (10 - n + 0.15 + Math.random() * 0.7) * RING * 640, a = Math.random() * 7, c = $('wrsr').querySelector('canvas').getContext('2d'); r.n++; r.punkte += n; c.fillStyle = '#d8262c'; c.beginPath(); c.arc(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 15, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke();
     $('wrsr').querySelector('b').textContent = r.punkte; this.W.ton('schuss', 11.35, 3, 0.45); this.stand();
   },
-  nachladen() { if (this.phase !== 'laeuft' || !uhrwerk(this.art) || this.laedt > 0 || this.mag >= MAGAZIN) return; this.laedt = 1; this.W.ton('taste', this.W.x, this.W.z, 1); this.stand(); },
+  nachladen() { if (this.phase !== 'laeuft' || this.laedt > 0 || this.mag >= MAGAZIN) return; this.laedt = 1; this.W.ton('taste', this.W.x, this.W.z, 1); this.stand(); },
   stellen() {   // nächste Klappscheibe hochklappen; nie zweimal hintereinander dieselbe
     const l = this.platten.filter((p, i) => !p.soll && p.hoch <= 0 && i !== this.letzte); if (!l.length) return; const p = l[Math.floor(Math.random() * l.length)], f = this.t / DAUER; this.letzte = this.platten.indexOf(p); p.blau = this.t > 3 && Math.random() < 0.22; p.m.material = p.blau ? this.farben.blau : this.farben.gelb; p.soll = 1; p.rest = 2.1 - 0.8 * f;
   },
   // ---------------------------------------------------------- je Bild (dt = 0, solange das Menü offen ist)
   bild(dt, c) {
     const W = this.W, p = rund(this.art), spiel = ['vor', 'laeuft', 'aus'].includes(this.phase), a = c.aspect; this.pause -= dt; this.wackel += dt; this.stoss *= Math.exp(-dt * 7); this.blitz = (this.blitz || 0) - dt;
-    if (this.phase === 'vor') { const n = Math.ceil(this.uhr); this.uhr -= dt * 1.4; if (this.uhr <= 0) { this.phase = 'laeuft'; $('wrsz').textContent = ''; W.ton('piep', W.x, W.z, 0.5); this.stand(); } else { $('wrsz').textContent = Math.ceil(this.uhr); if (Math.ceil(this.uhr) !== n) W.ton('taste', W.x, W.z, 1); } }
+    if (this.phase === 'laeuft') if (this.laedt > 0 && (this.laedt -= dt) <= 0) { this.mag = MAGAZIN; W.ton('taste', W.x, W.z, 1); this.stand(); }
+    if (this.phase === 'vor') { const n = Math.ceil(this.uhr); this.uhr -= dt * 1.4; if (this.uhr <= 0) { this.phase = 'laeuft'; $('wrsz').textContent = ''; W.ton('piep', W.x, W.z, 0.5); if (this.mag <= 0) this.nachladen(); this.stand(); } else { $('wrsz').textContent = Math.ceil(this.uhr); if (Math.ceil(this.uhr) !== n) W.ton('taste', W.x, W.z, 1); } }
     else if (this.phase === 'laeuft' && this.art === 'd' && dt > 0) {
       if (this.gruen !== null) { if ((this.gruen += dt) * 100 >= DEUT.max) { const [x, y] = this.punkt(); this.gewertet(DEUT.max, x, y); } } else if (this.warten > 0) { if ((this.warten -= dt) <= 0) { this.gruen = 0; this.licht.material = this.farben.gruen; } } else if ((this.ruhe -= dt) <= 0) this.naechsteDeut();
     } else if (this.phase === 'laeuft' && this.duell && dt > 0) {
       const r = this.rich; if (r.uhr > 0) { if ((r.uhr -= dt) <= 0) this.richard(); } else if (r.n < this.schuss) r.uhr = 0.6 + Math.random() * 0.9; else if (r.n >= SCHUSS) { this.phase = 'aus'; this.uhr = 0.8; }
     } else if (this.phase === 'laeuft' && uhrwerk(this.art) && dt > 0) {
-      const s0 = Math.ceil(DAUER - this.t); this.t += dt; if (this.laedt > 0 && (this.laedt -= dt) <= 0) { this.mag = MAGAZIN; W.ton('taste', W.x, W.z, 1); this.stand(); }
+      const s0 = Math.ceil(DAUER - this.t); this.t += dt;
       const oben = this.platten.filter(q => q.soll).length; if (this.art === 'k') if ((this.naechste -= dt) <= 0 || !oben) { if (oben < (this.t > 12 ? 2 : 1)) { this.stellen(); this.naechste = this.t > 12 ? 0.75 : 1.2; } }
       if (this.t >= DAUER) { this.phase = 'aus'; this.uhr = 0.9; for (const q of this.platten) q.soll = 0; W.ton('piep', W.x, W.z, 0.5); } if (Math.ceil(DAUER - this.t) !== s0) this.stand();
     } else if (this.phase === 'aus' && (this.uhr -= dt) <= 0) this.ende();
@@ -166,7 +166,7 @@ export const SP = {
   },
   // ---------------------------------------------------------- Anzeige und Bedienung
   stand() {
-    const b = $('wrso'), a = this.art, z = a === 'p' ? [['Schuss', `${this.schuss}/${SCHUSS}`], ['Ringe', this.punkte]] : a === 'v' ? [['Schuss', `${this.schuss}/${SCHUSS}`], ['Du', this.punkte], ['Richard', this.rich.punkte]] : a === 'd' ? [['Scheibe', `${Math.min(DEUT.n, this.zeiten.length + 1)}/${DEUT.n}`], ['Letzte', this.zeiten.length ? zeit(this.zeiten[this.zeiten.length - 1]) : '–']] : a === 'b' ? [['Schüsse', this.schuss], ['Ziele', `${this.treffer}/${this.laeufer0}`]] : [['Zeit', Math.max(0, Math.ceil(DAUER - this.t))], ['Punkte', this.punkte], ['Magazin', this.laedt > 0 ? 'lädt' : this.mag]];
+    const b = $('wrso'), a = this.art, z = a === 'p' ? [['Schuss', `${this.schuss}/${SCHUSS}`], ['Ringe', this.punkte]] : a === 'v' ? [['Schuss', `${this.schuss}/${SCHUSS}`], ['Du', this.punkte], ['Richard', this.rich.punkte]] : a === 'd' ? [['Scheibe', `${Math.min(DEUT.n, this.zeiten.length + 1)}/${DEUT.n}`], ['Letzte', this.zeiten.length ? zeit(this.zeiten[this.zeiten.length - 1]) : '–']] : a === 'b' ? [['Schüsse', this.schuss], ['Ziele', `${this.treffer}/${this.laeufer0}`]] : [['Zeit', Math.max(0, Math.ceil(DAUER - this.t))], ['Punkte', this.punkte]]; z.push(['Magazin', this.laedt > 0 ? 'lädt' : this.mag]);
     b.textContent = ''; for (const [n, w] of z) { const s = document.createElement('span'), i = document.createElement('b'); i.textContent = w; s.append(n + ' ', i); b.append(s); }
   },
   melden(s, nx, ny, art, tipp) { const m = $('wrsm'); m.textContent = s; if (tipp) { const i = document.createElement('small'); i.textContent = tipp; m.append(i); } m.className = art; m.style.left = klemm((nx + 1) / 2 * innerWidth + innerHeight * 0.2, 60, innerWidth - 110) + 'px'; m.style.top = klemm((1 - ny) / 2 * innerHeight - 46, 60, innerHeight - 40) + 'px'; m.style.animation = 'none'; void m.offsetWidth; m.style.animation = ''; },
@@ -209,7 +209,7 @@ body.sp #wrkopf,body.sp #wrname,body.sp #wrf,body.sp #wrraus,body.sp #wrcam,body
 #wrsz{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font:700 110px/1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 3px 14px #000;pointer-events:none}
 #wrso{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:22px;background:var(--panel);border-radius:6px;padding:8px 20px;font:600 18px/1.2 "Barlow Condensed",sans-serif;color:#c6d2e6;white-space:nowrap;pointer-events:none}#wrso b{display:inline-block;min-width:1.5em;font-size:26px;color:#fff;font-variant-numeric:tabular-nums}
 #wrsb{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));padding:0 16px;background:var(--panel)}#wrsf,#wrsn,#wrsh2{display:none}
-#wrsh{position:absolute;left:16px;bottom:16px;background:var(--panel);padding:8px 12px;border-radius:6px;font-size:13px;color:#c6d2e6;pointer-events:none}#wrs:not(.klapp) #wrsh span{display:none}#wrsh kbd,#wrsw kbd{font:600 .85em "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 6px;color:#fff}
+#wrsh{position:absolute;left:16px;bottom:16px;background:var(--panel);padding:8px 12px;border-radius:6px;font-size:13px;color:#c6d2e6;pointer-events:none}#wrsh kbd,#wrsw kbd{font:600 .85em "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 6px;color:#fff}
 #wrsw{position:absolute;display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 16px);box-sizing:border-box;overflow:auto;background:rgba(14,22,38,.94);border:2px solid var(--blue);border-radius:8px;padding:18px 20px;flex-direction:column;gap:10px}#wrs.fenster #wrsw{display:flex}#wrs.fenster #wrso,#wrs.fenster #wrsb,#wrs.fenster #wrsh{display:none}
 #wrsr{position:absolute;display:none;left:calc(16px + env(safe-area-inset-left));top:96px;width:150px;padding:7px;box-sizing:border-box;background:var(--panel);border-radius:6px;pointer-events:none;font:600 18px/1.2 "Barlow Condensed",sans-serif;color:#c6d2e6}#wrsr canvas{display:block;width:100%;border-radius:3px;margin-bottom:4px}#wrsr b{float:right;color:#fff}#wrs.duell #wrsr{display:block}body.touch #wrsr{top:calc(92px + env(safe-area-inset-top));width:104px;padding:5px;font-size:15px}
 #wrsw.breit{width:min(760px,calc(100vw - 32px));display:none;grid-template-columns:1fr 1fr}#wrs.fenster #wrsw.breit{display:grid}#wrsw.breit h2,#wrsw.breit p{grid-column:1/3}@media (max-width:560px){#wrsw.breit{grid-template-columns:1fr}#wrsw.breit h2,#wrsw.breit p{grid-column:1}}
@@ -217,6 +217,6 @@ body.sp #wrkopf,body.sp #wrname,body.sp #wrf,body.sp #wrraus,body.sp #wrcam,body
 #wrsw button{text-align:left;padding:9px 14px;min-height:46px;background:var(--acc);color:#111;border:0;font-size:21px}#wrsw button small{display:block;font:500 14px/1.3 Barlow,sans-serif;color:#2b2b2b}#wrsw button kbd{margin-right:9px}#wrsw button.leise{background:#17243d;color:#fff;border:1px solid #2f4570;font-size:18px}
 body.touch #wrsh{display:none}body.touch #wrso{top:calc(6px + env(safe-area-inset-top));padding:4px 14px;gap:14px;font-size:15px}body.touch #wrso b{font-size:20px}body.touch #wrsb{top:calc(6px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right))}
 body.touch #wrs:not(.fenster) #wrsf{display:block;position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;padding:0;background:rgba(179,38,30,.92);border:3px solid #fff;font-size:22px}body.touch #wrs:not(.fenster) #wrsf:active{background:#ff5a4d}
-body.touch #wrs:not(.fenster).klapp #wrsn{display:block;position:absolute;right:calc(128px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));min-height:52px;padding:0 14px;background:rgba(31,79,160,.92);font-size:17px}
+body.touch #wrs:not(.fenster) #wrsn{display:block;position:absolute;right:calc(128px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));min-height:52px;padding:0 14px;background:rgba(31,79,160,.92);font-size:17px}
 body.touch #wrs:not(.fenster) #wrsh2{display:block;pointer-events:none}#wrsh2 span{position:absolute;top:calc(58px + env(safe-area-inset-top));left:calc(16px + env(safe-area-inset-left));background:var(--panel);padding:5px 10px;border-radius:6px;font-size:13px;color:#c6d2e6}#wrsh2 span+span{left:auto;right:calc(16px + env(safe-area-inset-right))}
 @media (max-height:480px){#wrsw{padding:10px 14px;gap:6px}#wrsw h2{font-size:25px}#wrsw p{font-size:14px;margin:0}#wrsw button{padding:5px 12px;min-height:44px;font-size:18px}#wrsw button small{font-size:13px}#wrsw button.leise{font-size:16px}#wrsz{font-size:76px}#wrsm{font-size:30px}}`;
