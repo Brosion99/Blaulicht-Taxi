@@ -640,11 +640,11 @@ function segDist(px, pz, s) {
   const t = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / L));
   return Math.hypot(px - x1 - t * dx, pz - z1 - t * dz);
 }
-function nearestStreet(px, pz, maxD = 25) {
+function nearestStreet(px, pz, maxD = 25, nur) {
   let best = null, bd = maxD; const a = Math.floor(px / SC), b = Math.floor(pz / SC);
   for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
     const g = segGrid.get(i * 100000 + j); if (!g) continue;
-    for (const s of g) { const d = segDist(px, pz, s) - s[5] / 2; if (d < bd) { bd = d; best = s; } }
+    for (const s of g) { if (nur && !nur(s)) continue; const d = segDist(px, pz, s) - s[5] / 2; if (d < bd) { bd = d; best = s; } }
   }
   return best;
 }
@@ -1136,7 +1136,7 @@ function updateTraffic(dt, px, pz) {
     let lead = 1e9;
     const li = GROSS.links(c, e), spur = c.lane ? q => glSpurAuto(q) - GROSS.links(c, q) : glSpurAuto;   // Autobahn: auch auf den linken Spuren
     for (const o of A) if (o !== c && o.e === c.e && o.dir === c.dir && o.s > c.s && GROSS.links(o, e) === li) lead = Math.min(lead, o.s - c.s - (o.gr || c.gr ? GROSS.mehr(o, c) : 0));
-    lead = Math.min(lead, GROSS.luecke(c, A), MP.on ? 1e9 : REGLER.quer(c, A, dt) ? 0 : REGLER.vorn(c, E)); const vw = GROSS.voraus(c), ahead = Math.hypot(c.x + (c.dx || 0) * vw - px, c.z + (c.dz || 0) * vw - pz);
+    lead = Math.min(lead, GROSS.luecke(c, A), MP.on ? 1e9 : REGLER.quer(c, A, dt) ? 0 : REGLER.vorn(c, E)); const vw = GROSS.voraus(c), ahead = Math.abs((c.hy || 0) - st.y) > 2.2 ? 1e9 : Math.hypot(c.x + (c.dx || 0) * vw - px, c.z + (c.dz || 0) * vw - pz);
     // v9k: frueher Platz machen (Nutzer): ab 130 m rechts ran und langsamer, ab 70 m anhalten; Reaktionszeit 0,3-1 s
     const y = mustYield(c.x, c.z, 130); if (y) { if (!(c.yt > 0)) c.yr = 0.3 + Math.random() * 0.7; c.yt = 1.2 + Math.random() * 1.5; } else if (c.yt > 0) c.yt -= dt;
     if (c.yr > 0) c.yr -= dt;
@@ -1171,7 +1171,7 @@ function updateTraffic(dt, px, pz) {
     if (c.gr) GROSS.ziehen(c, dt, spur, _ep); else glZiehen(c, glBahn(c.f || c, c.i, c.s + 1.3, 6 + Math.max(0, c.v - 8) * 0.8, spur, _ep), 2.6, 1.3, dt);
     const seit = c.yo + c.po, yaw = dt > 0 ? Math.max(-0.35, Math.min(0.35, Math.atan2((seit - yo0 - po0) / dt, Math.max(c.v, 1.5)))) : 0;
     c.yaw = (c.yaw || 0) + (yaw - (c.yaw || 0)) * Math.min(1, dt * 5);   // beim Ausweichen weich ein- und zuruecklenken
-    c.h = c.gh - c.yaw; c.dx = _ep.dx; c.dz = _ep.dz; c.x = _ep.x - c.dz * seit; c.z = _ep.z + c.dx * seit;
+    c.h = c.gh - c.yaw; c.dx = _ep.dx; c.dz = _ep.dz; c.hy = _ep.y || 0; c.x = _ep.x - c.dz * seit; c.z = _ep.z + c.dx * seit;
     if (c.gr) { GROSS.zeichne(c); continue; }
     const b = T.mesh[c.model], k = counts[c.model]++;
     _q.setFromAxisAngle(_ay, c.h + (c.kh || 0)); _m4.compose(_v3.set(c.x + (c.kx || 0), 0.08 + (_ep.y || 0), c.z + (c.kz || 0)), _q, _one); FAHND.wagen(c, _m4);
@@ -2407,7 +2407,7 @@ function setPolVel(vx, vz) {   // Geschwindigkeit nach dem Stoss zurueck in Temp
 }
 function npcContacts(dt) {
   let worst = 0, wk = 'soft'; const v0 = Math.abs(st.v);
-  if (TRAFFIC.net) for (const c of TRAFFIC.alle || TRAFFIC.cars) if (Math.abs(c.x + (c.kx || 0) - st.x) < (c.gr ? 24 : 7) && Math.abs(c.z + (c.kz || 0) - st.z) < (c.gr ? 24 : 7)) for (const [cx, cz, ch, bl, bw, mB] of GROSS.teile(c, CARMODELS)) {
+  if (TRAFFIC.net) for (const c of TRAFFIC.alle || TRAFFIC.cars) if (Math.abs(c.x + (c.kx || 0) - st.x) < (c.gr ? 24 : 7) && Math.abs(c.z + (c.kz || 0) - st.z) < (c.gr ? 24 : 7)) if (Math.abs((c.hy || 0) - st.y) < 2.2) for (const [cx, cz, ch, bl, bw, mB] of GROSS.teile(c, CARMODELS)) {
     const hit = obbHit(st.x, st.z, st.h, CAR_HL, CAR_HW, cx, cz, ch, bl, bw); if (!hit) continue;
     const [nx, nz, ov] = hit, sA = mB / (M_POL + mB), sB = M_POL / (M_POL + mB);
     st.x += nx * ov * sA; st.z += nz * ov * sA; c.kx = (c.kx || 0) - nx * ov * sB; c.kz = (c.kz || 0) - nz * ov * sB;
@@ -2422,7 +2422,7 @@ function npcContacts(dt) {
     }
   }
   for (const [list, R, m] of [[PEDS.list, 0.32, 0.08], [BIKES.list, 0.45, 0.1], [SZ.leute, 0.32, 0.08]]) for (const p of list) {
-    const px = p.x, pz = p.z; if (Math.abs(px - st.x) > 16 || Math.abs(pz - st.z) > 16 || p.down) continue;
+    const px = p.x, pz = p.z; if (Math.abs(px - st.x) > 16 || Math.abs(pz - st.z) > 16 || p.down || Math.abs((p.gy || 0) - st.y) > 2.2) continue;
     const fx = -Math.sin(st.h), fz = -Math.cos(st.h), rx = px - st.x, rz = pz - st.z;
     if (st.v > 4 && !(p.dodge > 0)) {   // ausweichen: wer den Wagen kommen sieht, springt zur Seite (nicht jeder reagiert rechtzeitig)
       const al = rx * -Math.sin(st.th) + rz * -Math.cos(st.th), lat = rx * Math.cos(st.th) - rz * Math.sin(st.th);
@@ -2557,9 +2557,12 @@ function updateCam(dt, snap) {
   else {   // von oben: vorwärts steht der Wagen im unteren Viertel, damit man weiter vorausschaut (Nutzer 29.12.); rückwärts wie bisher
     const zur = (15 + 3 * sr) * kam, vor = 16 * kam + (4 - 16 * kam) * sr; p = new THREE.Vector3(st.x - fx * zur, (14 - 2 * sr) * kam + el * 12 + cy, st.z - fz * zur); l = new THREE.Vector3(st.x + fx * vor, cy, st.z + fz * vor);
   }
-  if (LEVG.size && camMode !== 1) p.y = Math.max(p.y, surfAt(p.x, p.z, p.y) + 1.6);
+  if (LEVG.size && camMode !== 1) {   // Promenadentunnel (Nutzer 30.12.): Wagen unter einer niedrigen Decke -> Kamera auch darunter
+    let o = 1e9; for (const [x, z] of [[st.x, st.z], [st.x - 6 * Math.sin(st.h), st.z - 6 * Math.cos(st.h)], [p.x, p.z]]) { const h = surfAt(x, z, 1e3); if (h < 1 && h > st.y + 2 && h - surfAt(x, z, -1e3) > 2) o = Math.min(o, h - 0.95); }
+    p.y = o < 1e8 ? Math.max(Math.min(p.y, o), surfAt(p.x, p.z, st.y) + 1) : Math.max(p.y, surfAt(p.x, p.z, p.y) + 1.6);
+  }
   const k = snap || camMode === 1 ? 1 : 1 - Math.exp(-dt * 5);
-  camPos.lerp(p, k); camLook.lerp(l, k); camera.position.copy(camPos); camera.lookAt(camLook);
+  camPos.lerp(p, k); camLook.lerp(l, k); if (LEVG.size && camMode !== 1 && st.y < -1) { const h = surfAt(camPos.x, camPos.z, 1e3); if (h < 1 && h > st.y + 2 && camPos.y < h + 0.6 && h - surfAt(camPos.x, camPos.z, -1e3) > 2) camPos.y = Math.min(camPos.y, h - 0.8); } camera.position.copy(camPos); camera.lookAt(camLook);
   car.visible = camMode !== 1;
 }
 
@@ -4902,7 +4905,7 @@ function loop(t) {
   if (ROUTE.revT > 0 && (ROUTE.revT -= dt) <= 0) $('rev').style.display = 'none';
   updateCam(dt);
   if ((tileT -= dt) < 0) { tileT = 0.5; updateTiles(st.x, st.z); updateDensity(st.x, st.z); }
-  if ((signT -= dt) < 0) { signT = 0.3; const s = nearestStreet(st.x, st.z, 12); let lbl = '', hw = null;
+  if ((signT -= dt) < 0) { signT = 0.3; const s = nearestStreet(st.x, st.z, 12, st.x > 436 && st.x < 452 && st.z > 35 && st.z < 68.5 ? s => (W.streets[s[0]].n === 'Promenade') === st.y < -1.5 : null); let lbl = '', hw = null;
     if (showStreet) { hw = hwyArea(st.x, st.z); if (!hw && (!s || /^A \d/.test(W.streets[s[0]].n))) hw = hwyLine(st.x, st.z); }   // v9w6
     const pl = showStreet && !hw ? placeAt(st.x, st.z) : null;   // v9z22: Platz/Park
     if (hw) lbl = hw; else if (showStreet && s) { const n = W.streets[s[0]].n, a = nearestAddr(n, st.x, st.z); lbl = a ? `${n} ${a[1]}` : n;
