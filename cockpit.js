@@ -110,7 +110,7 @@ function kabine(K) {   // Innenraum eines Wagens als Gruppe in Wagenkoordinaten
   return N;
 }
 const tafel = (g, n) => { g.fillStyle = '#0a0e14'; g.fillRect(0, 0, 128, 96); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f2f6fa'; g.font = '700 58px Barlow, sans-serif'; g.fillText(String(n), 64, 40); g.fillStyle = '#93a3b4'; g.font = '600 22px Barlow, sans-serif'; g.fillText('km/h', 64, 80); };
-const STOFF = { hemd: ['#a9c6e8', true], polo: ['#262b4e', true], jacke: ['#24305a', false], leder: ['#1f2025', false], pulli: ['#2a3556', false], moto: ['#1a1f2e', false], tshirt: ['#15171d', true], hjacke: ['#1c2233', false] };   // [Farbe, kurzer Ärmel]
+const STOFF = { langhemd: ['#a9c6e8', false], softshell: ['#d6ee1e', false], hemd: ['#a9c6e8', true], polo: ['#262b4e', true], jacke: ['#24305a', false], leder: ['#1f2025', false], pulli: ['#2a3556', false], moto: ['#1a1f2e', false], tshirt: ['#15171d', true], hjacke: ['#1c2233', false] };   // [Farbe, kurzer Ärmel]
 
 // Hände und Unterarme in der Kleidung vom Ausrüster; die Hand setzt der Aufrufer, der Ellbogen bleibt
 function arme(N, bunt, ell) {
