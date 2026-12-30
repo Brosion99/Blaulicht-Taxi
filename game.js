@@ -9,6 +9,7 @@ import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
 import { GELAENDER } from './gelaender.js';   // Geländer, Kappen, Breite und Stützen aller Brücken (Nutzer 30.12.)
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
+import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
@@ -409,6 +410,7 @@ async function loadTile(key, i, j) {
   PARKDECK.bau(grp, key, MATS);
   await FASSADEN.bau(grp, key);
   BRUECKEN.bau(grp, key, MATS);
+  THEATER.bau(grp, key);
   HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
