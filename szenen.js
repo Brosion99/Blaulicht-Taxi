@@ -359,8 +359,9 @@ function orte(f, fx, fz) {   // mögliche Szenen eines Felds: [Gewicht, Art, Lis
   return l;
 }
 function wuerfeln(f, k, ep) {   // ein Versuch je Aufruf; liefert eine Szene oder null
-  const [fx, fz] = [Math.floor(k / 100000 + 0.5) * FELD, 0], nr = X.MP.on ? 0 : SZ.seed, rnd = i => wuerfel(f.id + i * 7919, nr + ep * 31 + f.n * 101), l = orte(f, f.x, f.z);
+  const [fx, fz] = [Math.floor(k / 100000 + 0.5) * FELD, 0], nr = X.MP.on ? 0 : SZ.seed, rnd = i => wuerfel(f.id + i * 7919, nr + ep * 31 + f.n * 101), l = orte(f, f.x, f.z).filter(q => X.MP.on || SZ.darf(q[1]));
   let su = 0; for (const [w] of l) su += w; if (!su) { f.n = 9; return null; } let r = rnd(1) * su, w = l[0]; for (const q of l) if ((r -= q[0]) < 0) { w = q; break; }
+  if (!SZ.darf(w[1])) { f.dran = false; return null; }   // Mehrspieler: abgeschaltet bleibt der Platz leer, die übrigen Szenen sind bei allen dieselben
   return bauen(w[1], w[2][Math.floor(rnd(2) * w[2].length)], i => rnd(i + 5));
 }
 function bauen(art, o, rnd) {
@@ -390,7 +391,7 @@ function zeichne(p, i) {
 
 export const BAU = { K, Z, platte, viereck, bogen, raeder, schild, Ablauf, KLEID, X: () => X };   // für ereignisse.js
 export const SZ = {
-  extra: [], Szene, alle() { return this.extra.length ? this.szenen.concat(this.extra) : this.szenen; },   // extra: Ereignisse auf Streife (ereignisse.js)
+  darf: () => true, extra: [], Szene, alle() { return this.extra.length ? this.szenen.concat(this.extra) : this.szenen; },   // extra: Ereignisse auf Streife (ereignisse.js)
   szenen: [], leute: [], t: 0, uhr: 0, max: 4, R: 200, anteil: [0.03, 0.22], seed: Math.floor(Math.random() * 1e6), an: true, felder, ART, HALT,
   init(x) {
     X = x; GEO = {}; X.lack = new THREE.MeshPhongMaterial({ color: '#fff', shininess: 45, specular: '#444', vertexColors: true, side: THREE.DoubleSide }); X.warn = new THREE.MeshBasicMaterial({ color: '#ff9a1a' }); X.ebene = new THREE.PlaneGeometry(1, 1); X.wuerfel = new THREE.BoxGeometry(1, 1, 1);

@@ -32,7 +32,7 @@ function kasten(R) {   // Kästen übereinander wie bei den alten Passanten; R: 
 }
 const MATT = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const MENGE = {
-  l: {}, T: null, X: null, n: 104,
+  l: {}, T: null, X: null, n: 220,
   init(X) {   // X: { scene, colored, merge }
     if (this.T) return; this.X = X; const { colored: c } = X, merge = l => X.merge(l.map(g => g.index ? g.toNonIndexed() : g)), T = this.T = {}, G = this.G = {}, haus = l => merge(l.map(([g, f]) => c(g, f)));
     mitStufe(2, () => {
@@ -56,7 +56,7 @@ export const MENGE = {
     const lenk = q => [-1, 1].map(s => q.clone().rotateX(0.98).translate(s * 0.235, 1.51, -0.01)), lang = arm(0.02, -0.55); G.fahrer = {};
     for (const g of [0, 1]) G.fahrer[g] = merge([G['rumpf' + g].clone().translate(0, -0.92, 0).rotateX(-0.28).translate(0, 1.0, 0.13), ...lenk(lang)]);
     G.fahrerhand = merge(lenk(G.hand.clone().translate(0, -0.27, 0)));
-    for (const k of ['rumpf0', 'rumpf1', 'kopf0', 'kopf1', 'kopfw', 'hand', 'schnurr', 'lippen', 'hwk', 'hwl', ...TYPEN.map(q => 'h' + q), 'hk', 'hl']) T[k] = this.netz(G[k], this.n * (k === 'hand' ? 2 : 1)); T.f0 = this.netz(G.fahrer[0], 24); T.f1 = this.netz(G.fahrer[1], 24); T.fh = this.netz(G.fahrerhand, 24);
+    for (const k of ['rumpf0', 'rumpf1', 'kopf0', 'kopf1', 'kopfw', 'hand', 'schnurr', 'lippen', 'hwk', 'hwl', ...TYPEN.map(q => 'h' + q), 'hk', 'hl']) T[k] = this.netz(G[k], this.n * (k === 'hand' ? 2 : 1)); T.f0 = this.netz(G.fahrer[0], 60); T.f1 = this.netz(G.fahrer[1], 60); T.fh = this.netz(G.fahrerhand, 60);
     this.lipp = LIPPENROT.map(q => new THREE.Color(q));
   },
   // Einzelne Frisur (ohne Brauen) oder einzelner Bart für die Merkmale der Gesuchten

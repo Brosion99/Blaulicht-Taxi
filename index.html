@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>window.SM_PUBLIC = 1; window.SM_VER = '1e0f03092b5c';</script>
+<script>window.SM_PUBLIC = 1; window.SM_VER = '11669ce47352';</script>
 <script src="app-bridge.js"></script>
 <meta name="claude:search" content="Blaulicht-Taxi, ein 3D-Fahrspiel im Browser: Man fährt einen Streifenwagen durch ganz Münster, nachgebaut aus OpenStreetMap und amtlichen Geodaten. Die Leitstelle nennt per Funk eine Zielstraße, man findet sie ohne Navi aus dem Kopf. Ähnlich einem Ortskenntnis-Trainer oder Taxi-Spiel.">
 <style>
@@ -141,6 +141,17 @@ body:not(.playing) #topc,body:not(.playing) #topc>*{visibility:hidden!important}
 #gmenu .keyl{margin:0;font-size:14px;color:#c6d2e6;line-height:1.9}
 #gmenu kbd,#start kbd{font:600 12px "Barlow Condensed",sans-serif;background:#26334a;border-radius:3px;padding:1px 5px;color:#fff}
 @media (max-width:560px){#gmenu .opt{grid-template-columns:1fr}}
+/* Reiter im Menü (Nutzer 30.12.); auf dem quer gehaltenen Handy links, damit Höhe für die Einstellungen bleibt */
+#gmenu .mrei{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}#gmenu .mbody{flex:1 1 auto;min-height:0}
+#gtabs{display:flex;gap:4px;flex:none;overflow:auto;scrollbar-width:none;border-bottom:2px solid #2a3c5e;margin:4px 0 6px}
+#gtabs button{flex:1 0 auto;min-height:40px;padding:0 12px;font-size:18px;background:none;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;color:#c6d2e6}
+#gtabs button:hover{background:#17243d}#gtabs button[aria-selected=true]{color:#fff;background:#17243d;border-color:var(--acc)}#gtabs button[hidden]{display:none}#gtabs button:focus-visible{outline-offset:-3px}
+#gmenu .mbody>section[data-r]:not(.da){display:none!important}#gmenu .mbody>section.da{border-top:0}#gmenu .mbody>section.da~section.da{border-top:1px solid #2a3c5e}
+@media (max-width:560px){#gtabs button{padding:0 5px;font-size:15px}}
+@media (min-height:481px){#gmenu .card{height:calc(100vh - 32px);max-height:680px}}
+#gmenu .seg.fuenf{flex-wrap:nowrap}#gmenu .seg.fuenf button{flex:1 1 0;min-width:0;padding:0 2px}
+#gmenu .gja{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px}#gmenu .gja label{display:flex;align-items:center;gap:8px;min-height:34px;font-size:15px;color:#fff;cursor:pointer}#gmenu .gja input{flex:none;margin:0}
+@media (max-height:480px) and (min-width:561px){#gmenu .mrei{flex-direction:row;gap:12px}#gtabs{flex-direction:column;width:104px;border-bottom:0;border-right:2px solid #2a3c5e;margin:0}#gtabs button{flex:0 0 auto;text-align:left;padding:0 10px;border-bottom:0;border-left:3px solid transparent;border-radius:0 6px 6px 0}#gmenu .opt{grid-template-columns:150px 1fr}#gmenu .gja{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
 /* v9z2 (Nutzer 20.12.): Handy/Touch. body.touch = Touch-Knoepfe an, Anzeigen fuers kleine Querformat */
 #tc{display:none}
 body.touch.playing #tc{display:block}
@@ -335,61 +346,74 @@ body.lernen #stat>div:first-child,body.lernen #score,body.lernen #xpb,body.lerne
 <div id="rev"><p id="revh">Rückblick</p><canvas id="revc" width="420" height="300"></canvas><div id="revt"></div><button id="revok" type="button">Weiter<span class="kbdonly"> (Enter)</span></button></div>
 <div id="gmenu" role="dialog" aria-modal="true" aria-labelledby="gmh"><div class="card">
 <div class="mhead"><h2 id="gmh">Menü</h2><button id="ghaupt" class="nurspiel">Zum Hauptmenü</button><button id="gclose" title="Menü schließen (Esc)">Weiterfahren</button></div>
+<div class="mrei"><div id="gtabs" role="tablist" aria-label="Bereiche der Einstellungen"><button type="button" role="tab" id="gtab-spiel" data-r="spiel">Gameplay</button><button type="button" role="tab" id="gtab-grafik" data-r="grafik">Grafik</button><button type="button" role="tab" id="gtab-steuer" data-r="steuer">Steuerung</button><button type="button" role="tab" id="gtab-ton" data-r="ton">Ton</button><button type="button" role="tab" id="gtab-stand" data-r="stand">Speichern</button><button type="button" role="tab" id="gtab-debug" data-r="debug">Debug</button></div>
 <div class="mbody">
-<section id="dbmenu" class="nurspiel" style="display:none"><h3>Debug-Modus</h3>
+<section data-r="debug" id="dbmenu" class="nurspiel" style="display:none"><h3>Debug-Modus</h3>
 <div class="opt"><span>Wachraum <small>(alle Kollegen da)</small></span><div class="seg"><button id="dbraum">Direkt hinein</button></div></div>
 <div class="opt"><span>Errungenschaft <small>(jeder Klick zeigt die nächste)</small></span><div class="seg"><button id="dberf" type="button">Einblendung zeigen</button></div></div>
 <div class="opt"><span>Errungenschaften <small>(Stand je Reihe einstellen, dein Spielstand bleibt)</small></span><div class="seg"><button id="dbfort" type="button">Fortschritt einstellen</button></div></div>
 <div class="opt"><span>Sterne ansehen</span><div class="seg" id="dbst"><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button><button type="button">Gold</button></div></div>
 </section>
-<section><h3>Einsätze</h3>
+<section data-r="spiel"><h3>Dein Dienst</h3>
 <div class="opt solo"><span>Dienstgrad</span><div id="xpf"><div id="xpk"></div><div><b id="xpr"></b><br><small id="xpt"></small></div></div></div>
 <div class="opt nurspiel"><span>Deine Figur</span><div class="seg"><button id="gfigur" type="button">Aussehen ändern</button></div></div>
 <div class="opt"><span>Errungenschaften</span><div class="seg"><button id="gerf" type="button">Board ansehen</button></div></div>
 <div class="opt nurkamp solo" id="dgopt" hidden><span>Dienstgruppe</span><div class="seg" id="dgmenu"></div></div>
 <div class="opt nurkamp solo"><span>Special Kollegen <small id="dgzahl"></small></span><div class="seg"><button id="dgalbum" type="button">Album ansehen</button></div></div>
+</section>
+<section data-r="spiel"><h3>Einsätze</h3>
 <div class="opt"><span>Stadtteile</span><button id="gdist">Stadtteile</button></div>
 <div class="opt"><label for="gwache">Wache <small>(Dienstbeginn und Neustart)</small></label><div class="seg"><select id="gwache"></select></div></div>
 <div class="opt"><span>Einsatzentfernung</span><div class="seg" id="gdiff"><button data-d="0">Nah</button><button data-d="1">Mittel</button><button data-d="2">Weit</button><button data-d="3">Zufall</button></div></div>
 <p class="sst">Zufall: meist bekannte Orte und Hauptstraßen, jeder dritte bis vierte Einsatz in einer kleinen Straße.</p>
 <div class="opt"><span>Hilfe <kbd>T</kbd></span><div class="seg" id="ghint"><button data-h="0">Aus</button><button data-h="1">Lichtsäule</button><button data-h="3">Lichtsäule + Pfeil</button><button data-h="5">Wegmarkierung</button></div></div>
+<div class="opt"><label for="gstreet">Straßenname und Stadtteil zeigen</label><input type="checkbox" id="gstreet"></div>
 <p class="sst nurspiel solo nurkamp">Hilfe gilt für einen Einsatz und kostet einmal: Tipp der Leitstelle 25, Lichtsäule 50, mit Pfeil 75, Wegmarkierung 100 Punkte. Die Karte kostet bei jedem Öffnen 50 Punkte, jeder Unfall 10 bis 50 Punkte und 10 XP. Abgezogen wird vom laufenden Einsatz, höchstens bis 0. Gesammelte Punkte und Sterne bleiben. Je schneller du unter der Sollzeit bleibst, desto mehr Punkte und XP gibt es. Bei dringenden Einsätzen (etwa „Kollegen brauchen Hilfe“) zählt vor allem die Zeit, ein Unfall kostet dort nur 10 Punkte. Bei Einsätzen ohne Eile (etwa einem Unfall mit Sachschaden) zählt die Zeit wenig, ein Unfall kostet 50. In der Pause kostet nichts etwas, und unterwegs kannst du bei Pannen, Hindernissen und Fragen helfen (gelbes Ausrufezeichen): Das bringt 15 bis 25 Punkte.</p>
 <div class="opt nurspiel"><span></span><div class="seg"><button id="gtipp" class="solo">Tipp von der Leitstelle (G)</button><button id="gskip">Einsatz überspringen (X)</button><button id="gpause" class="solo nurkamp">Einsatz abbrechen, Pause (X halten)</button><button id="grestart" class="solo">Spielstand zurücksetzen</button></div></div>
 <div class="opt nurspiel" id="seltrow" style="display:none"><label for="gselten">Seltener Einsatz</label><div class="seg"><select id="gselten"><option value="">Zufällig</option></select></div></div>
 <div class="opt nurspiel" id="ereigrow" style="display:none"><label for="gereig">Ereignis auf Streife</label><div class="seg"><select id="gereig"><option value="">In der Nähe aufbauen …</option></select></div></div>
 <div class="opt nurspiel" id="eggrow" style="display:none"><span>Special Kollegen</span><div class="seg"><button id="geggtest">Special Kollegen der Dienstgruppe nacheinander abholen</button></div></div>
 </section>
-<section class="solo nurspiel"><h3>Spielstand</h3>
+<section data-r="stand" class="solo nurspiel"><h3>Spielstand</h3>
 <div class="opt"><span>Code für ein anderes Gerät <small>(Punkte, Einsätze, Ort)</small></span><div class="seg"><input id="gscode" type="text" readonly spellcheck="false" aria-label="Dein Spielstand-Code"><button id="gscopy">Kopieren</button></div></div>
 <div class="opt"><label for="gsin">Code von einem anderen Gerät</label><div class="seg"><input id="gsin" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Code einfügen"><button id="gsload">Laden</button></div></div>
 <p id="gsst" class="sst"></p>
 </section>
-<section><h3>Funk und Ton</h3>
+<section data-r="ton"><h3>Funk und Ton</h3>
 <div class="opt"><label for="gmus">Musik im Hauptmenü</label><div class="rng"><input type="range" id="gmus" min="0" max="100" step="5"><output id="gmusv"></output></div></div>
 <div class="opt"><label for="gvoice">Stimme der Leitstelle</label><div class="seg"><select id="gvoice"></select><button id="gprobe">Funkprobe</button></div></div>
 <div class="opt"><label for="gsiren">Martinshorn-Klang</label><div class="seg"><select id="gsiren"></select></div></div>
 <div class="opt"><label for="ghorn">Martinshorn-Lautstärke</label><div class="rng"><input type="range" id="ghorn" min="-8" max="8" step="1"><output id="ghornv"></output></div></div>
 <div class="opt"><label for="geng">Motor-Lautstärke</label><div class="rng"><input type="range" id="geng" min="0" max="400" step="10"><output id="gengv"></output></div></div>
 </section>
-<section><h3>Anzeige</h3>
+<section data-r="grafik"><h3>Leben in der Stadt</h3>
+<div class="opt"><span>Geparkte Autos</span><div class="seg fuenf" data-stufe="park" role="group" aria-label="Geparkte Autos"><button type="button">Keine</button><button type="button">Wenige</button><button type="button">Halb</button><button type="button">Viele</button><button type="button">Alle</button></div></div>
+<div class="opt"><span>Verkehr</span><div class="seg fuenf" data-stufe="auto" role="group" aria-label="Verkehr"><button type="button">Keiner</button><button type="button">Wenig</button><button type="button">Normal</button><button type="button">Viel</button><button type="button">Dicht</button></div></div>
+<div class="opt"><span>Fußgänger</span><div class="seg fuenf" data-stufe="fuss" role="group" aria-label="Fußgänger"><button type="button">Keine</button><button type="button">Wenige</button><button type="button">Normal</button><button type="button">Viele</button><button type="button">Dicht</button></div></div>
+<div class="opt"><span>Radfahrer</span><div class="seg fuenf" data-stufe="rad" role="group" aria-label="Radfahrer"><button type="button">Keine</button><button type="button">Wenige</button><button type="button">Normal</button><button type="button">Viele</button><button type="button">Dicht</button></div></div>
+<div class="opt"><span>Auch unterwegs</span><div class="gja"><label><input type="checkbox" data-schalter="bus">Busse</label><label><input type="checkbox" data-schalter="lkw">Lkw</label><label><input type="checkbox" data-schalter="muell">Müllabfuhr</label><label><input type="checkbox" data-schalter="paket">Paketboten</label><label><input type="checkbox" data-schalter="liefer">Lieferungen, Umzüge</label><label><input type="checkbox" data-schalter="szenen">Straßenszenen</label></div></div>
+<p class="sst">Mehr Betrieb kostet Leistung. Straßenszenen sind etwa Musiker, Gespräche und Warteschlangen.<span class="solo"> Ohne Verkehr oder Fußgänger begegnen dir in der Kampagne keine Gesuchten.</span><span class="nurmp"> Im Mehrspieler gilt das nur für dein Bild.</span></p>
+</section>
+<section data-r="grafik"><h3>Bild</h3>
+<div class="opt"><span>Detailstufe</span><div class="seg" id="ggfx"><button data-g="full">Voll</button><button data-g="lite">Sparsam (Handy, ältere Rechner)</button></div></div>
+<div class="opt"><label for="geinf">Einfache Grafik <small>(schlichte Bäume und Hecken, flüssiger)</small></label><input type="checkbox" id="geinf"></div>
+<div class="opt"><label for="gshadow">Schatten (aus = flüssiger)</label><input type="checkbox" id="gshadow"></div>
+<div class="opt"><span>Schärfe <small id="gresv"></small></span><div class="seg" id="gres"><button data-r="auto">Automatisch</button><button data-r="high">Scharf</button><button data-r="low">Flüssig</button></div></div>
+<div class="opt" id="gfsrow"><label for="gfs">Vollbild <small class="touchonly">(startet auf dem Handy automatisch, quer)</small></label><input type="checkbox" id="gfs"></div>
+</section>
+<section data-r="steuer"><h3>Kamera und Bedienung</h3>
 <div class="opt"><span>Kamera <kbd>C</kbd></span><div class="seg" id="gcam"><button data-c="0">Hinter dem Wagen</button><button data-c="1">Fahrersicht</button><button data-c="2">Von oben</button></div></div>
 <div class="opt"><label for="gwisch">Umschauen im Wagen umkehren <small><span class="touchonly">(Wischen)</span><span class="kbdonly">(Maus ziehen)</span></small></label><input type="checkbox" id="gwisch"></div>
 <div class="opt"><label for="gwischw">Umschauen im Wachraum umkehren <small><span class="touchonly">(Wischen)</span><span class="kbdonly">(Maus ziehen)</span></small></label><input type="checkbox" id="gwischw"></div>
-<div class="opt"><label for="gstreet">Straßenname und Stadtteil zeigen</label><input type="checkbox" id="gstreet"></div>
-<div class="opt"><label for="gshadow">Schatten (aus = flüssiger)</label><input type="checkbox" id="gshadow"></div>
-<div class="opt"><label for="geinf">Einfache Grafik <small>(schlichte Bäume und Hecken, flüssiger)</small></label><input type="checkbox" id="geinf"></div>
-<div class="opt"><span>Grafik</span><div class="seg" id="ggfx"><button data-g="full">Voll</button><button data-g="lite">Sparsam (Handy, ältere Rechner)</button></div></div>
-<div class="opt"><span>Schärfe <small id="gresv"></small></span><div class="seg" id="gres"><button data-r="auto">Automatisch</button><button data-r="high">Scharf</button><button data-r="low">Flüssig</button></div></div>
 <div class="opt"><label for="gtouch">Touch-Knöpfe zeigen</label><input type="checkbox" id="gtouch"></div>
-<div class="opt" id="gfsrow"><label for="gfs">Vollbild <small class="touchonly">(startet auf dem Handy automatisch, quer)</small></label><input type="checkbox" id="gfs"></div>
 </section>
-<section id="goffsec" style="display:none"><h3>Offline</h3>
+<section data-r="steuer" class="kbdonly"><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (diesen überspringen), in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, danach <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Fahndungen: Hältst du direkt neben einer gesuchten Person oder einem gesuchten Pkw, kontrollierst du mit <kbd>K</kbd>.<br>Pause: Bei einem gelben Ausrufezeichen anhalten und mit <kbd>K</kbd> helfen.<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album, links neben dem Eingang die Fahndungen, im Umkleideraum rechts neben den Spinden änderst du vor dem Spiegel dein Aussehen. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
+<section data-r="stand" id="goffsec" style="display:none"><h3>Offline</h3>
 <div class="opt"><span>Ganze Stadt aufs Gerät</span><div class="seg"><button id="goff">Für offline speichern</button><button id="goffdel" style="display:none">Offline-Daten löschen</button></div></div>
 <p id="goffst" style="margin:2px 0 0;font-size:14px;color:#c6d2e6"></p>
 </section>
-<section><h3>Tasten</h3><p class="keyl"><kbd>W A S D</kbd> oder Pfeiltasten fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Strg</kbd> Driftmodus an/aus (antippen, nicht mit W zusammen halten: Strg+W schließt das Fenster) · Tempomat: Feld beim Tacho anklicken, Höchsttempo eintippen (höchstens das Höchsttempo deines Fahrzeugs, im Mehrspieler 160, leer = aus) · <kbd>H</kbd> Martinshorn an/aus · <kbd>T</kbd> Hilfe an (gleich nochmal = mehr), später aus · <kbd>G</kbd> Tipp: Die Leitstelle nennt einen bekannten Ort oder eine große Straße in der Nähe · <kbd>F</kbd> letzten Funkspruch wiederholen · <kbd>M</kbd> Karte (ziehen, zoomen, Doppelklick = Teleport) · <kbd>C</kbd> Kamera · <kbd>R</kbd> zurück auf die Straße · <kbd>B</kbd> Rückblick auf die letzte Fahrt · <kbd>X</kbd> neuer Einsatz (diesen überspringen), in der Kampagne gedrückt halten = Einsatz abbrechen und Pause, danach <kbd>X</kbd> = nächster Einsatz · <kbd>Esc</kbd> Menü<br>Fahndungen: Hältst du direkt neben einer gesuchten Person oder einem gesuchten Pkw, kontrollierst du mit <kbd>K</kbd>.<br>Pause: Bei einem gelben Ausrufezeichen anhalten und mit <kbd>K</kbd> helfen.<br>Wachraum: im blauen Kreis vor einer Wache anhalten. Drinnen gehst du mit <kbd>W A S D</kbd> und sprichst Kollegen mit <kbd>F</kbd> an. Auf der Schießbahn neben Richard startet <kbd>F</kbd> das Schießspiel.</p><p class="keyl">Vor dem Board im Wachraum zeigt <kbd>F</kbd> deine Errungenschaften, vor der Tafel der Special Kollegen das Album, links neben dem Eingang die Fahndungen, im Umkleideraum rechts neben den Spinden änderst du vor dem Spiegel dein Aussehen. Am rechten Schreibtisch setzt du dich mit <kbd>F</kbd> an den PC und lernst Straßennamen.</p></section>
 <section><p class="cred">Credits: Musik im Hauptmenü: „Life on Earth“ (Ausschnitt), Musik von M4-Beats (<a href="https://www.youtube.com/@m4beats" target="_blank" rel="noopener">youtube.com/@m4beats</a>)</p></section>
-</div></div></div>
+</div></div></div></div>
 <div id="dmenu" role="dialog" aria-modal="true" aria-labelledby="dmh"><div class="card">
 <h2 id="dmh">Stadtteile für Einsätze</h2>
 <p class="dlern">Der Lern-PC fragt nur Straßen aus den gewählten Stadtteilen. Vorgewählt ist deine Auswahl für Einsätze. Änderst du sie hier, bleiben die Einsätze, wie sie sind.</p>
@@ -486,6 +510,7 @@ document.getElementById('applink').style.display = ''; })();</script>
   m['./parkdeck.js'] = './parkdeck.js' + v;
   m['./rasen.js'] = './rasen.js' + v;
   m['./kronen.js'] = './kronen.js' + v;
+  m['./regler.js'] = './regler.js' + v;
   m['./schwerverkehr.js'] = './schwerverkehr.js' + v;
   m['./fassaden.js'] = './fassaden.js' + v;
   m['./haltestellen.js'] = './haltestellen.js' + v;

@@ -17,6 +17,7 @@ import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohn
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
 import { KRONE } from './kronen.js';            // Büsche und Baumkronen mit mehr Detail in der Nähe (Nutzer 29.12.)
 import { GROSS } from './schwerverkehr.js';     // Buslinien und Lkw (Nutzer 30.12.)
+import { REGLER } from './regler.js';     // Reiter im Menü, Regler für das Leben in der Stadt (Nutzer 30.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { MENGE, VORRAT, figAus, aussehen } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
@@ -970,10 +971,10 @@ function updateDensity(x, z) {
   const k = Math.floor(x / DENS.GC) * 100000 + Math.floor(z / DENS.GC);
   const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT);
   DENS.f = [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)];   // Autos, Fussgaenger, Raeder
-  TRAFFIC.max = Math.min(TRAFFIC.cap, Math.round(TRAFFIC.base * DENS.f[0]));
-  PEDS.max = Math.min(PEDS.cap, Math.round(PEDS.base * DENS.f[1]));
+  { const f = REGLER.faktor('auto'); TRAFFIC.max = Math.min(Math.round(TRAFFIC.cap * f), Math.round(TRAFFIC.base * f * DENS.f[0])); }
+  { const f = REGLER.faktor('fuss'); PEDS.max = Math.min(Math.round(PEDS.cap * f), Math.round(PEDS.base * f * DENS.f[1])); }
   PEDS.max = Math.max(Math.ceil(PEDS.max * 0.6), PEDS.max - SZ.leute.length);   // Leute in Zufallsszenen zählen mit
-  BIKES.max = Math.min(BIKES.cap, Math.round(BIKES.base * DENS.f[2]));
+  { const f = REGLER.faktor('rad'); BIKES.max = Math.min(Math.round(BIKES.cap * f), Math.round(BIKES.base * f * DENS.f[2])); }
 }
 function overMax(list, max, px, pz, rmin) {   // zu viele (Gegend wird leerer): je Bild hoechstens einen entfernten aus dem Blick nehmen
   if (list.length <= max) return;
@@ -998,7 +999,7 @@ function initTraffic() {
   const grid = new Map(); const GC = 150;
   E.forEach((e, i) => { if (e.L < 15 || e.blocked) return; for (let k = 0; k < e.p.length; k += 2) { const key = Math.floor(e.p[k] / GC) * 100000 + Math.floor(e.p[k + 1] / GC); let l = grid.get(key); if (!l) grid.set(key, l = []); if (l[l.length - 1] !== i) l.push(i); } });
   TRAFFIC.net = { E, out, grid, GC };
-  for (const m of CARMODELS) TRAFFIC.mesh.push(m && autoMesh(m.body, m, TRAFFIC.cap));
+  for (const m of CARMODELS) TRAFFIC.mesh.push(m && autoMesh(m.body, m, Math.round(23 * REGLER.STUFEN.auto[4])));
 }
 function edgePos(e, s, dir, off, outp) {   // Punkt und Richtung auf Kante bei Fahrstrecke s (in Fahrtrichtung)
   const d = dir > 0 ? s : e.L - s; const c = e.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++;
@@ -1017,8 +1018,7 @@ function spawnCar(px, pz, rmin, rmax) {
     const l = grid.get(Math.floor(x / GC) * 100000 + Math.floor(z / GC)); if (!l || !l.length) continue;
     const i = l[Math.floor(Math.random() * l.length)], e = E[i];
     if (e.lg) continue;                                                 // v9z12: hinter Schranken keine NPC-Autos
-    if (e.v < 3 && Math.random() < 0.8) continue;                       // Spielstrassen kaum befahren
-    if (e.v < 9 && e.lanes < 2 && Math.random() < 0.5) continue;        // Wohnstrassen weniger Verkehr als Hauptstrassen
+    if (!REGLER.nimmt(e)) continue;   // Spielstrassen kaum befahren, Wohnstrassen weniger als Hauptstrassen
     const dir = e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1);
     let pk = Math.random() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } }
     const model = autoModell(Math.random());
@@ -1076,7 +1076,7 @@ function glVoraus(c, weit, wahl) {   // Einzelspieler: naechste Strassen im Vora
 }
 function glWeiter(c, wahl, E, out) {
   const n = c.pe.length - 1, i = c.pe[n], d = c.pr[n], e = E[i]; let nx = (out.get(d > 0 ? e.t : e.f) || []).filter(([j, dj]) => !(j === i && dj === -d) && wahl(i, j)); if (!nx.length) nx = [[i, -d]]; if (c.gr) nx = GROSS.strassen(nx, E);
-  const q = nx[Math.floor(Math.random() * nx.length)]; c.pe.push(q[0]); c.pr.push(q[1]); return E[q[0]].L;
+  const q = c.model === undefined ? nx[Math.floor(Math.random() * nx.length)] : REGLER.weiter(nx, E); c.pe.push(q[0]); c.pr.push(q[1]); return E[q[0]].L;
 }
 // Tempo vor engen Kurven und beim Abbiegen; nur Grundrechenarten und Wurzel, weil der gemeinsame Verkehr des Mehrspielers damit ueberall gleich rechnet
 function glPunkt(e, d) { const c = e.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++; const f = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1), p = e.p; return [p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * f, p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * f]; }
@@ -1100,13 +1100,13 @@ const glSpurAuto = e => e.ow ? (e.lanes > 1 ? e.sp ?? e.cw / 2 - e.cw / e.lanes 
 const _ep = {}; const _m0 = new THREE.Matrix4().makeScale(0, 0, 0), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v3 = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _ay = new THREE.Vector3(0, 1, 0);
 function updateTraffic(dt, px, pz) {
   const T = TRAFFIC; if (!T.net) return; const { E, out } = T.net;
-  if (MP.on) T.cars = MP.verkehr.liste('auto', px, pz, T.cap);   // gemeinsamer Verkehr: für alle Spieler dieselben Fahrten
-  else { T.cars = T.cars.filter(c => Math.hypot(c.x - px, c.z - pz) < 520);
+  if (MP.on) T.cars = REGLER.sieb(MP.verkehr.liste('auto', px, pz, REGLER.grenze('auto', T.cap)), 'auto', true);   // gemeinsamer Verkehr: für alle Spieler dieselben Fahrten
+  else { const weg = REGLER.ring()[2]; T.cars = T.cars.filter(c => Math.hypot(c.x - px, c.z - pz) < weg);
   overMax(T.cars, T.max, px, pz, 140); }
-  let guard = 0; while (!MP.on && T.cars.length < T.max && guard++ < (T.warm ? 4 : 40)) { const c = spawnCar(px, pz, T.warm ? 300 : 25, T.warm ? 480 : 450); if (c && GROSS.passt(c, T.cars, px, pz, T.warm ? 250 : 20)) { if (!c.gr) FAHND.neu(c, 'w'); T.cars.push(c); } }
+  const ort = q => edgePos(E[q.e], q.s, q.dir, 0, {}); let guard = 0; while (!MP.on && T.cars.length < T.max && guard++ < (T.warm ? 4 : 40)) { const c = spawnCar(px, pz, T.warm ? REGLER.ring()[0] : 25, T.warm ? REGLER.ring()[1] : Math.min(450, REGLER.ring()[1])); if (c && REGLER.platz(c, T.cars, ort) && REGLER.her(c, T.warm, px, pz, ort) && GROSS.passt(c, T.cars, px, pz, T.warm ? 250 : 20)) { if (!c.gr) FAHND.neu(c, 'w'); T.cars.push(c); } }
   if (T.cars.length >= T.max * 0.6) T.warm = true;
   if (START.an) T.cars.length = 0;   // niemand fährt durch das Startbild
-  const A = T.alle = START.an ? T.cars : GROSS.alle(T.cars, dt, px, pz); GROSS.beginn();   // samt Bussen
+  const A = T.alle = START.an ? T.cars : GROSS.alle(T.cars, dt, px, pz); GROSS.beginn(); if (!MP.on) REGLER.merken(A);   // samt Bussen
   const counts = CARMODELS.map(() => 0);   // v9z34: vorher [0, 0, 0, 0] -> Modelle 4 und 5 (Limousine, Kleinwagen) blieben unsichtbar
   // v9s: Autos am Einsatzort stehen schon bei der Anfahrt; NPCs fahren langsam links daran vorbei statt hindurch
   const OB = []; for (const B of [ACT.scene, ACT.prep]) for (const o of B.props) if (o.userData.obst) OB.push(o.position);
@@ -1117,7 +1117,7 @@ function updateTraffic(dt, px, pz) {
     let lead = 1e9;
     const li = GROSS.links(c, e), spur = c.lane ? q => glSpurAuto(q) - GROSS.links(c, q) : glSpurAuto;   // Autobahn: auch auf den linken Spuren
     for (const o of A) if (o !== c && o.e === c.e && o.dir === c.dir && o.s > c.s && GROSS.links(o, e) === li) lead = Math.min(lead, o.s - c.s - (o.gr || c.gr ? GROSS.mehr(o, c) : 0));
-    lead = Math.min(lead, GROSS.luecke(c, A)); const vw = GROSS.voraus(c), ahead = Math.hypot(c.x + (c.dx || 0) * vw - px, c.z + (c.dz || 0) * vw - pz);
+    lead = Math.min(lead, GROSS.luecke(c, A), MP.on ? 1e9 : REGLER.quer(c, A, dt) ? 0 : REGLER.vorn(c, E)); const vw = GROSS.voraus(c), ahead = Math.hypot(c.x + (c.dx || 0) * vw - px, c.z + (c.dz || 0) * vw - pz);
     // v9k: frueher Platz machen (Nutzer): ab 130 m rechts ran und langsamer, ab 70 m anhalten; Reaktionszeit 0,3-1 s
     const y = mustYield(c.x, c.z, 130); if (y) { if (!(c.yt > 0)) c.yr = 0.3 + Math.random() * 0.7; c.yt = 1.2 + Math.random() * 1.5; } else if (c.yt > 0) c.yt -= dt;
     if (c.yr > 0) c.yr -= dt;
@@ -1239,7 +1239,7 @@ function parkedSelect() {
   const P = PARK, R = P.R, R2 = R * R, GC = P.GC, idx = [];
   for (let a = Math.floor((st.x - R) / GC); a <= Math.floor((st.x + R) / GC); a++) for (let b = Math.floor((st.z - R) / GC); b <= Math.floor((st.z + R) / GC); b++) {
     const l = P.grid.get(a * 100000 + b); if (!l) continue;
-    for (const i of l) { const dx = P.x[i] - st.x, dz = P.z[i] - st.z, d2 = dx * dx + dz * dz; if (d2 < R2) { P.d[i] = d2; idx.push(i); } }
+    for (const i of l) { if (P.m[i] !== 6 && !REGLER.parkt(i)) continue; const dx = P.x[i] - st.x, dz = P.z[i] - st.z, d2 = dx * dx + dz * dz; if (d2 < R2) { P.d[i] = d2; idx.push(i); } }
   }
   idx.sort((p, q) => P.d[p] - P.d[q]); if (idx.length > P.cap) idx.length = P.cap;
   const counts = CARMODELS.map(() => [0, 0]); P.act = idx; P.slot.clear(); P.polOf.clear(); let np = 0, nl = 0;
@@ -1309,7 +1309,7 @@ function taperBox(wb, wt, h, db, dtp, y0) {   // Quader, unten wb x db, oben wt 
   g.computeVertexNormals(); return g;
 }
 function initPeds() {
-  const N = PEDS.cap;
+  const N = Math.round(43 * REGLER.STUFEN.fuss[4]);
   MENGE.init({ scene, renderer, colored, merge, makeFigure }); VORRAT.init({ pol: neuBeamt, ziv: neuZivil, tracht: () => AUSRUESTER.tracht(), bauen: makeFigure }); const { huefte, bein, arm } = MENGE.G;   // Rumpf, Kopf, Haare und Hände zeichnet MENGE
   const mk = (g) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
   PEDS.mesh = { hip: mk(huefte), legL: mk(bein), legR: mk(bein), armL: mk(arm), armR: mk(arm) };
@@ -1341,7 +1341,7 @@ function addTileWalk(key, lines) {
 const _mHand = new THREE.Matrix4().makeTranslation(0, -0.29, 0), _mRad = new THREE.Matrix4().makeTranslation(0, 0.056, -0.039);
 function updatePeds(dt, px, pz, t) {
   const P = PEDS; if (!P.mesh) return;
-  if (MP.on) P.list = MP.verkehr.liste('fuss', px, pz, P.cap);
+  if (MP.on) P.list = REGLER.sieb(MP.verkehr.liste('fuss', px, pz, REGLER.grenze('fuss', P.cap)), 'fuss', true);
   else { P.list = P.list.filter(p => Math.hypot(p.x - px, p.z - pz) < 260 && P.lines.size);
   overMax(P.list, P.max, px, pz, 90); }
   let g = 0; while (!MP.on && P.list.length < P.max && g++ < (P.warm ? 3 : 40)) { const p = spawnPed(px, pz, P.warm ? 150 : 5, 240); if (p) { FAHND.neu(p, 'p'); P.list.push(p); } else break; }
@@ -1573,7 +1573,7 @@ const FRAMECOL = ['#1d1f22', '#2a4d7a', '#7a2626', '#d9d9d6', '#3d5a3d', '#6b6b6
 function initBikes() {
   BIKES.nb = new Set(W.netnb || []);   // v9w5: Autobahn, Kraftfahrstrasse, bicycle=no/use_sidepath: keine Radfahrer
   // v9z15: Hollandrad (Muenster): tiefer Einstieg, Schutzbleche, Kettenkasten, Gepaecktraeger, Speichen; Fahrer mit Armen am Lenker und Haaren
-  const N = BIKES.cap, wheel = new THREE.TorusGeometry(0.33, 0.026, 5, 20); wheel.rotateY(Math.PI / 2);
+  const N = Math.round(18 * REGLER.STUFEN.rad[4]), wheel = new THREE.TorusGeometry(0.33, 0.026, 5, 20); wheel.rotateY(Math.PI / 2);
   const spokes = z => [0, 1, 2, 3].map(k => colored(at(new THREE.BoxGeometry(0.008, 0.62, 0.008), 0, 0.35, z, 0, k * Math.PI / 4), '#8d9399'));
   const fender = z => { const f = new THREE.TorusGeometry(0.36, 0.03, 3, 10, Math.PI * 0.62); f.rotateZ(Math.PI * 0.19); f.rotateY(Math.PI / 2); f.translate(0, 0.35, z); return colored(f, '#1b1c1e'); };
   const wheels = merge([colored(at(wheel.clone(), 0, 0.35, -0.52), '#141414'), colored(at(wheel.clone(), 0, 0.35, 0.52), '#141414'), ...spokes(-0.52), ...spokes(0.52),
@@ -1621,7 +1621,7 @@ function spawnBike(px, pz, rmin, rmax) {
 }
 function updateBikes(dt, px, pz) {
   const B = BIKES; if (!B.mesh) return;
-  if (MP.on) B.list = MP.verkehr.liste('rad', px, pz, B.cap);
+  if (MP.on) B.list = REGLER.sieb(MP.verkehr.liste('rad', px, pz, REGLER.grenze('rad', B.cap)), 'rad', true);
   else { B.list = B.list.filter(b => Math.hypot(b.x - px, b.z - pz) < 300 && (!b.l || [...B.lines.values()].some(ls => ls.includes(b.l))));
   overMax(B.list, B.max, px, pz, 110); }
   let g = 0; while (!MP.on && B.list.length < B.max && g++ < (B.warm ? 2 : 30)) { const b = spawnBike(px, pz, B.warm ? 170 : 10, 280); if (b) B.list.push(b); else break; }
@@ -4273,7 +4273,7 @@ function openMenu(on) {
   if (on) {
     menuT0 = performance.now(); for (const k in keys) keys[k] = false; st.steer = 0;
     if (mapOpen) openMap(false);
-    initVoices(); menuUI(); $('grestart').textContent = MP.on ? 'Raum verlassen' : 'Spielstand zurücksetzen'; syncMenu(); $('gscode').value = saveCode(TUT.an && loadSave() || undefined); $('gsst').textContent = ''; $('gclose').focus();
+    initVoices(); menuUI(); $('grestart').textContent = MP.on ? 'Raum verlassen' : 'Spielstand zurücksetzen'; syncMenu(); REGLER.auf(); $('gscode').value = saveCode(TUT.an && loadSave() || undefined); $('gsst').textContent = ''; $('gclose').focus();
   } else {
     if (!MP.on && mission && !mission.ok && mission.t0) mission.t0 += performance.now() - menuT0;   // Menue haelt die Einsatzzeit an
     $('grestart').classList.remove('ask'); $('grestart').textContent = MP.on ? 'Raum verlassen' : 'Spielstand zurücksetzen'; restartAsk = 0;
@@ -4623,6 +4623,13 @@ function showReview(r) {
   row('Gelb: dein Weg · Grün: kürzester erlaubter Weg' + (full ? '' : ' · B zeigt den Rückblick erneut'));
   if (full) $('revok').focus({ preventScroll: true });
 }
+function reglerNeu(k) {   // Regler im Menü verstellt
+  if (k === 'park') { PARK.t = 0; return; } if (k === 'muell' || k === 'paket' || k === 'liefer' || k === 'szenen') { SZ.leeren(); return; } if (k === 'fuss') SZ.leeren();
+  if (DENS.refA) updateDensity(st.x, st.z); if (MP.on) { MP.verkehr.leeren(); return; }
+  if (k === 'auto' || k === 'lkw') TRAFFIC.cars = REGLER.sieb(TRAFFIC.cars, 'auto', false);
+  const [Q, n] = k === 'fuss' ? [PEDS, 'list'] : k === 'rad' ? [BIKES, 'list'] : [TRAFFIC, 'cars'], d = o => o.fahnd ? 0 : Math.hypot(o.x - st.x, o.z - st.z); if (Q[n].length > Q.max) { Q[n].sort((a, b) => d(a) - d(b)); Q[n].length = Q.max; } else Q.warm = false;
+}
+REGLER.init({ GROSS, SZ, neu: reglerNeu });
 function rewarm() { TRAFFIC.warm = false; PEDS.warm = false; BIKES.warm = false; if (DENS.refA) updateDensity(st.x, st.z); }
 // v9z37: R setzte den Wagen auf die Mitte des naechsten Strassenstuecks und dort auf die OBERSTE Flaeche. Lag die Mitte unter einer Bruecke,
 // stand man quer auf der Bruecke zwischen den Gelaendern (Kreuz Muenster-Sued, Am Rueschhaus, A 1) oder in einer Schranke fest, und R fuehrte
@@ -4827,7 +4834,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { REGLER, GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
   KRONE.schritt(scene, camera, tiles, GFX.lite); renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
