@@ -224,10 +224,10 @@ const VK = {
   bauen(art, zelle, platz, ep, beginn) {   // Weg und Sollstrecke einer Fahrt; nur Grundrechenarten, damit alle Geräte dasselbe erhalten
     const N = G.netz(), { E, out, grid } = N, rnd = wuerfel(hash(seed, zelle, platz * 2 + (art === 'rad' ? 1 : 0), ep)), l = grid.get(zelle); if (!l) return null;
     let i = -1, e = null; const rad = art === 'rad', bab = !rad && G.fern(l, E);
-    for (let k = 0; k < 12; k++) { const j = l[Math.floor(rnd() * l.length)], q = E[j]; if (q.lg) continue; if (rad ? q.v > 16 || G.keinRad(j) : (q.v < 3 && rnd() < 0.8) || (q.v < 9 && q.lanes < 2 && rnd() < 0.5) || (bab && q.kl < 4 && rnd() < 0.6)) continue; i = j; e = q; break; }
+    for (let k = 0; k < 12; k++) { const j = l[Math.floor(rnd() * l.length)], q = E[j]; if (q.lg) continue; if (rad ? q.v > 16 || G.keinRad(j) : (q.v < 3 && rnd() < 0.8) || (q.v < 9 && q.lanes < 2 && rnd() < 0.5) || (bab && q.kl < 4 && rnd() < 0.6)) continue; if (rad && platz > 1 && k < 8 && !G.zone(j)) continue; i = j; e = q; break; }
     if (!e) return null;
     let d = e.ow ? 1 : rnd() < 0.5 ? 1 : -1, s = rnd() * e.L; const s0 = s, look = rad ? G.radAussehen(rnd) : G.autoAussehen(rnd, e), vf = 0.85 + rnd() * 0.25, pe = [i], pr = [d], pd = [-s0]; let D = 0, Ds = null, w = 0; const weg = { pe, pr };
-    const weiter = () => { const end = d > 0 ? e.t : e.f; let nx = (out.get(end) || []).filter(([j, dj]) => !(j === i && dj === -d) && !E[j].lg && (rad ? E[j].v <= 16 && !G.keinRad(j) : G.abbiegen(i, j))); if (!nx.length) nx = [[i, -d]]; if (look.gr) nx = G.strassen(nx, E); pd.push(pd[pd.length - 1] + e.L); const p = nx[Math.floor(rnd() * nx.length)]; i = p[0]; d = p[1]; e = E[i]; pe.push(i); pr.push(d); };
+    const weiter = () => { const end = d > 0 ? e.t : e.f; let nx = (out.get(end) || []).filter(([j, dj]) => !(j === i && dj === -d) && !E[j].lg && (rad ? E[j].v <= 16 && !G.keinRad(j) : G.abbiegen(i, j))); if (!nx.length) nx = [[i, -d]]; if (look.gr) nx = G.strassen(nx, E); if (rad && platz > 1 && rnd() < 0.8) { const z = nx.filter(([j]) => G.zone(j)); if (z.length) nx = z; } pd.push(pd[pd.length - 1] + e.L); const p = nx[Math.floor(rnd() * nx.length)]; i = p[0]; d = p[1]; e = E[i]; pe.push(i); pr.push(d); };
     if (rad) { const soll = look.v * (DAUER + NACH); while (pd[pd.length - 1] + e.L < soll && pe.length < 900) weiter(); }
     else {
       const n = (DAUER + NACH) / TAKT; Ds = new Float32Array(n + 1); let v = e.v * 0.6, q = e, L = e.L; const voraus = () => { while (L - s < 45 && pe.length < 900) { weiter(); L += e.L; } }; voraus();
@@ -248,11 +248,12 @@ const VK = {
     for (let a = g0; a <= g1; a++) for (let b = h0; b <= h1; b++) {
       const zelle = a * 100000 + b; if (!N.grid.has(zelle)) continue; const mx = (a + 0.5) * 150 - px, mz = (b + 0.5) * 150 - pz; if (mx * mx + mz * mz > R * R) continue;
       const f = this.f((a + 0.5) * 150, (b + 0.5) * 150), lam = art === 'auto' ? 0.72 * f[0] : 0.35 * f[2];
-      for (let pl = 0; pl < 2; pl++) {
+      const plz = art === 'rad' ? 2 + Math.round(10 * G.mitte(zelle)) : 2;
+      for (let pl = 0; pl < plz; pl++) {
         const h = hash(seed, zelle, 1000 + pl, art === 'rad' ? 7 : 3), phase = (h % 100000) / 100000 * DAUER * 1000, ep = Math.floor((jetzt + phase) / (DAUER * 1000));
         for (const e of [ep, ep - 1]) {
           const beginn = e * DAUER * 1000 - phase; if (jetzt - beginn > (DAUER + NACH) * 1000) continue;
-          if (hash(seed, zelle, 2000 + pl, e * 2 + (art === 'rad' ? 1 : 0)) / 4294967296 > lam / 2) continue;
+          if (hash(seed, zelle, 2000 + pl, e * 2 + (art === 'rad' ? 1 : 0)) / 4294967296 > (pl > 1 ? 0.6 : lam / 2)) continue;
           const key = `${art[0]}${zelle}_${pl}_${e}`; if (A.has(key)) continue;
           let fa = this.fahrten.get(key); if (fa === undefined) { if (bau-- <= 0) { offen++; continue; } fa = this.bauen(art, zelle, pl, e, beginn); this.fahrten.set(key, fa); }
           if (!fa) continue; const [D, v] = this.soll(fa, jetzt), [i, s] = this.ort(fa, D), q = G.punkt(fa.pe[i], s, fa.pr[i]), dd = Math.hypot(q.x - px, q.z - pz);
@@ -270,8 +271,9 @@ const VK = {
       const [, ti, tj] = tile.split('_').map(Number), [cx, cz] = G.kachel(ti, tj); if (Math.abs(cx - px) > sicht + 520 || Math.abs(cz - pz) > sicht + 520) continue;
       L.forEach((l, li) => {
         if (Math.hypot(l[1] - px, l[2] - pz) > sicht + l.len) return; const f = this.f(l[1], l[2]), w = fuss ? Math.abs(l[0]) * Math.min(l.len, 120) * f[1] * 0.00095 : (2 + Math.abs(l[0])) * Math.min(l.len, 150) * f[2] * 0.00022;
-        for (let pl = 0; pl < 3; pl++) {
-          const h0 = hash(seed, ti * 1000 + tj, li, (fuss ? 50 : 90) + pl); if (h0 / 4294967296 > w / 3) continue; const key = `${art[0]}l${tile}_${li}_${pl}`; if (A.has(key)) continue;
+        const plz = fuss && l.zone ? l.zone * 6 : 3;
+        for (let pl = 0; pl < plz; pl++) {
+          const h0 = hash(seed, ti * 1000 + tj, li, (fuss ? 50 : 90) + pl); if (h0 / 4294967296 > w / plz) continue; const key = `${art[0]}l${tile}_${li}_${pl}`; if (A.has(key)) continue;
           const rnd = wuerfel(h0), look = fuss ? G.fussAussehen(rnd) : G.radAussehen(rnd), ph0 = rnd() * 2 * l.len, D = ph0 + look.v * jetzt / 1000, o = Object.assign(look, { key, l, ph0, D, wait: 0 }); this.linienOrt(o);
           let k = 1; while (k < l.cum.length - 1 && l.cum[k] < o.s) k++; const q = (o.s - l.cum[k - 1]) / (l.cum[k] - l.cum[k - 1] || 1), x = l[2 * k - 1] + (l[2 * k + 1] - l[2 * k - 1]) * q, z = l[2 * k] + (l[2 * k + 2] - l[2 * k]) * q, dd = Math.hypot(x - px, z - pz);
           if (dd > sicht || (warm && dd < 60)) continue; o.x = x; o.z = z; o.frisch = true; A.set(key, o);

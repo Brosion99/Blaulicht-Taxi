@@ -21,7 +21,7 @@ import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutze
 import { KRONE } from './kronen.js';            // Büsche und Baumkronen mit mehr Detail in der Nähe (Nutzer 29.12.)
 import { GROSS } from './schwerverkehr.js';     // Buslinien und Lkw (Nutzer 30.12.)
 import { ANSAGE } from './ansage.js';     // Straßennamen beim Einbiegen vorlesen (Nutzer 30.12.)
-import { REGLER } from './regler.js';     // Reiter im Menü, Regler für das Leben in der Stadt (Nutzer 30.12.)
+import { REGLER, MITTE, teilweise } from './regler.js';     // Reiter im Menü, Regler für das Leben in der Stadt (Nutzer 30.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { MENGE, VORRAT, figAus, aussehen } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
@@ -974,17 +974,20 @@ function initDensity() {
     for (let i = 2; i < p.length; i += 2) add(DENS.T, key((p[i] + p[i - 2]) / 2, (p[i + 1] + p[i - 1]) / 2), w * Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
   }
   const ref = M => { const v = []; for (const k of M.keys()) { const s = nb9(M, k); if (s > 0) v.push(s); } v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length * 0.97)] : 1; };
-  DENS.refA = ref(DENS.A); DENS.refT = ref(DENS.T);
+  DENS.refA = ref(DENS.A); DENS.refT = ref(DENS.T); MITTE.init(W, DENS.GC, camera);
 }
 function nb9(M, k) { let s = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) s += M.get(k + a * 100000 + b) || 0; return s; }
+function dichteAn(k) {   // Autos, Fussgaenger, Raeder; in der Innenstadt mehr Leute (MITTE in regler.js)
+  const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT), c = MITTE.grad(k);
+  return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03, c) * MITTE.mal('fuss', c), 1.25 * Math.max(fa ** 0.7, 0.1, c) * MITTE.mal('rad', c)];
+}
 function updateDensity(x, z) {
   const k = Math.floor(x / DENS.GC) * 100000 + Math.floor(z / DENS.GC);
-  const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT);
-  DENS.f = [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)];   // Autos, Fussgaenger, Raeder
+  DENS.f = dichteAn(k); MITTE.c = START.an ? 0 : MITTE.grad(k);   // Startbild bleibt, wie es ist
   { const f = REGLER.faktor('auto'); TRAFFIC.max = Math.min(Math.round(TRAFFIC.cap * f), Math.round(TRAFFIC.base * f * DENS.f[0])); }
-  { const f = REGLER.faktor('fuss'); PEDS.max = Math.min(Math.round(PEDS.cap * f), Math.round(PEDS.base * f * DENS.f[1])); }
+  { const f = REGLER.faktor('fuss'); PEDS.max = Math.min(Math.round(PEDS.cap * f * MITTE.mal('fuss')), Math.round(PEDS.base * f * DENS.f[1])); }
   PEDS.max = Math.max(Math.ceil(PEDS.max * 0.6), PEDS.max - SZ.leute.length);   // Leute in Zufallsszenen zählen mit
-  { const f = REGLER.faktor('rad'); BIKES.max = Math.min(Math.round(BIKES.cap * f), Math.round(BIKES.base * f * DENS.f[2])); }
+  { const f = REGLER.faktor('rad'); BIKES.max = Math.min(Math.round(BIKES.cap * f * MITTE.mal('rad')), Math.round(BIKES.base * f * DENS.f[2])); }
 }
 function overMax(list, max, px, pz, rmin) {   // zu viele (Gegend wird leerer): je Bild hoechstens einen entfernten aus dem Blick nehmen
   if (list.length <= max) return;
@@ -1319,7 +1322,7 @@ function taperBox(wb, wt, h, db, dtp, y0) {   // Quader, unten wb x db, oben wt 
   g.computeVertexNormals(); return g;
 }
 function initPeds() {
-  const N = Math.round(43 * REGLER.STUFEN.fuss[4]);
+  const N = Math.ceil(43 * REGLER.STUFEN.fuss[4] * MITTE.mal('fuss', 1));
   MENGE.init({ scene, renderer, colored, merge, makeFigure }); VORRAT.init({ pol: neuBeamt, ziv: neuZivil, tracht: () => AUSRUESTER.tracht(), bauen: makeFigure }); const { huefte, bein, arm } = MENGE.G;   // Rumpf, Kopf, Haare und Hände zeichnet MENGE
   const mk = (g) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
   PEDS.mesh = { hip: mk(huefte), legL: mk(bein), legR: mk(bein), armL: mk(arm), armR: mk(arm) };
@@ -1335,26 +1338,28 @@ function spawnPed(px, pz, rmin, rmax) {
     for (const l of lines) {
     const L = l.len; let near = false;
     for (let i = 1; i < l.length; i += 6) { const dd = Math.hypot(l[i] - px, l[i + 1] - pz); if (dd > rmin && dd < rmax) { near = true; break; } }
-    if (!near) continue; const w = Math.abs(l[0]) * Math.min(L, 120); cand.push([w, l]); tot += w;
+    if (!near) continue; const w = Math.abs(l[0]) * Math.min(L, 120) * [1, 4, 8, 22][l.zone]; cand.push([w, l]); tot += w;
   } }
-  if (!cand.length) return null;
+  if (!cand.length) return undefined;   // hier gibt es keine Wege
   let r = Math.random() * tot, l = cand[0][1]; for (const [w, q] of cand) { if ((r -= w) < 0) { l = q; break; } }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  return { l, s: Math.random() * l.len, dir: Math.random() < 0.5 ? 1 : -1, v: 1.15 + Math.random() * 0.45, off: (Math.random() - 0.5) * 1.2,
+  let s = 0, da = false; for (let i = 0; i < 8 && !da; i++) { s = Math.random() * l.len; glLinie(l, s, 1, 1.2, 0, _gl); const d = Math.hypot(_gl.x - px, _gl.z - pz); da = d > rmin && d < rmax + 15 && (rmin < 50 || d > 145 || !MITTE.sicht(_gl.x, _gl.z)); } if (!da) return null;   // lange Linien: nicht mitten im Bild einsetzen
+  return { l, s, dir: Math.random() < 0.5 ? 1 : -1, v: 1.15 + Math.random() * 0.45, off: (Math.random() - 0.5) * (l.platz ? 5 : l.zone ? 2 : 1.2),
     ph: Math.random() * 6, top: new THREE.Color(pick(TOPS)), pants: new THREE.Color(pick(PANTS)), skin: new THREE.Color(pick(SKIN)), sc: 0.9 + Math.random() * 0.2, x: 0, z: 0, h: 0, wait: 0,
     hair: new THREE.Color(pick(HAIR)), long: Math.random() < 0.38 };
 }
 function addTileWalk(key, lines) {
-  for (const l of lines) { let L = 0; const c = [0]; for (let i = 3; i < l.length; i += 2) { L += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); c.push(L); } l.len = L; l.cum = c; }
+  lines = MITTE.dazu(key, lines);   // Wege über den Domplatz
+  for (const l of lines) { let L = 0; const c = [0]; for (let i = 3; i < l.length; i += 2) { L += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); c.push(L); } l.len = L; l.cum = c; l.zone = MITTE.linie(l, 1); }
   PEDS.lines.set(key, lines.filter(l => l.len > 4));
 }
 const _mHand = new THREE.Matrix4().makeTranslation(0, -0.29, 0), _mRad = new THREE.Matrix4().makeTranslation(0, 0.056, -0.039);
 function updatePeds(dt, px, pz, t) {
   const P = PEDS; if (!P.mesh) return;
-  if (MP.on) P.list = REGLER.sieb(MP.verkehr.liste('fuss', px, pz, REGLER.grenze('fuss', P.cap)), 'fuss', true);
-  else { P.list = P.list.filter(p => Math.hypot(p.x - px, p.z - pz) < 260 && P.lines.size);
+  if (MP.on) P.list = REGLER.sieb(MP.verkehr.liste('fuss', px, pz, REGLER.grenze('fuss', P.cap * MITTE.mal('fuss'))), 'fuss', true);
+  else { P.list = P.list.filter(p => MITTE.bleibt(p, px, pz, 260) && P.lines.size);
   overMax(P.list, P.max, px, pz, 90); }
-  let g = 0; while (!MP.on && P.list.length < P.max && g++ < (P.warm ? 3 : 40)) { const p = spawnPed(px, pz, P.warm ? 150 : 5, 240); if (p) { FAHND.neu(p, 'p'); P.list.push(p); } else break; }
+  let g = 0; while (!MP.on && P.list.length < P.max && g++ < (P.warm ? 3 : 40)) { const p = spawnPed(px, pz, P.warm ? MITTE.ring(150, 95) : 5, MITTE.ring(240, 195)); if (p) { FAHND.neu(p, 'p'); P.list.push(p); } else if (p === undefined) break; }
   if (P.list.length >= P.max * 0.7) P.warm = true;
   const M = P.mesh; let k = 0; const m = _m4, q = _q, v = _v3, sc = new THREE.Vector3(), e = new THREE.Euler();
   for (const p of P.list) {
@@ -1382,7 +1387,7 @@ function updatePeds(dt, px, pz, t) {
     }
     k++;
   }
-  for (const im of Object.values(M)) { im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  for (const im of Object.values(M)) { im.count = k; teilweise(im); }
   MENGE.melden('fuss', P.list);
 }
 
@@ -1468,7 +1473,7 @@ function szenenInit() {   // Zugänge für szenen.js
     kanten: (x, z, R) => { const { E, grid, GC } = TRAFFIC.net, l = [], da = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of grid.get((Math.floor(x / GC) + a) * 100000 + Math.floor(z / GC) + b) || []) { if (da.has(i)) continue; da.add(i); const e = E[i], p = e.p; for (let k = 2; k < p.length; k += 2) if (pdist(x, z, p[k - 2], p[k - 1], p[k], p[k + 1]) < R + e.cw / 2) l.push([p[k - 2], p[k - 1], p[k], p[k + 1], e.v < 3 ? 1.5 : e.cw / 2]); } return l; },
     radwege: (x, z, R) => { const l = []; for (const ls of BIKES.lines.values()) for (const q of ls) for (let k = 3; k < q.length; k += 2) if (pdist(x, z, q[k - 2], q[k - 1], q[k], q[k + 1]) < R) l.push([q[k - 2], q[k - 1], q[k], q[k + 1]]); return l; },
     gehwege: (x, z, R, fn) => { for (const [key, ls] of PEDS.lines) { const [, i, j] = key.split('_').map(Number), [cx, cz] = tileCenter(i, j); if (Math.abs(cx - x) > 560 || Math.abs(cz - z) > 560) continue;
-      for (const q of ls) for (let k = 3; k < q.length; k += 2) { const dx = q[k] - q[k - 2], dz = q[k + 1] - q[k - 1], L = Math.hypot(dx, dz); if (L < 1 || q[0] < 0) continue; for (let s = Math.min(6, L / 2); s < L; s += 14) { const a = q[k - 2] + dx / L * s, b = q[k - 1] + dz / L * s; if (Math.abs(a - x) < R && Math.abs(b - z) < R) for (const o of [0.7, -0.7]) fn(a - dz / L * o, b + dx / L * o, dx / L, dz / L); } } } },
+      for (const q of ls) for (let k = 3; k < q.length; k += 2) { const dx = q[k] - q[k - 2], dz = q[k + 1] - q[k - 1], L = Math.hypot(dx, dz); if (L < 1 || q[0] < 0 || q.platz) continue; for (let s = Math.min(6, L / 2); s < L; s += 14) { const a = q[k - 2] + dx / L * s, b = q[k - 1] + dz / L * s; if (Math.abs(a - x) < R && Math.abs(b - z) < R) for (const o of [0.7, -0.7]) fn(a - dz / L * o, b + dx / L * o, dx / L, dz / L); } } } },
     tuer: (x, z) => { const w = nearestWall(x, z, 2.5); if (!w) return null; let nx = x - w[0], nz = z - w[1]; const l = Math.hypot(nx, nz); if (l < 0.3) return null; return [w[0], w[1], nx / l, nz / l]; },
     // nicht am Einsatz- oder Abholort, an den Wachen und auf dem laufenden Tatort
     erlaubt: (x, z) => !(mission && mission.S && Math.hypot(mission.S[0] - x, mission.S[1] - z) < 40) && !WACHEN.some(w => Math.hypot(w.S[0] - x, w.S[1] - z) < 45) && !WR.orte.some(o => Math.hypot(o.x - x, o.z - z) < 25) && ![ACT.scene, ACT.prep].some(b => (b.actors.length || b.props.length) && Math.hypot(b.x - x, b.z - z) < 45) });
@@ -1583,7 +1588,7 @@ const FRAMECOL = ['#1d1f22', '#2a4d7a', '#7a2626', '#d9d9d6', '#3d5a3d', '#6b6b6
 function initBikes() {
   BIKES.nb = new Set(W.netnb || []);   // v9w5: Autobahn, Kraftfahrstrasse, bicycle=no/use_sidepath: keine Radfahrer
   // v9z15: Hollandrad (Muenster): tiefer Einstieg, Schutzbleche, Kettenkasten, Gepaecktraeger, Speichen; Fahrer mit Armen am Lenker und Haaren
-  const N = Math.round(18 * REGLER.STUFEN.rad[4]), wheel = new THREE.TorusGeometry(0.33, 0.026, 5, 20); wheel.rotateY(Math.PI / 2);
+  const N = Math.ceil(18 * REGLER.STUFEN.rad[4] * MITTE.mal('rad', 1)), wheel = new THREE.TorusGeometry(0.33, 0.026, 5, 20); wheel.rotateY(Math.PI / 2);
   const spokes = z => [0, 1, 2, 3].map(k => colored(at(new THREE.BoxGeometry(0.008, 0.62, 0.008), 0, 0.35, z, 0, k * Math.PI / 4), '#8d9399'));
   const fender = z => { const f = new THREE.TorusGeometry(0.36, 0.03, 3, 10, Math.PI * 0.62); f.rotateZ(Math.PI * 0.19); f.rotateY(Math.PI / 2); f.translate(0, 0.35, z); return colored(f, '#1b1c1e'); };
   const wheels = merge([colored(at(wheel.clone(), 0, 0.35, -0.52), '#141414'), colored(at(wheel.clone(), 0, 0.35, 0.52), '#141414'), ...spokes(-0.52), ...spokes(0.52),
@@ -1625,23 +1630,26 @@ function spawnBike(px, pz, rmin, rmax) {
     const a = Math.random() * Math.PI * 2, r = rmin + Math.random() * (rmax - rmin), x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
     const g = grid.get(Math.floor(x / GC) * 100000 + Math.floor(z / GC)); if (!g || !g.length) continue;
     const i = g[Math.floor(Math.random() * g.length)], e = E[i]; if (e.v > 16 || BIKES.nb.has(i) || e.lg) continue;   // nicht auf Schnellstrassen
-    return Object.assign(look, { e: i, s: Math.random() * e.L, dir: e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1) });
+    if (MITTE.c > 0.3 && tries < 12 && Math.random() < 0.6 && !(e.zone ??= MITTE.linie(e.p, 0))) continue;   // Innenstadt: vor allem Prinzipalmarkt, Domplatz, Fussgaengerzonen
+    const o = Object.assign(look, { e: i, s: Math.random() * e.L, dir: e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1) });
+    if (MITTE.c > 0.3 && rmin > 50) { const q = edgePos(e, o.s, o.dir, 0, {}), d = Math.hypot(q.x - px, q.z - pz); if (d < rmin || (d < 145 && MITTE.sicht(q.x, q.z))) continue; }   // nicht mitten im Bild
+    return o;
   }
   return null;
 }
 function updateBikes(dt, px, pz) {
   const B = BIKES; if (!B.mesh) return;
-  if (MP.on) B.list = REGLER.sieb(MP.verkehr.liste('rad', px, pz, REGLER.grenze('rad', B.cap)), 'rad', true);
-  else { B.list = B.list.filter(b => Math.hypot(b.x - px, b.z - pz) < 300 && (!b.l || [...B.lines.values()].some(ls => ls.includes(b.l))));
+  if (MP.on) B.list = REGLER.sieb(MP.verkehr.liste('rad', px, pz, REGLER.grenze('rad', B.cap * MITTE.mal('rad'))), 'rad', true);
+  else { B.list = B.list.filter(b => MITTE.bleibt(b, px, pz, 300) && (!b.l || [...B.lines.values()].some(ls => ls.includes(b.l))));
   overMax(B.list, B.max, px, pz, 110); }
-  let g = 0; while (!MP.on && B.list.length < B.max && g++ < (B.warm ? 2 : 30)) { const b = spawnBike(px, pz, B.warm ? 170 : 10, 280); if (b) B.list.push(b); else break; }
+  let g = 0; while (!MP.on && B.list.length < B.max && g++ < (B.warm ? 2 : 30)) { const b = spawnBike(px, pz, B.warm ? MITTE.ring(170, 95) : 10, MITTE.ring(280, 205)); if (b) B.list.push(b); else break; }
   if (B.list.length >= B.max * 0.7) B.warm = true;
   if (START.an && START.dazu.length) B.list.length = 0;   // Radfahrer führen sonst durch die Streifenwagen-Formation
   const M = B.mesh, m = _m4, q = _q, v = _v3, e = new THREE.Euler(); let k = 0;
   for (const b of B.list) {
     const y = mustYield(b.x, b.z, 100); if (y) b.yt = 1 + Math.random() * 1.5; else if (b.yt > 0) b.yt -= dt;   // v9k: frueher (vorher 55 m); v9z34: Befehle standen hinter dem Kommentar
     const yl = y || b.yt > 0, kn = knockStep(b, dt); if (b.cv === undefined) b.cv = b.v;
-    if (MP.on) b.cv = MP.verkehr.gehen(b, dt, yl || kn, kn); else { b.cv += Math.max(-3.5 * dt, Math.min(1.2 * dt, (yl ? 0 : b.v) - b.cv)); if (kn) b.cv = 0; }
+    if (MP.on) b.cv = MP.verkehr.gehen(b, dt, yl || kn, kn); else { b.cv += Math.max(-3.5 * dt, Math.min(1.2 * dt, (yl ? 0 : MITTE.hinter(b, B.list) ? b.v * 0.55 : b.v) - b.cv)); if (kn) b.cv = 0; }
     b.ph += dt * b.cv * 1.6; const neu = b.gh === undefined;
     let by = 0;
     if (b.l) {
@@ -1669,7 +1677,7 @@ function updateBikes(dt, px, pz) {
     }
     k++;
   }
-  for (const im of Object.values(M)) { im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  for (const im of Object.values(M)) { im.count = k; teilweise(im); }
   MENGE.melden('rad', B.list);
 }
 
@@ -4937,7 +4945,7 @@ const G = {
   trachtCode: () => trachtCode(AUSRUESTER.tracht(), XP.sterne),   // Kleidung für Mitspieler, sichtbar auf dem Motorrad
   wagenListe: WAGEN, wagenNr: () => HAENDLER.nummer, neigung,
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
-  dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
+  dichte: dichteAn, mitte: k => MITTE.grad(k), zone: j => { const e = TRAFFIC.net.E[j]; return e.zone ??= MITTE.linie(e.p, 0); },
   kurve: glTempo, punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
   strassen: GROSS.strassen, fern: GROSS.fern, autoAussehen: (r, e) => { let pk = r() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } } const a = { col: new THREE.Color(col), model: autoModell(r()), lane: 0 }; return e ? Object.assign(a, { lane: GROSS.spur(e, r) }, GROSS.lkw(e, r)) : a; },
   fussAussehen: r => ({ v: 1.15 + r() * 0.45, off: (r() - 0.5) * 1.2, ph: r() * 6, top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), sc: 0.9 + r() * 0.2, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)), long: r() < 0.38 }),

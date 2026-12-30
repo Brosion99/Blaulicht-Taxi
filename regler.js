@@ -6,6 +6,39 @@ export const STUFEN = { park: [0, 0.25, 0.5, 0.75, 1], auto: [0, 0.5, 1, 2.2, 5]
 const VORGABE = { park: 4, auto: 2, fuss: 2, rad: 2, bus: 1, lkw: 1, muell: 1, paket: 1, liefer: 1, szenen: 1 };
 const SZENE = { muell: 'muell', paket: 'paket', lieferung: 'liefer', umzug: 'liefer' };   // übrige Szenen: Leute auf der Straße (Schalter szenen)
 
+// ---------------------------------------------------------- Innenstadt: mehr Fußgänger und Räder (Nutzer 30.12.: „erhöhe die dichte von radfahrern und fußgängern am
+// dom/prinzipalmarkt und generell innenstadtbereich mit fußgängerzonen“). Zone = Fußgängerzonen aus OSM und die Straßen in NAMEN; der Grad (0 bis 1) je 150-m-Feld
+// folgt aus der Länge der Zonen im Umkreis. Die Karte ist bei allen gleich, darum passt es auch im Mehrspieler zusammen.
+const NAMEN = new Set(['Prinzipalmarkt', 'Domplatz', 'Michaelisplatz', 'Lambertikirchplatz', 'Drubbel', 'Roggenmarkt', 'Bogenstraße', 'Spiekerhof', 'Alter Fischmarkt', 'Ludgeristraße', 'Salzstraße', 'Rothenburg', 'Klemensstraße', 'Stubengasse', 'Windthorststraße']);
+const KERN = { Prinzipalmarkt: 3, Drubbel: 3, Domplatz: 2, Michaelisplatz: 2, Lambertikirchplatz: 2, Roggenmarkt: 2 };   // hier am meisten
+const PLATZ = { t_10_13: [[100, -243.6, -62.9, -219.3, -14.3, -195.0, 14.3, -165.0, 35.7], [100, -250.7, -22.9, -199.3, -15.7, -139.3, -2.9, -95.0, -8.6], [100, -199.3, -22.3, -179.3, 5.7, -156.4, 38.6], [100, -179.3, -18.6, -145.0, -28.6, -116.4, -28.6, -96.4, -51.4], [100, -96.4, -42.9, -105.0, -8.6, -93.5, 30.0], [100, -186.4, 25.7, -159.3, 14.3, -116.4, -20.0], [100, -137.8, 31.4, -156.4, -2.9, -147.9, -34.3]] };   // Wege quer über den Domplatz (die Karte kennt nur die beiden Diagonalen): [Gewicht, x, z, …]
+const MAL = { fuss: 2.2, rad: 1.6 }, FELD = 20, VOLL = 1300;   // Zuschlag bei Grad 1 (3,2-fach, 2,6-fach); Feld für „liegt an einer Zone“ (m); Zonenlänge für Grad 1 (m)
+export const MITTE = {
+  c: 0, zonen: new Map(), laenge: new Map(), grade: new Map(),
+  kam: null,
+  init(W, GC, kam) { this.kam = kam;
+    this.zonen.clear(); this.laenge.clear(); this.grade.clear(); const L = [];
+    for (const r of W.rules || []) if (r[0] === 'P') L.push([1, r.slice(1)]); for (const s of W.streets) if (NAMEN.has(s.n)) for (const l of s.l) L.push([KERN[s.n] ? KERN[s.n] : s.k === 'pedestrian' ? 0 : 1, l]);   // [Breite, x, z, x, z, …]
+    for (const [art, l] of L) for (let i = 3; i + 1 < l.length; i += 2) { const dx = l[i] - l[i - 2], dz = l[i + 1] - l[i - 1], d = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(d / 5));
+      for (let k = 0; k < n; k++) { const x = l[i - 2] + dx * (k + 0.5) / n, z = l[i - 1] + dz * (k + 0.5) / n, q = Math.floor(x / GC) * 100000 + Math.floor(z / GC); const f = Math.floor(x / FELD) * 100000 + Math.floor(z / FELD); if (art > (this.zonen.get(f) || 0)) this.zonen.set(f, art); if (art) this.laenge.set(q, (this.laenge.get(q) || 0) + d / n); } }
+  },
+  grad(k) { let g = this.grade.get(k); if (g === undefined) { g = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) g += this.laenge.get(k + a * 100000 + b) || 0; this.grade.set(k, g = Math.min(1, g / VOLL)); } return g; },
+  mal(k, c = this.c) { return 1 + MAL[k] * c; },
+  ring(aussen, innen) { return aussen + (innen - aussen) * this.c; },   // Umkreis in der Innenstadt enger: dort sieht man nicht so weit, und die Leute sind da, wo man fährt
+  sicht(x, z) { const e = this.kam.matrixWorld.elements, a = x - e[12], b = z - e[14], v = Math.hypot(e[8], e[10]) || 1; return -(a * e[8] + b * e[10]) > 0.5 * v * Math.hypot(a, b); },   // vor der Kamera (großzügig, 60° je Seite)
+  bleibt(p, px, pz, R) { const d = Math.hypot(p.x - px, p.z - pz); return d < this.ring(R, 170) || (d < this.ring(R, 220) && this.sicht(p.x, p.z)); },   // hinter der Kamera früher weg
+  linie(l, o) {   // verläuft ein Weg überwiegend an einer Zone (1) am Dom (2) oder am Prinzipalmarkt (3)? o: erste Stelle der Punkte in l
+    let n = 0, da = 0, kern = 0, prinz = 0; for (let i = o; i + 3 < l.length; i += 2) { const d = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]), m = Math.max(1, Math.round(d / 15)); for (let k = 0; k < m; k++) { n++; const w = this.an(l[i] + (l[i + 2] - l[i]) * (k + 0.5) / m, l[i + 1] + (l[i + 3] - l[i + 1]) * (k + 0.5) / m); if (w) da++; if (w > 1) kern++; if (w > 2) prinz++; } }
+    return !n || da / n <= 0.6 ? 0 : prinz / n > 0.6 ? 3 : kern / n > 0.6 ? 2 : 1;
+  },
+  an(x, z) { const a = Math.floor((x - 9) / FELD), b = Math.floor((x + 9) / FELD), c = Math.floor((z - 9) / FELD), d = Math.floor((z + 9) / FELD); let w = 0; for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) w = Math.max(w, this.zonen.get(i * 100000 + j) || 0); return w; },
+  hinter(b, l) {   // fährt dicht vor diesem Rad ein anderes in dieselbe Richtung? Dann langsamer, sonst stecken Räder ineinander
+    if (b.gh === undefined) return false; const s = -Math.sin(b.h), c = -Math.cos(b.h); for (const o of l) { const x = o.x - b.x; if (x > 3 || x < -3 || o === b) continue; const z = o.z - b.z; if (z > 3 || z < -3) continue; const a = x * s + z * c; if (a > 0 && a < 2.8 && Math.abs(x * c - z * s) < 0.7 && Math.cos(o.h - b.h) > 0.7) return true; } return false;
+  },
+  dazu(key, l) { return PLATZ[key] ? [...l, ...PLATZ[key].map(q => Object.assign([...q], { platz: true }))] : l; }
+};
+export function teilweise(im) { for (const q of [im.instanceMatrix, im.instanceColor]) if (q) { q.clearUpdateRanges(); if (im.count) { q.addUpdateRange(0, im.count * q.itemSize); q.needsUpdate = true; } } }   // nur belegte Plätze zur Grafikkarte
+
 const zufall = n => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 const ausText = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return zufall(h); };
 let X = null, kanten = new Map();
