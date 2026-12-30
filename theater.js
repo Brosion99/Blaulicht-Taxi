@@ -75,7 +75,7 @@ class Bau {
   }
   dach(P, y, f, rand = '#77736a', d = 0.35) { this.flaeche(P, y, f); const Q = versatz(P, 0.12); P.forEach((a, i) => { const j = (i + 1) % P.length; const V = (...q) => this.viereck('glatt', ...q, rand), h = (p, k) => [p[0], k, p[1]]; V(h(Q[i], y - 0.1), h(Q[j], y - 0.1), h(Q[j], y + d), h(Q[i], y + d)); V(h(Q[i], y + d), h(Q[j], y + d), h(P[j], y), h(a, y)); }); }
   plakat(a, b, s, i, y = 4.3) { const p = auf(a, b, s, 0.14), q = auf(a, b, s + 1.6, 0.14); this.viereck('plakat', [p[0], y, p[1]], [q[0], y, q[1]], [q[0], y + 3.1, q[1]], [p[0], y + 3.1, p[1]], '#fff', [(i + 1) / 4, 0, i / 4, 1]); this.kasten(auf(a, b, s - 0.06, 0.07), auf(a, b, s + 1.66, 0.07), 0.12, y - 0.06, y + 3.16, '#2a2c2e'); }
-  gruppe() { const G = new THREE.Group(); G.name = 'theater'; for (const k in this.M) { const N = this.M[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(N.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(N.c, 3)); if (!stoffOhneBild(k)) g.setAttribute('uv', new THREE.Float32BufferAttribute(N.t, 2)); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, stoff(k)); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.name = 'theater'; G.add(m); } return G; }
+  gruppe(name = 'theater', alpha = null) { const G = new THREE.Group(); G.name = name; for (const k in this.M) { const N = this.M[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(N.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(N.c, 3)); if (!stoffOhneBild(k)) g.setAttribute('uv', new THREE.Float32BufferAttribute(N.t, 2)); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, stoff(k)); if (alpha?.[k]) m.material.alphaTest = alpha[k]; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.name = name; G.add(m); } return G; }
 }
 
 // ---------------------------------------------------------------- Theater
@@ -167,3 +167,4 @@ function kuerzen(grp) {   // Wand, die über das Dach ragt, auf Dachhöhe abschn
     for (const [k, A, w] of N) g.setAttribute(k, new THREE.BufferAttribute(new A.array.constructor(w), A.itemSize, A.normalized)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(neu), 1)); g.computeBoundingSphere(); });
 }
 export const THEATER = { bau(grp, key) { if (!ORTE[key]) return; raeumen(grp, ORTE[key]); if (key === 't_10_14') kuerzen(grp); for (const f of NEU[key]) grp.add(f()); } };
+export { Bau, TEX, MASS, lang, auf, versatz, bild, glas, raeumen };   // Baukasten, auch für gerichte.js
