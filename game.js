@@ -521,7 +521,7 @@ function initLev(L) {
     const [x1, z1, h1, x2, z2, h2, eL, eR, s1, s2, dk] = a, dx = x2 - x1, dz = z2 - z1, L2 = dx * dx + dz * dz;
     if (L2 < 1e-4) continue;
     const r1 = a.length > 12 ? a[11] : s1, r2 = a.length > 12 ? a[12] : s2;
-    const o = { x1, z1, h1, h2, dx, dz, L2, L: Math.sqrt(L2), eL, eR, s1, s2, r1, r2, dk, j1: !a[13] && joint(a, x1, z1, h1), j2: !a[14] && joint(a, x2, z2, h2) },
+    const o = { dv: a[15] || null, x1, z1, h1, h2, dx, dz, L2, L: Math.sqrt(L2), eL, eR, s1, s2, r1, r2, dk, j1: !a[13] && joint(a, x1, z1, h1), j2: !a[14] && joint(a, x2, z2, h2) },
       pad = Math.max(eL, eR) + Math.max(s1, s2, r1, r2) + 1;
     for (let a0 = Math.floor((Math.min(x1, x2) - pad) / LC); a0 <= Math.floor((Math.max(x1, x2) + pad) / LC); a0++)
       for (let b0 = Math.floor((Math.min(z1, z2) - pad) / LC); b0 <= Math.floor((Math.max(z1, z2) + pad) / LC); b0++) {
@@ -538,20 +538,22 @@ function initLev(L) {
 }
 function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (fuer Decks), -1e3 = nur Gelaende, 1e3 = hoechstes Deck
   const l = LEVG.get(Math.floor(x / LC) * 100000 + Math.floor(z / LC)); if (!l) return 0;
-  let num = 0, den = 0, dk = -1e9;
+  let num = 0, den = 0, dk = -1e9, di = -1e9, td = 0, tn = 1e9, t0 = 1e9, t1 = -1e9;
   for (const o of l) {
     const t = ((x - o.x1) * o.dx + (z - o.z1) * o.dz) / o.L2, al = t * o.L;
-    const cap = al < -0.5 ? o.j1 : al > o.L + 0.5 ? o.j2 : null; if (cap === false || cap === undefined) continue;   // v9w5: Kappe an Stossstellen
-    const tc = t < 0 ? 0 : t > 1 ? 1 : t, lat = (o.dz * (x - o.x1) - o.dx * (z - o.z1)) / o.L, hh = o.h1 + tc * (o.h2 - o.h1);
+    const ue = o.dk ? 1.5 : 0.5, cap = al < -ue ? o.j1 : al > o.L + ue ? o.j2 : null; if (cap === false || cap === undefined) continue;   // v9w5: Kappe an Stossstellen
+    const tc = t < 0 ? 0 : t > 1 ? 1 : t, lat = (o.dz * (x - o.x1) - o.dx * (z - o.z1)) / o.L; let hh = o.h1 + tc * (o.h2 - o.h1);
     const e = lat > 0 ? o.eL : o.eR, a = cap ? Math.hypot(al < 0 ? al : al - o.L, lat) : Math.abs(lat);
-    if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3 && hh > dk) dk = hh; continue; }
+    if (o.dv) { const q = Math.max(0, Math.min(3.999, 2 + 2 * lat / Math.max(e, 0.1))), i = Math.floor(q), f = q - i, D = o.dv; hh += ((D[i] * (1 - f) + D[i + 1] * f) * (1 - tc) + (D[i + 5] * (1 - f) + D[i + 6] * f) * tc) / 100; }   /* Kontakt: Hoehe der wichtigeren Strasse */
+    if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3) { if (hh > dk) dk = hh; if (al >= 0 && al <= o.L && hh > di) di = hh; } continue; }
     const sw = lat > 0 ? o.s1 + tc * (o.s2 - o.s1) : o.r1 + tc * (o.r2 - o.r1);
-    let r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3);
+    let r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3); if (a <= e && al >= 0 && al <= o.L) { td = 1; if (Math.abs(hh - y) < Math.abs(tn - y)) tn = hh; if (hh < t0) t0 = hh; if (hh > t1) t1 = hh; }
     if (cap) { const bey = al < 0 ? -al : al - o.L; if (bey > r * 2.5) r = bey / 2.5; }   // v9z28: Kappe hinter dem Segmentende schnell abschwaechen (sonst Treppe an Hangstrecken)
     if (r >= 1) continue;
     const w = ((1 - r) / (r + 0.02)) ** 2; num += w * hh * (1 - r); den += w;   // gewichtetes Mittel wie road3d.T
   }
-  const T = den > 0 ? num / den : 0;
+  const T = t1 - t0 > 1.2 ? tn : den > 0 ? num / den : 0;
+  if (di > -1e9 && dk - di < 1.2) dk = di; else if (di < -1e8 && td && Math.abs(dk - T) < 1.3) return T;
   if (dk > -1e9 && T > y + 1.3) return dk;   // v9w3: im Tunnel (Gelaende darueber)
   return dk > T ? dk : T;
 }
