@@ -75,7 +75,7 @@ export const WR = {
       if (n !== this.nr) return; this.wechsel = false; if (!X.darf()) { $('fade').style.opacity = 0; X.weiterZeit(this.zeit); return; }
       if (!this.raum) this.bauen(); this.besetzen(); Object.assign(this, { x: START[0], z: START[1], h: 0, yaw: 0, pitch: 0.16, vx: 0, vz: 0, tuer: false, wer: null, redet: null, gang: 0, weit: 3.1 }); this.an = true;
       document.body.classList.add('wr'); $('wrkopf').children[0].textContent = o.label; this.kopf();
-      this.bild(0.001, performance.now()); $('fade').style.opacity = 0; if (!GRUPPE.frei().length) setTimeout(() => { if (this.an) G.toast(GRUPPE.nr < 0 ? 'Schalte an der Tafel eine Dienstgruppe frei' : 'Noch niemand da: Hol Special Kollegen ab'); }, 900);
+      this.bild(0.001, performance.now()); $('fade').style.opacity = 0; if (!GRUPPE.frei().length) setTimeout(() => { if (this.an && !document.body.classList.contains('tut')) G.toast(GRUPPE.nr < 0 ? 'Schalte an der Tafel eine Dienstgruppe frei' : 'Noch niemand da: Hol Special Kollegen ab'); }, 900);
     }, 850);
   },
   hin() {   // Debug-Menü: ohne Fahrt in den Raum der nächsten Wache
