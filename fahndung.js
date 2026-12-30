@@ -1,5 +1,6 @@
 // Fahndungen (Nutzer 29.12.2026): Tafel in den Wachen mit gesuchten Personen und Fahrzeugen, die unauffällig im Verkehr mitlaufen.
 // Kontrollieren lassen sich nur Gesuchte: Wer neben ihnen anhält, bekommt den Knopf dazu, der Abschluss bringt Punkte und XP. Nur in der Kampagne.
+import { GRUENDE, personen, wagenteile } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import { MENGE, aussehen, LIPP } from './menschen.js';
 import * as THREE from 'three';
 import { DEBUG } from './debug.js';
@@ -62,6 +63,7 @@ const PERSON = {
   socken: { t: 'weiße Socken über der Hose', wo: 'bein', o: ['hose', 'fuss'], bau: () => teil([[X.taperBox(0.134, 0.142, 0.15, 0.146, 0.154, -0.81), '#eeeeea']]) },
   stiefel: { t: 'gelbe Gummistiefel', wo: 'bein', o: ['hose', 'fuss'], bau: () => teil([[X.taperBox(0.144, 0.158, 0.34, 0.156, 0.172, -0.83), '#d2a51f'], [MENGE.G.schuh.clone().translate(0, 0.835, 0.04).scale(1.12, 1.12, 1.06).translate(0, -0.831, -0.04), '#d2a51f']]) }
 };
+Object.assign(PERSON, personen({ teil, Q, K, KO, frisur: (...a) => MENGE.frisur(...a) })); GRUND.p.push(...GRUENDE.p); GRUND.w.push(...GRUENDE.w);
 // Flächen auf der Karosserie: ein Raster aus Sehstrahlen legt das Teil auf jedes Automodell. ri: h = Heck (u = x, v = y), l = Fahrerseite (u = z, v = y), r = Beifahrerseite, o = von oben (u = x, v = z)
 const RI = { r: [(u, v) => [5, v, u], [-1, 0, 0]], h: [(u, v) => [u, v, 9], [0, 0, -1]], v: [(u, v) => [u, v, -9], [0, 0, 1]], l: [(u, v) => [-5, v, u], [1, 0, 0]], o: [(u, v) => [u, 6, v], [0, -1, 0]] };
 function netzVon(md) { if (!md._fahnd) { const b = new THREE.Mesh(md.body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), l = [b]; if (md.det) l.push(new THREE.Mesh(md.det, b.material)); md.body.computeBoundingBox(); md._fahnd = { l, rc: new THREE.Raycaster(), W: md.W || md.body.boundingBox.max.x * 2, H: md.H || md.body.boundingBox.max.y }; } return md._fahnd; }
@@ -128,6 +130,7 @@ const WAGEN = {
 const MAT = () => MAT.m || (MAT.m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 const MATP = () => MATP.m || (MATP.m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));   // Teile an Personen haben eigene Dicke; mit Versatz schienen flach gesehene Kanten durch den Körper
 const geos = new Map();
+Object.assign(WAGEN, wagenteile({ Q, buegel, aufDach, zus, flaeche, strahl, rohr, teil }));
 function geo(k, md, m) { const s = md ? `${k}|${m}` : k; if (!geos.has(s)) geos.set(s, md ? WAGEN[k].bau(md) : PERSON[k].bau()); return geos.get(s); }
 const _w = hex('#fff'), KAPPE = 14, netze = new Map();
 function setze(s, g, mtx, farbe) {   // ein Teil in diesem Bild zeichnen

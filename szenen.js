@@ -2,6 +2,7 @@
 // Es sind keine Einsätze. Je 100-m-Feld entscheidet ein Würfel (Dichte wie bei den anderen Leuten nach der Bebauung), ob und welche Szene dort läuft;
 // neu gewürfelt wird erst, wenn man weg war. Im Mehrspieler hängt der Würfel an der Lage und der gemeinsamen Uhr, damit alle dieselben Szenen sehen.
 // Jede Bewegung ist eine reine Funktion der Zeit (Klasse Ablauf). Eingebaut in game.js: SZ.init, SZ.bild, SZ.kontakt, SZ.seite.
+import { formen, HALTUNG, szenen } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import { MENGE } from './menschen.js';
 import * as THREE from 'three';
 const PI = Math.PI, V3 = THREE.Vector3, M4 = THREE.Matrix4, klemm = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -84,6 +85,7 @@ function tonne(deckel) { return X.merge([X.colored(X.taperBox(0.44, 0.56, 0.86, 
 const kiste = (x, y, z, c) => [K(0.4, 0.28, 0.3, x, y + 0.14, z, c), ...[-0.12, 0, 0.12].flatMap(a => [-0.07, 0.07].map(b => Z(0.03, 0.035, 0.1, x + a, y + 0.32, z + b, '#3a5a34', 0, 0, 0, 6)))];
 // alle Vorlagen, erst beim ersten Gebrauch gebaut
 const VOR = {
+  ...formen((...a) => K(...a), (...a) => Z(...a), (...a) => B(...a), () => X),
   liefer: () => kastenwagen('#eef0f1', '#2f7d4a', [[0.6, 0.45, 0.5, -0.6, 0.65, 0.6], [0.55, 0.4, 0.5, -0.6, 1.1, 0.6, FARBE.kasten2], [0.6, 0.5, 0.55, 0.55, 0.65, 0.5, FARBE.kasten2], [0.5, 0.35, 0.5, 0.55, 1.15, 0.5], [0.6, 0.45, 0.5, -0.55, 0.65, 1.3]]),
   getraenke: () => kastenwagen('#35597f', '#e6c24a', [[0.6, 0.9, 0.5, -0.6, 0.65, 0.6, '#8a2f2a'], [0.6, 1.2, 0.5, 0.05, 0.65, 0.5, '#2f5d8a'], [0.6, 0.6, 0.5, 0.65, 0.65, 0.8, '#8a2f2a']]),
   paketwagen: () => kastenwagen('#d9a514', '#6b3f1d', [[0.7, 0.4, 0.5, -0.55, 0.65, 0.6], [0.45, 0.3, 0.4, -0.5, 1.05, 0.6, FARBE.kasten2], [0.6, 0.5, 0.5, 0.55, 0.65, 0.5], [0.4, 0.25, 0.4, 0.55, 1.15, 0.5, FARBE.kasten2], [0.5, 0.35, 0.45, -0.6, 0.65, 1.3, FARBE.kasten2], [0.45, 0.3, 0.4, 0.6, 0.65, 1.25]]),
@@ -121,6 +123,7 @@ const WAGEN = { liefer: { L: 5.9, W: 2.0, schild: ['Frischelieferung', '#eef0f1'
 // ------------------------------------------------------------ Haltungen: [dy, Rumpf, Kopf x, Kopf y, linker Arm x, z, Ellbogen, rechter Arm x, z, Ellbogen, linke Hüfte, Knie, rechte Hüfte, Knie]; Arme und Hüften positiv = nach vorn
 const S = Math.sin;
 const HALT = {
+  ...HALTUNG,
   steh: (t, f) => [0, S(t * 0.7 + f) * 0.012, S(t * 0.31 + f) * 0.06, S(t * 0.23 + f * 3) * 0.35, 0.03, -0.06, 0.12, 0.03, 0.06, 0.12, 0, 0, 0, 0],
   rede: (t, f) => [0, S(t * 1.3 + f) * 0.03, S(t * 2.3 + f) * 0.09, S(t * 0.7 + f) * 0.2, 0.2 + S(t * 1.9 + f) * 0.18, -0.1, 0.9 + S(t * 2.7) * 0.35, 0.35 + S(t * 2.4 + f) * 0.3, 0.12, 1.1 + S(t * 3.1 + f) * 0.4, 0, 0, 0, 0],
   hoer: (t, f) => [0, 0, -0.03 + Math.max(0, S(t * 0.9 + f)) * S(t * 5) * 0.09, 0, 0.5, 0.25, 1.75, 0.5, -0.25, 1.65, 0, 0, 0, 0],   // Arme verschränkt, nickt ab und zu
@@ -340,6 +343,7 @@ const ART = {
     s.ding('abzieher', { an: p, wo: 'R', m: mat(0, -0.33, -0.02, PI - 0.35), wann: () => true }); s.ding('eimer', { a: -0.35, b: 1.45, fuss: 0.3 }); return s;
   },
 };
+Object.assign(ART, szenen({ Ablauf, Szene, platzSeite, mat }));
 function platzSeite(art, o, rnd, R) {   // Fußgängerzone: an den Rand statt auf die Fahrgasse, Blick zur Mitte
   const q = rnd(11) < 0.5 ? 1 : -1, w = klemm(o.w / 2 - 1.4, 1.9, 5); for (const s of [q, -q]) { const x = o.x - o.dz * s * w, z = o.z + o.dx * s * w; if (!X.erlaubt(x, z)) return null; const S0 = new Szene(art, x, z, o.dz * s, -o.dx * s, R, rnd).boden(); if (S0.frei(0, 0)) return S0; } return null;
 }
@@ -351,7 +355,7 @@ function orte(f, fx, fz) {   // mögliche Szenen eines Felds: [Gewicht, Art, Lis
   dazu(3.2, 'lieferung', f.laden.filter(o => !/bank|police|court|theatre/.test(o.cat))); dazu(1.8, 'schlange', schl); dazu(0.8, 'fenster', f.laden); dazu(2.2, 'paket', f.haus); dazu(0.8, 'umzug', f.haus); dazu(1.0, 'muell', f.haus); dazu(0.9, 'fegen', f.haus); dazu(2, 'bank', f.bank); dazu(2.4, 'haltestelle', f.halt);
   X.tauben(fx, fz, FELD, q => { if (q.art === 0 && q.x >= fx && q.x < fx + FELD && q.z >= fz && q.z < fz + FELD) zone.push(q); });
   X.gehwege(fx + FELD / 2, fz + FELD / 2, FELD / 2, (x, z, dx, dz) => wege.push({ x, z, dx, dz }));
-  dazu(2.6, 'gespraech', wege); dazu(0.7, 'panne', wege); if (zone.length) { const z = zone.filter(q => q.w >= 5); dazu(1.6, 'musik', z); dazu(1.5, 'foto', z); }
+  dazu(2.6, 'gespraech', wege); dazu(0.7, 'panne', wege); if (zone.length) { const z = zone.filter(q => q.w >= 5); dazu(1.6, 'musik', z); dazu(1.5, 'foto', z); if (ART.jongleur) dazu(1.2, 'jongleur', z); if (ART.ballonstand) dazu(1.0, 'ballonstand', z); } if (ART.kreide) dazu(0.7, 'kreide', wege);
   return l;
 }
 function wuerfeln(f, k, ep) {   // ein Versuch je Aufruf; liefert eine Szene oder null
