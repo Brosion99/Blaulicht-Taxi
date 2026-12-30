@@ -11,6 +11,7 @@ import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit be
 import { GELAENDER } from './gelaender.js';   // Geländer, Kappen, Breite und Stützen aller Brücken (Nutzer 30.12.)
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
 import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
+import { GERICHTE } from './gerichte.js';   // Amtsgericht, Landgericht, Staatsanwaltschaft nach Fotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
 import { LOKALE } from './lokale.js';           // Lokale und Läden nach der Bildmappe (Nutzer 30.12.)
@@ -416,6 +417,7 @@ async function loadTile(key, i, j) {
   await FASSADEN.bau(grp, key);
   await luft(); BRUECKEN.bau(grp, key, MATS);
   THEATER.bau(grp, key);
+  GERICHTE.bau(grp, key);
   await luft(); HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
@@ -5057,6 +5059,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   await LOKALE.start(W, COLL, SCHILDER, DATA + 'lokale.json');
   SCHILDER.start(COLL);
   PARKDECK.start(COLL);
+  GERICHTE.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) { initLev(GELAENDER.decks(PARKDECK.decks(await r.json()))); initLev(GELAENDER.sperren((x, z) => surfAt(x, z, -1e3))); } } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
