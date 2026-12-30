@@ -14,6 +14,7 @@ import { GELAENDER } from './gelaender.js';   // Geländer, Kappen, Breite und S
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
 import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
 import { GERICHTE } from './gerichte.js';   // Amtsgericht, Landgericht, Staatsanwaltschaft nach Fotos (Nutzer 30.12.)
+import { RAUM } from './strassenraum.js';   // Laternen, Ampelausleger, Leitpfosten nach Straßenfotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
 import { LOKALE } from './lokale.js';           // Lokale und Läden nach der Bildmappe (Nutzer 30.12.)
@@ -840,7 +841,7 @@ function buildProps() {
     im.frustumCulled = false; NETZE.push(im); return im;   // nicht in die Szene: LEISTUNG zeichnet daraus, was im Blickfeld liegt
   }, NETZE = [];
   const grey = new THREE.MeshLambertMaterial({ color: '#6e7277' }), dark = new THREE.MeshLambertMaterial({ color: '#25282b' });
-  const L = by.get('L') || [];
+  const L = RAUM.lampen(by.get('L') || []);
   if (L.length) {
     const pole = new THREE.CylinderGeometry(0.07, 0.1, 5, 6); pole.translate(0, 2.5, 0);
     const headG = new THREE.CylinderGeometry(0.28, 0.12, 0.3, 8); headG.translate(0, 5.1, 0);
@@ -848,14 +849,15 @@ function buildProps() {
   }
   const B = by.get('B') || [];
   if (B.length) { const b = new THREE.CylinderGeometry(0.08, 0.08, 0.9, 8); b.translate(0, 0.45, 0); inst(b, new THREE.MeshLambertMaterial({ color: '#8a8d90' }), B); }
-  const T = by.get('T') || [];
+  const T = by.get('T') || [], TA = RAUM.ampeln(T);   // TA: dazu die Signale an den Auslegern
+  RAUM.bau(T, inst, { colored, merge, surf: (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0 });
   if (T.length) {
     const pole = new THREE.CylinderGeometry(0.07, 0.07, 3.4, 6); pole.translate(0, 1.7, 0); inst(pole, grey, T);
-    const hs = new THREE.BoxGeometry(0.34, 0.95, 0.25); hs.translate(0, 3.0, 0); inst(hs, dark, T);
+    const hs = new THREE.BoxGeometry(0.34, 0.95, 0.25); hs.translate(0, 3.0, 0); inst(hs, dark, TA);
     const lamp = new THREE.CircleGeometry(0.1, 12);
     // v9m: jede Ampel mit eigener Phase (Kreuzung J, Phase p aus world.json), Farben je Instanz
-    SIG.list = T; SIG.state = new Int8Array(T.length).fill(-1); SIG.m = {};
-    [['red', 3.3], ['yellow', 3.0], ['green', 2.7]].forEach(([c, y]) => { const lg = lamp.clone(); lg.translate(0, y, 0.13); SIG.m[c] = inst(lg, new THREE.MeshBasicMaterial({ color: '#fff' }), T); });
+    SIG.list = TA; SIG.state = new Int8Array(TA.length).fill(-1); SIG.m = {};
+    [['red', 3.3], ['yellow', 3.0], ['green', 2.7]].forEach(([c, y]) => { const lg = lamp.clone(); lg.translate(0, y, 0.13); SIG.m[c] = inst(lg, new THREE.MeshBasicMaterial({ color: '#fff' }), TA); });
     SIG.red = true; updateSignals(performance.now(), true);
   }
   for (const [k, list] of by) {
@@ -5046,7 +5048,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
 
 (async () => {
   try {
-    W = await fetchJSON(DATA + 'world.json', 'Straßen', 0.15, 0);
+    const raum = RAUM.laden(DATA); W = await fetchJSON(DATA + 'world.json', 'Straßen', 0.15, 0); await raum;
     COLL = await fetchJSON(DATA + 'coll.json', 'Gebäudegrundrisse', 0.85, 0.15);
   } catch (e) { $('plog').textContent = 'Laden fehlgeschlagen: ' + e.message; return; }
   $('plog').textContent = 'Baue Stadt auf …';
