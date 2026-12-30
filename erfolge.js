@@ -1,6 +1,7 @@
 // Errungenschaften (Nutzer 28.12.2026): Reihen mit Bronze, Silber und Gold. Board an der Nordwand des Wachraums, große Ansicht davor mit F oder im Menü.
 // Gezählt wird nur im Einzelspieler. Freigeschaltetes und Schießergebnisse liest pruefe() einmal je Sekunde aus den anderen Modulen;
 // neue Wagen oder Kleidungsstücke zählen dadurch von selbst mit. Eine erreichte Stufe bleibt, auch wenn „alle“ später mehr werden.
+import { an as ideeAn } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import { DEBUG } from './debug.js';
 import { FAHND } from './fahndung.js';   // Fahndungen (Nutzer 29.12.)
 import { LERNPC } from './lernpc.js';   // Lern-PC (Nutzer 29.12.)
@@ -19,10 +20,10 @@ const teile = KLEIDER.filter(k => k.preis), wagen = WAGEN.filter(w => w.preis), 
 const sperren = (ids, n) => ids.forEach((id, i) => i < n ? DEBUG.zu.delete(id) : DEBUG.zu.add(id));   // nur Debug-Modus: die ersten n frei, der Rest wieder zu
 const zahl = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), el = (n, k, t) => { const e = document.createElement(n); if (k) e.className = k; if (t !== undefined) e.textContent = t; return e; };
 const ganz = x => Number.isFinite(x) && x > 0 ? Math.floor(x) : 0, stufe = (n, z) => z.filter(q => n >= q).length, erreicht = l => l.klein ? (n => n > 0 ? l.ziele.filter(q => n <= q).length : 0)(l.wert()) : stufe(l.wert(), l.ziele);
-const D = { unfall: 0, blau: 0, serie: 0, beste: 0, p: 0, k: 0, heil: 0, heilmax: 0, gold: 0, deut: 0, scharf: 0, v: {}, st: {} };   // heil = Einsätze in Folge ohne Unfall, blau in Sekunden, p und k = beste Schießergebnisse, deut = beste Zeit der Deutschüsse in Hundertsteln, scharf = wenigste Schüsse auf die bewegten Ziele (0 = noch keine), v = Einsätze je Viertel, st = erreichte Stufen
+const D = { unfall: 0, blau: 0, serie: 0, beste: 0, p: 0, k: 0, heil: 0, heilmax: 0, gold: 0, deut: 0, scharf: 0, helf: 0, selt: 0, v: {}, st: {} };   // heil = Einsätze in Folge ohne Unfall, blau in Sekunden, p und k = beste Schießergebnisse, deut = beste Zeit der Deutschüsse in Hundertsteln, scharf = wenigste Schüsse auf die bewegten Ziele (0 = noch keine), v = Einsätze je Viertel, st = erreichte Stufen
 
 // setz, roh und vor braucht nur der Debug-Modus: Stand setzen, Stand im Eingabefeld, Wert kurz vor einer Stufe
-const LISTE = [
+const ALLE = [
   { id: 'ort', setz: n => { D.serie = D.beste = n; }, name: 'Ortskenntnisse', ziele: [10, 20, 30], wert: () => D.beste, was: 'in Folge', text: 'Navigiere zu 10, 20, 30 Einsätzen hintereinander, ohne Karte oder Hilfe.', extra: () => `Aktuelle Serie: ${D.serie}. Karte, Hilfe und Teleport beenden sie.`, bild: 'M12 21.5s-6.8-6.3-6.8-11.6a6.8 6.8 0 0 1 13.6 0c0 5.3-6.8 11.6-6.8 11.6zM12 7.4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' },
   { id: 'bezirk', setz: (n, ort) => { D.v = { [ort]: n }; }, name: 'Bezirksbeamter', ziele: BEZIRK, wert: () => Math.max(0, ...ORTE.map(o => D.v[o] || 0)), was: 'Einsätze', text: 'Schließe 15, 40, 80 Einsätze in einem Viertel ab. Jedes Viertel hat eigene Medaillen.', bild: 'M2.5 20.5h19M5 20.5V9.5l7-5.5 7 5.5v11M10 20.5v-6h4v6' },
   { id: 'ub01', setz: n => { D.unfall = n; }, name: 'UB01', ziele: [50, 80, 120], wert: () => D.unfall, was: 'Unfälle', text: 'Verursache 50, 80, 120 Unfälle.', bild: 'M12 2.5l2.2 5.2 5-2.6-1.6 5.4 4.4 2.5-5 1.6 1.2 5.2-4.6-2.6-2.6 4.6-1.6-5-5.4.6 3.6-3.9L3 9.3l5.4-.4z' },
@@ -40,8 +41,11 @@ const LISTE = [
   { id: 'fahndp', setz: n => { FAHND.n.p = n; }, name: 'Kennt seine Pappenheimer', ziele: [2, 8, 20], wert: () => FAHND.n.p, was: 'Personen', text: 'Stelle 2, 8, 20 Personen, nach denen gefahndet wird.', extra: () => 'Die Fahndungen hängen an der Tafel in jeder Wache.', bild: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5M10.5 6.8a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.9 14.3c.5-1.7 1.9-2.6 3.6-2.6s3.1.9 3.6 2.6' },
   { id: 'fahndw', setz: n => { FAHND.n.w = n; }, name: 'Schleierfahnder', ziele: [2, 8, 20], wert: () => FAHND.n.w, was: 'Fahrzeuge', text: 'Stoppe 2, 8, 20 Fahrzeuge, nach denen gefahndet wird.', extra: () => 'Die Fahndungen hängen an der Tafel in jeder Wache.', bild: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5M6.5 13v-2.4l1.1-2.4h5.8l1.1 2.4V13zM8.2 13v1.2M12.8 13v1.2' },
   { id: 'deut', klein: true, setz: n => { D.deut = n; SP.werte().d = 0; }, name: 'Blitzmerker', ziele: [140, 90, 60], wert: () => D.deut, was: 'Hundertstel', zeig: n => (n / 100).toFixed(2).replace('.', ',') + ' s', text: 'Triff am Schießstand in der Übung „Deutschüsse“ im Schnitt in 1,40 s, 0,90 s, 0,60 s.', bild: 'M12 7a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM9.5 3h5M12 3v4M18 7l1.6-1.6M12.8 10l-2.6 4.2h3.6L11.2 18' },
-  { id: 'scharf', klein: true, setz: n => { D.scharf = n && Math.max(6, n); SP.werte().b = 0; }, name: 'Scharfschütze', ziele: [12, 9, 7], wert: () => D.scharf, was: 'Schüsse', zeig: n => `${n} Schüsse`, text: 'Triff am Schießstand alle sechs „Bewegten Ziele“ mit höchstens 12, 9, 7 Schüssen.', bild: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v6M12 16v6M2 12h6M16 12h6' }
+  { id: 'scharf', klein: true, setz: n => { D.scharf = n && Math.max(6, n); SP.werte().b = 0; }, name: 'Scharfschütze', ziele: [12, 9, 7], wert: () => D.scharf, was: 'Schüsse', zeig: n => `${n} Schüsse`, text: 'Triff am Schießstand alle sechs „Bewegten Ziele“ mit höchstens 12, 9, 7 Schüssen.', bild: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v6M12 16v6M2 12h6M16 12h6' },
+  { id: 'helfer', setz: n => { D.helf = n; }, name: 'Freund und Helfer', ziele: [5, 20, 50], wert: () => D.helf, was: 'Ereignissen', text: 'Hilf bei 5, 20, 50 Ereignissen am Straßenrand.', extra: () => 'Sie tauchen auf, wenn du die Einsätze pausierst und auf Streife fährst.', bild: 'M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1zM9 11.6l2.2 2.2 4-4.2' },
+  { id: 'raritaet', setz: n => { D.selt = n; }, name: 'Schon alles gesehen', ziele: [3, 10, 25], wert: () => D.selt, was: 'seltenen Einsätzen', text: 'Fahre 3, 10, 25 seltene Einsätze, zum Beispiel den Schwan auf der Fahrbahn.', bild: 'M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z' }
 ];
+const LISTE = ALLE.filter(l => ideeAn(l.id));   // abgeschaltete Reihen (ideen.js) behalten ihren Platz im Spielstand-Code
 
 function medaille(s, bild, gr) {   // als SVG: Scheibe in der Farbe der Stufe mit dem Zeichen der Reihe
   const d = el('span', 'emed'); d.style.width = d.style.height = gr + 'px'; const [a, b] = FARBE[s];
@@ -62,18 +66,18 @@ export const ERFOLGE = {
   // ---------------------------------------------------------- Speichern
   laden() { let g = null; try { g = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } if (g && typeof g === 'object') this.dazunehmen(g); },
   dazunehmen(g) {   // immer das Höhere behalten, nichts addieren: Derselbe Code zweimal geladen zählt nicht doppelt
-    for (const k of ['unfall', 'blau', 'serie', 'beste', 'p', 'k', 'heil', 'heilmax']) D[k] = Math.max(D[k], ganz(g[k])); for (const k of ['deut', 'scharf']) { const n = ganz(g[k]); if (n && (!D[k] || n < D[k])) D[k] = n; } D.beste = Math.max(D.beste, D.serie); D.heilmax = Math.max(D.heilmax, D.heil);
-    for (const o of ORTE) { const n = ganz((g.v || {})[o]); if (n > (D.v[o] || 0)) D.v[o] = n; } for (const l of LISTE) D.st[l.id] = Math.max(D.st[l.id] || 0, Math.min(3, ganz((g.st || {})[l.id]))); D.gold = Math.max(D.gold, g.gold ? 1 : 0); XP.gold = !!D.gold;
+    for (const k of ['unfall', 'blau', 'serie', 'beste', 'p', 'k', 'heil', 'heilmax', 'helf', 'selt']) D[k] = Math.max(D[k], ganz(g[k])); for (const k of ['deut', 'scharf']) { const n = ganz(g[k]); if (n && (!D[k] || n < D[k])) D[k] = n; } D.beste = Math.max(D.beste, D.serie); D.heilmax = Math.max(D.heilmax, D.heil);
+    for (const o of ORTE) { const n = ganz((g.v || {})[o]); if (n > (D.v[o] || 0)) D.v[o] = n; } for (const l of ALLE) D.st[l.id] = Math.max(D.st[l.id] || 0, Math.min(3, ganz((g.st || {})[l.id]))); D.gold = Math.max(D.gold, g.gold ? 1 : 0); XP.gold = !!D.gold;
   },
   sichern() { this.offenSek = 0; if (DEBUG.an) return; try { localStorage.setItem(KEY, JSON.stringify({ ...D, blau: Math.floor(D.blau) })); } catch (e) { } },
-  code() { return [D.unfall, Math.floor(D.blau), D.serie, D.beste, D.p, D.k, LISTE.map(l => D.st[l.id] || 0).join(''), ORTE.flatMap((o, i) => D.v[o] ? [i, D.v[o]] : []), D.heil, D.heilmax, D.gold, D.deut, D.scharf]; },   // dreizehntes Feld im Spielstand-Code
+  code() { return [D.unfall, Math.floor(D.blau), D.serie, D.beste, D.p, D.k, ALLE.map(l => D.st[l.id] || 0).join(''), ORTE.flatMap((o, i) => D.v[o] ? [i, D.v[o]] : []), D.heil, D.heilmax, D.gold, D.deut, D.scharf, D.helf, D.selt]; },   // dreizehntes Feld im Spielstand-Code
   dazu(a) {
-    if (!Array.isArray(a)) return; const [unfall, blau, serie, beste, p, k, st, l, heil, heilmax, gold, deut, scharf] = a, v = {}; if (Array.isArray(l)) for (let i = 0; i + 1 < l.length; i += 2) if (ORTE[l[i]]) v[ORTE[l[i]]] = l[i + 1];
-    this.dazunehmen({ unfall, blau, serie, beste, p, k, heil, heilmax, gold, deut, scharf, v, st: Object.fromEntries(LISTE.map((q, i) => [q.id, +String(st || '')[i]])) }); this.pruefe(true); XP.malen(); this.sichern();
+    if (!Array.isArray(a)) return; const [unfall, blau, serie, beste, p, k, st, l, heil, heilmax, gold, deut, scharf, helf, selt] = a, v = {}; if (Array.isArray(l)) for (let i = 0; i + 1 < l.length; i += 2) if (ORTE[l[i]]) v[ORTE[l[i]]] = l[i + 1];
+    this.dazunehmen({ unfall, blau, serie, beste, p, k, heil, heilmax, gold, deut, scharf, helf, selt, v, st: Object.fromEntries(ALLE.map((q, i) => [q.id, +String(st || '')[i]])) }); this.pruefe(true); XP.malen(); this.sichern();
   },
   debug(an) {   // Debug-Modus: eigener Stand, am Anfang alles Gold; beim Verlassen kommt der echte zurück
     if (an === !!this.echt) return; this.reihe.length = 0; this.ort = '';
-    if (an) { this.echt = JSON.stringify(D); Object.assign(D, { unfall: 120, blau: 3600, serie: 30, beste: 30, p: 100, k: 25, heil: 20, heilmax: 20, gold: 1, deut: 60, scharf: 7, v: Object.fromEntries(ORTE.map(o => [o, BEZIRK[2]])), st: Object.fromEntries(LISTE.map(l => [l.id, 3])) }); SP.werte(); }
+    if (an) { this.echt = JSON.stringify(D); Object.assign(D, { unfall: 120, blau: 3600, serie: 30, beste: 30, p: 100, k: 25, heil: 20, heilmax: 20, gold: 1, deut: 60, scharf: 7, helf: 50, selt: 25, v: Object.fromEntries(ORTE.map(o => [o, BEZIRK[2]])), st: Object.fromEntries(LISTE.map(l => [l.id, 3])) }); SP.werte(); }
     else { Object.assign(D, JSON.parse(this.echt)); this.echt = null; } XP.gold = !!D.gold; XP.debug(an); FAHND.debug(an); LERNPC.debug(an);
   },
   setzen(l, n) {   // nur Debug-Modus: Stand einer Reihe; tiefere Werte nehmen Stufe und goldenen Stern zurück, höhere lösen die Freischaltung aus
@@ -87,6 +91,7 @@ export const ERFOLGE = {
     if (ORTE.includes(viertel)) { const a = D.v[viertel] || 0, s = stufe(a + 1, BEZIRK); D.v[viertel] = a + 1; if (s > stufe(a, BEZIRK)) this.melden(LISTE[1], s, viertel); }
     this.pruefe(); this.sichern();
   },
+  mehr(k) { if (!this.X.zaehlt()) return; D[k]++; this.pruefe(); this.sichern(); },   // helf = Ereignisse in der Pause, selt = seltene Einsätze
   riss() { if (!this.X.zaehlt() || !D.serie) return; D.serie = 0; this.sichern(); },   // Karte, Hilfe, Teleport oder übersprungen
   unfall() { const t = performance.now(); if (!this.X.zaehlt() || t - (this.letzter ?? -1e9) < 2000) return; this.letzter = t; D.unfall++; D.heil = 0; this.pruefe(); this.sichern(); },   // ein Zusammenstoß mit mehreren Berührungen ist ein Unfall
   blaulicht(dt) { if (!this.X.zaehlt() || !(dt > 0)) return; D.blau += dt; if ((this.offenSek = (this.offenSek || 0) + dt) > 10) this.sichern(); },

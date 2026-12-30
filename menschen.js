@@ -1,5 +1,6 @@
 // Alle anderen Leute im Spiel aus den Bauteilen der eigenen Figur (Nutzer 29.12.): Passanten, Radfahrer, Leute der Zufallsszenen und Gesuchte als Menge
 // (je Bauteil ein InstancedMesh), Kollegen und Beteiligte an Einsätzen als einzelne Figuren (figAus für makeFigure). Kein Gesicht außer Brauen und Schminke.
+import { KAHL_NEU } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import * as THREE from 'three';
 import { mitStufe, formen, haare, bart, kopfnetz, druecken, tiefe, zuege, normiert, VORGABE } from './figur.js';
 const PI = Math.PI, M4 = THREE.Matrix4, mix = (a, b, k) => a + (b - a) * k, W = '#ffffff';
@@ -9,7 +10,7 @@ function streuung(...l) { let h = 2166136261; for (const x of l) h = Math.imul(h
 // ---------------------------------------------------------- Aussehen. Es folgt nur aus den Farben: im Mehrspieler sehen alle dieselben Leute, und das Fahndungsfoto passt zur Person
 const KURZ = [2, 40, 3, 3, 19, 42, 21, 44, 24, 25, 0], KURZ_F = [31, 10, 33, 24], LANG = [29, 23], LANG_F = [11, 11, 12, 14, 16, 16, 29, 30, 32, 38], LIPPENROT = ['#a8433f', '#b3122b', '#c4707a'];
 const TYPEN = [...new Set([...KURZ, ...KURZ_F, ...LANG, ...LANG_F])], KAPPE = { kapuze: 1, cap: 1, muetze: 1, hut: 1, kapphinten: 1, kopfhoerer: 1 },
-  KAHL = { glatze: 1, irokese: 1, zoepfe: 1, dreads: 1, afro: 1, vokuhila: 1, blauhaar: 1, rothaar: 1 }, BARTIG = { bart: 1, ziegenbart: 1, backenbart: 1, schnauzer: 1 };   // Merkmale aus fahndung.js: Haar unter einer Kopfbedeckung, eigene Frisur auf kahlem Kopf, eigener Bart
+  KAHL = { glatze: 1, irokese: 1, zoepfe: 1, dreads: 1, afro: 1, vokuhila: 1, blauhaar: 1, rothaar: 1, ...KAHL_NEU }, BARTIG = { bart: 1, ziegenbart: 1, backenbart: 1, schnauzer: 1 };   // Merkmale aus fahndung.js: Haar unter einer Kopfbedeckung, eigene Frisur auf kahlem Kopf, eigener Bart
 export const LIPP = LIPPENROT;
 export function aussehen(p) {   // { g, hs, lippen, schnurr }; hs auch 'k'/'l' = kurzes oder langes Haar unter einer Kopfbedeckung
   const z = streuung(zahl(p.top), zahl(p.pants), zahl(p.skin), zahl(p.hair)), g = z(10) < (p.long ? 8 : 3) && !(p.mk || []).some(k => BARTIG[k]) ? 1 : 0, l = p.long ? (g ? LANG_F : LANG) : g ? KURZ_F : KURZ, hs = l[z(l.length)], lippen = g && z(10) < 4 ? 1 + z(3) : 0, schnurr = !g && z(12) === 0, mk = p.mk || [], hat = T => mk.some(k => T[k]);
