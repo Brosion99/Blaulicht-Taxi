@@ -11,6 +11,7 @@ import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden
 import { LEISTUNG } from './leistung.js';   // nur Sichtbares zeichnen, Kacheln im Hintergrund entpacken (Nutzer 30.12.)
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
 import { GELAENDER } from './gelaender.js';   // Geländer, Kappen, Breite und Stützen aller Brücken (Nutzer 30.12.)
+import { AUTOBAHN } from './autobahn.js';   // Schilderbrücken, Beton- und Lärmschutzwände (Nutzer 30.12.)
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
 import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
 import { GERICHTE } from './gerichte.js';   // Amtsgericht, Landgericht, Staatsanwaltschaft nach Fotos (Nutzer 30.12.)
@@ -429,6 +430,7 @@ async function loadTile(key, i, j) {
   await luft(); HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
+  AUTOBAHN.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
   await luft(); TANK.bau(grp, key);
   await luft(); LOKALE.bau(grp, key, GFX.lite);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
@@ -5086,7 +5088,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   FRIESENRING.start(W, COLL);
   PICASSO.start(W);
   MUSEUM.start(W, COLL);
-  await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/')]);
+  await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/'), AUTOBAHN.start(DATA + 'autobahn.json')]);
   HALT.start(W, COLL);
   await TANK.start(W, COLL, DATA + 'tankstellen.json');
   await LOKALE.start(W, COLL, SCHILDER, DATA + 'lokale.json');
@@ -5096,7 +5098,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   FEUERWACHE.start(COLL);
   NEUBAUTEN.start(COLL, W.props);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
-  try { const r = await fetch(DATA + 'lev.json'); if (r.ok) { initLev(GELAENDER.decks(PARKDECK.decks(await r.json()))); initLev(GELAENDER.sperren((x, z) => surfAt(x, z, -1e3))); } } catch (e) { console.warn('lev.json', e); }   // v9t
+  try { const r = await fetch(DATA + 'lev.json'); if (r.ok) { initLev(GELAENDER.decks(PARKDECK.decks(await r.json()))); initLev(GELAENDER.sperren((x, z) => surfAt(x, z, -1e3))); initLev(AUTOBAHN.sperren()); } } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
   let VKD = null; try { const r = await fetch(DATA + 'verkehr.json'); if (r.ok) VKD = await r.json(); } catch (e) { console.warn('verkehr.json', e); }   // Buslinien und Straßenklassen
