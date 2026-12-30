@@ -16,6 +16,7 @@ import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Box
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
 import { KRONE } from './kronen.js';            // Büsche und Baumkronen mit mehr Detail in der Nähe (Nutzer 29.12.)
+import { GROSS } from './schwerverkehr.js';     // Buslinien und Lkw (Nutzer 30.12.)
 import { TIPP } from './tipp.js';            // Tipp der Leitstelle (Nutzer 29.12.)
 import { FIGUR, kopf as figKopf, muetzeHoch, koerper, mitStufe } from './figur.js';   // eigene Spielfigur (Nutzer 29.12.)
 import { MENGE, VORRAT, figAus, aussehen } from './menschen.js';   // alle anderen Leute aus denselben Bauteilen (Nutzer 29.12.)
@@ -1021,7 +1022,7 @@ function spawnCar(px, pz, rmin, rmax) {
     const dir = e.ow ? 1 : (Math.random() < 0.5 ? 1 : -1);
     let pk = Math.random() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } }
     const model = autoModell(Math.random());
-    return { e: i, dir, s: Math.random() * e.L, v: e.v * 0.6, vf: 0.85 + Math.random() * 0.25, col: new THREE.Color(col), model, x: 0, z: 0, h: 0, lane: 0 };
+    return Object.assign({ e: i, dir, s: Math.random() * e.L, v: e.v * 0.6, vf: 0.85 + Math.random() * 0.25, col: new THREE.Color(col), model, x: 0, z: 0, h: 0, lane: GROSS.spur(e, Math.random) }, GROSS.lkw(e, Math.random));
   }
   return null;
 }
@@ -1074,7 +1075,7 @@ function glVoraus(c, weit, wahl) {   // Einzelspieler: naechste Strassen im Vora
   c.e = c.pe[c.i]; c.dir = c.pr[c.i];
 }
 function glWeiter(c, wahl, E, out) {
-  const n = c.pe.length - 1, i = c.pe[n], d = c.pr[n], e = E[i]; let nx = (out.get(d > 0 ? e.t : e.f) || []).filter(([j, dj]) => !(j === i && dj === -d) && wahl(i, j)); if (!nx.length) nx = [[i, -d]];
+  const n = c.pe.length - 1, i = c.pe[n], d = c.pr[n], e = E[i]; let nx = (out.get(d > 0 ? e.t : e.f) || []).filter(([j, dj]) => !(j === i && dj === -d) && wahl(i, j)); if (!nx.length) nx = [[i, -d]]; if (c.gr) nx = GROSS.strassen(nx, E);
   const q = nx[Math.floor(Math.random() * nx.length)]; c.pe.push(q[0]); c.pr.push(q[1]); return E[q[0]].L;
 }
 // Tempo vor engen Kurven und beim Abbiegen; nur Grundrechenarten und Wurzel, weil der gemeinsame Verkehr des Mehrspielers damit ueberall gleich rechnet
@@ -1095,36 +1096,39 @@ function glTempo(tr, i, s) {
   }
   return Math.sqrt(v2);
 }
-const glSpurAuto = e => e.ow ? (e.lanes > 1 ? e.cw / 2 - e.cw / e.lanes / 2 : 0) : Math.min(e.cw / 4, 2.2);
+const glSpurAuto = e => e.ow ? (e.lanes > 1 ? e.sp ?? e.cw / 2 - e.cw / e.lanes / 2 : 0) : Math.min(e.cw / 4, 2.2);
 const _ep = {}; const _m0 = new THREE.Matrix4().makeScale(0, 0, 0), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v3 = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _ay = new THREE.Vector3(0, 1, 0);
 function updateTraffic(dt, px, pz) {
   const T = TRAFFIC; if (!T.net) return; const { E, out } = T.net;
   if (MP.on) T.cars = MP.verkehr.liste('auto', px, pz, T.cap);   // gemeinsamer Verkehr: für alle Spieler dieselben Fahrten
   else { T.cars = T.cars.filter(c => Math.hypot(c.x - px, c.z - pz) < 520);
   overMax(T.cars, T.max, px, pz, 140); }
-  let guard = 0; while (!MP.on && T.cars.length < T.max && guard++ < (T.warm ? 4 : 40)) { const c = spawnCar(px, pz, T.warm ? 300 : 25, T.warm ? 480 : 450); if (c) { FAHND.neu(c, 'w'); T.cars.push(c); } }
+  let guard = 0; while (!MP.on && T.cars.length < T.max && guard++ < (T.warm ? 4 : 40)) { const c = spawnCar(px, pz, T.warm ? 300 : 25, T.warm ? 480 : 450); if (c && GROSS.passt(c, T.cars, px, pz, T.warm ? 250 : 20)) { if (!c.gr) FAHND.neu(c, 'w'); T.cars.push(c); } }
   if (T.cars.length >= T.max * 0.6) T.warm = true;
   if (START.an) T.cars.length = 0;   // niemand fährt durch das Startbild
+  const A = T.alle = START.an ? T.cars : GROSS.alle(T.cars, dt, px, pz); GROSS.beginn();   // samt Bussen
   const counts = CARMODELS.map(() => 0);   // v9z34: vorher [0, 0, 0, 0] -> Modelle 4 und 5 (Limousine, Kleinwagen) blieben unsichtbar
   // v9s: Autos am Einsatzort stehen schon bei der Anfahrt; NPCs fahren langsam links daran vorbei statt hindurch
   const OB = []; for (const B of [ACT.scene, ACT.prep]) for (const o of B.props) if (o.userData.obst) OB.push(o.position);
   SZ.hindernisse(OB);
-  for (const c of T.cars) {
+  for (const c of A) {
     let e = E[c.e];
     // Abstand zum Vordermann auf derselben Kante / zum Streifenwagen
     let lead = 1e9;
-    for (const o of T.cars) if (o !== c && o.e === c.e && o.dir === c.dir && o.s > c.s) lead = Math.min(lead, o.s - c.s);
-    const ahead = Math.hypot(c.x + (c.dx || 0) * 7 - px, c.z + (c.dz || 0) * 7 - pz);
+    const li = GROSS.links(c, e), spur = c.lane ? q => glSpurAuto(q) - GROSS.links(c, q) : glSpurAuto;   // Autobahn: auch auf den linken Spuren
+    for (const o of A) if (o !== c && o.e === c.e && o.dir === c.dir && o.s > c.s && GROSS.links(o, e) === li) lead = Math.min(lead, o.s - c.s - (o.gr || c.gr ? GROSS.mehr(o, c) : 0));
+    lead = Math.min(lead, GROSS.luecke(c, A)); const vw = GROSS.voraus(c), ahead = Math.hypot(c.x + (c.dx || 0) * vw - px, c.z + (c.dz || 0) * vw - pz);
     // v9k: frueher Platz machen (Nutzer): ab 130 m rechts ran und langsamer, ab 70 m anhalten; Reaktionszeit 0,3-1 s
     const y = mustYield(c.x, c.z, 130); if (y) { if (!(c.yt > 0)) c.yr = 0.3 + Math.random() * 0.7; c.yt = 1.2 + Math.random() * 1.5; } else if (c.yt > 0) c.yt -= dt;
     if (c.yr > 0) c.yr -= dt;
     const yl = (y || c.yt > 0) && !(c.yr > 0);
     let vt = lead < 9 || ahead < 4.5 ? 0 : lead < 20 ? e.v * c.vf * (lead - 9) / 11 : e.v * c.vf;
+    if (c.gr) vt = GROSS.tempoVor(c, Math.min(vt, c.vmax), dt);
     // v9m: an roter (und spaet an gelber) Ampel vor der Haltelinie halten
     const sl = SIGL.edge.get(c.e * 2 + (c.dir > 0 ? 1 : 0));
-    if (sl) for (const [sAl, J, p] of sl) { const ds = sAl - c.s; if (ds < -0.3 || ds > 45) continue; const ph = sigPhase(J, p, NOW); if (ph === 2 || (ph === 1 && ds > 6)) vt = Math.min(vt, Math.max(0, (ds - 1.5) * 0.9)); else if (ph === 3 && ds < 30) vt = Math.min(vt, 3.5); }
-    if (!MP.on) { glVoraus(c, 45 + c.v, (a, b) => turnOk(a, b) && !E[b].lg); vt = Math.min(vt, glTempo(c, c.i, c.s)); }   // vor Kurven langsamer
-    if (yl) vt = Math.min(vt, !YLD.on ? 2 : Math.hypot(c.x - px, c.z - pz) < 70 ? (e.cw / 2 - 0.6 - glSpurAuto(e) - (c.yo || 0) > 0.3 && lead > 9 ? 2.5 : 0) : 4);   // erst an den Rand rollen, dann halten
+    if (sl) for (const [sAl, J, p] of sl) { const ds = sAl - c.s - (c.gr ? GROSS.vorn(c) - 2.25 : 0); if (ds < -0.3 || ds > 45) continue; const ph = sigPhase(J, p, NOW); if (ph === 2 || (ph === 1 && ds > 6)) vt = Math.min(vt, Math.max(0, (ds - 1.5) * 0.9)); else if (ph === 3 && ds < 30) vt = Math.min(vt, 3.5); }
+    if (c.bus) vt = Math.min(vt, glTempo(c, c.i, c.s)); else if (!MP.on) { glVoraus(c, 45 + c.v, (a, b) => turnOk(a, b) && !E[b].lg); vt = Math.min(vt, glTempo(c, c.i, c.s)); }   // vor Kurven langsamer
+    if (yl) vt = Math.min(vt, !YLD.on ? 2 : Math.hypot(c.x - px, c.z - pz) < 70 ? (!li && e.cw / 2 - (c.gr ? 1.2 : 0.6) - glSpurAuto(e) - (c.yo || 0) > 0.3 && lead > 9 ? 2.5 : 0) : 4);   // erst an den Rand rollen, dann halten
     if (c.stun > 0) { c.stun -= dt; vt = 0; }   // v9z15: nach einem Stoss kurz stehen bleiben
     if (c.kvx || c.kvz || c.kw || c.kx || c.kz || c.kh) {   // weggerutscht: ausrollen, dann langsam zurueck in die Spur
       c.kx = (c.kx || 0) + (c.kvx || 0) * dt; c.kz = (c.kz || 0) + (c.kvz || 0) * dt; c.kh = (c.kh || 0) + (c.kw || 0) * dt;
@@ -1138,21 +1142,23 @@ function updateTraffic(dt, px, pz) {
       const lb = -rx * c.dz + rz * c.dx + po0;   // Abstand rechts von der eigenen Spur (ohne Ausweichen)
       if (Math.abs(lb) < 2.2) { poT = Math.min(poT, lb - 2.5); if (al < 22) vt = Math.min(vt, Math.abs(po0 - poT) > 0.8 && al < 8 ? 1.5 : 4.5); }
     }
-    if (MP.on) { MP.verkehr.schritt(c, dt, vt, yl ? 5 : 7); e = E[c.e]; }
-    else { c.v += Math.max(-(yl ? 5 : 7) * dt, Math.min(2.2 * dt, vt - c.v)); c.s += c.v * dt; }
-    if (!MP.on) { glVoraus(c, 45 + c.v, (a, b) => turnOk(a, b) && !E[b].lg); e = E[c.e]; }   // v9l: Abbiegeverbote auch fuer NPCs
-    const yoT = yl ? Math.max(0, e.cw / 2 - 0.6 - glSpurAuto(e)) : 0, yo0 = c.yo || 0;   // an den rechten Rand
+    if (c.bus) { GROSS.schritt(c, dt, vt, yl ? 4 : 6); e = E[c.e]; }
+    else if (MP.on) { MP.verkehr.schritt(c, dt, vt, yl ? 5 : 7); e = E[c.e]; }
+    else { c.v += Math.max(-(yl ? 5 : 7) * dt, Math.min((c.gr ? 1.1 : 2.2) * dt, vt - c.v)); c.s += c.v * dt; }
+    if (!MP.on && !c.bus) { glVoraus(c, 45 + c.v, (a, b) => turnOk(a, b) && !E[b].lg); e = E[c.e]; }   // v9l: Abbiegeverbote auch fuer NPCs
+    const yoT = !yl ? GROSS.rand(c, e, glSpurAuto(e)) : li ? -0.9 : Math.max(0, e.cw / 2 - (c.gr ? 1.2 : 0.6) - glSpurAuto(e)), yo0 = c.yo || 0;   // an den rechten Rand
     c.yo = yo0 + Math.max(-1.0 * dt, Math.min(1.0 * dt, yoT - yo0));
     c.po = po0 + Math.max(-1.3 * dt, Math.min(1.3 * dt, poT - po0));
-    glZiehen(c, glBahn(c.f || c, c.i, c.s + 1.3, 6 + Math.max(0, c.v - 8) * 0.8, glSpurAuto, _ep), 2.6, 1.3, dt);
+    if (c.gr) GROSS.ziehen(c, dt, spur, _ep); else glZiehen(c, glBahn(c.f || c, c.i, c.s + 1.3, 6 + Math.max(0, c.v - 8) * 0.8, spur, _ep), 2.6, 1.3, dt);
     const seit = c.yo + c.po, yaw = dt > 0 ? Math.max(-0.35, Math.min(0.35, Math.atan2((seit - yo0 - po0) / dt, Math.max(c.v, 1.5)))) : 0;
     c.yaw = (c.yaw || 0) + (yaw - (c.yaw || 0)) * Math.min(1, dt * 5);   // beim Ausweichen weich ein- und zuruecklenken
     c.h = c.gh - c.yaw; c.dx = _ep.dx; c.dz = _ep.dz; c.x = _ep.x - c.dz * seit; c.z = _ep.z + c.dx * seit;
+    if (c.gr) { GROSS.zeichne(c); continue; }
     const b = T.mesh[c.model], k = counts[c.model]++;
     _q.setFromAxisAngle(_ay, c.h + (c.kh || 0)); _m4.compose(_v3.set(c.x + (c.kx || 0), 0.08 + (_ep.y || 0), c.z + (c.kz || 0)), _q, _one); FAHND.wagen(c, _m4);
     b.setMatrixAt(k, _m4); b.setColorAt(k, c.col);
   }
-  T.mesh.forEach((b, i) => { if (b) autoZahl(b, counts[i]); });
+  T.mesh.forEach((b, i) => { if (b) autoZahl(b, counts[i]); }); GROSS.schluss();
 }
 // ------------------------------------------------------------ v9z32 (Nutzer 24.12. 01:28 Berlin): geparkte Autos nach Luftbild
 // ms/pk.txt (scripts/parked.py): Fahrzeuge aus den DOP10-Luftbildern 2026 (Geobasis NRW, erkannt mit YOLO11-OBB), nur auf Parkflaechen
@@ -1173,7 +1179,7 @@ async function initParked() {
   for (let i = 0; i < n; i++) {
     const x = xi[i] / 100, z = zi[i] / 100; P.x[i] = x; P.z[i] = z; P.h[i] = hi[i] / 65536 * Math.PI * 2 - Math.PI; P.c[i] = (ci[3 * i] << 16) | (ci[3 * i + 1] << 8) | ci[3 * i + 2];
     if (wsp.some(([a, b]) => Math.abs(a - x) < 6.5 && Math.abs(b - z) < 6.5)) continue;   // nicht auf dem Startplatz an der Wache
-    if (TANK.frei(x, z)) continue;   // nicht auf Zapfinseln
+    if (TANK.frei(x, z) || GROSS.frei(x, z)) continue;   // nicht auf Zapfinseln, nicht im Weg der Buslinien
     const k = Math.floor(x / P.GC) * 100000 + Math.floor(z / P.GC); let l = P.grid.get(k); if (!l) P.grid.set(k, l = []); l.push(i);
   }
   P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110; P.nahR = GFX.lite ? 26 : 42;
@@ -1530,7 +1536,7 @@ function updatePigeons(dt, px, pz) {
   for (const f of P.flocks) {
     if (!f.up) {
       if (pigeonDanger(f, st.x, st.z, hx, hz)) pigeonStart(f, st.x, st.z);
-      else for (const c of TRAFFIC.cars) if (c.v > 1 && Math.abs(c.x - f.x) < 40 && Math.abs(c.z - f.z) < 40 && pigeonDanger(f, c.x, c.z, (c.dx || 0) * c.v, (c.dz || 0) * c.v, f.r + 2.5)) { pigeonStart(f, c.x, c.z); break; }
+      else for (const c of TRAFFIC.alle || TRAFFIC.cars) if (c.v > 1 && Math.abs(c.x - f.x) < 40 && Math.abs(c.z - f.z) < 40 && pigeonDanger(f, c.x, c.z, (c.dx || 0) * c.v, (c.dz || 0) * c.v, f.r + 2.5)) { pigeonStart(f, c.x, c.z); break; }
     } else f.age += dt;
     for (const b of f.birds) {
       let pitch = 0, bob = 0;
@@ -2370,11 +2376,9 @@ function setPolVel(vx, vz) {   // Geschwindigkeit nach dem Stoss zurueck in Temp
 }
 function npcContacts(dt) {
   let worst = 0, wk = 'soft'; const v0 = Math.abs(st.v);
-  if (TRAFFIC.net) for (const c of TRAFFIC.cars) {
-    const md = CARMODELS[c.model], bl = md.L / 2, bw = md.W / 2, cx = c.x + (c.kx || 0), cz = c.z + (c.kz || 0), ch = c.h + (c.kh || 0);
-    if (Math.abs(cx - st.x) > 7 || Math.abs(cz - st.z) > 7) continue;
+  if (TRAFFIC.net) for (const c of TRAFFIC.alle || TRAFFIC.cars) if (Math.abs(c.x + (c.kx || 0) - st.x) < (c.gr ? 24 : 7) && Math.abs(c.z + (c.kz || 0) - st.z) < (c.gr ? 24 : 7)) for (const [cx, cz, ch, bl, bw, mB] of GROSS.teile(c, CARMODELS)) {
     const hit = obbHit(st.x, st.z, st.h, CAR_HL, CAR_HW, cx, cz, ch, bl, bw); if (!hit) continue;
-    const [nx, nz, ov] = hit, mB = c.model === 3 ? 2.0 : 1.5, sA = mB / (M_POL + mB), sB = M_POL / (M_POL + mB);
+    const [nx, nz, ov] = hit, sA = mB / (M_POL + mB), sB = M_POL / (M_POL + mB);
     st.x += nx * ov * sA; st.z += nz * ov * sA; c.kx = (c.kx || 0) - nx * ov * sB; c.kz = (c.kz || 0) - nz * ov * sB;
     const [vx, vz] = polVel(), bvx = (c.dx || 0) * c.v + (c.kvx || 0), bvz = (c.dz || 0) * c.v + (c.kvz || 0), vn = (vx - bvx) * nx + (vz - bvz) * nz;
     if (vn < 0) {
@@ -2382,7 +2386,7 @@ function npcContacts(dt) {
       setPolVel(vx + j / M_POL * nx, vz + j / M_POL * nz);
       c.kvx = (c.kvx || 0) - j / mB * nx; c.kvz = (c.kvz || 0) - j / mB * nz;
       const rx = st.x - cx, rz = st.z - cz, tq = (rx * -nz - rz * -nx) * j;   // Drehimpuls aus dem Hebel zur Fahrzeugmitte
-      c.kw = (c.kw || 0) + Math.max(-2.5, Math.min(2.5, tq / (mB * (md.L * md.L + 3.4) / 12) * 0.6));
+      c.kw = (c.kw || 0) + Math.max(-2.5, Math.min(2.5, tq / (mB * (4 * bl * bl + 3.4) / 12) * 0.6));
       c.stun = 2 + Math.random() * 1.5; worst = Math.max(worst, -vn); wk = 'car'; if (vn < -1.5) hupen(c);
     }
   }
@@ -2593,7 +2597,7 @@ const HUPE = { anteil: 0.6, letzte: [], arten: [[0.45], [0.16, 0.38], [0.13, 0.1
 function hupen(c) {
   const a = audio(); if (!a || REVP.open) return; const t = a.currentTime; if (t < (c.hupBis || 0)) return; c.hupBis = t + 4;
   HUPE.letzte = HUPE.letzte.filter(x => t - x < 1.5); if (Math.random() >= HUPE.anteil || HUPE.letzte.length >= 3) return; HUPE.letzte.push(t);
-  c.hupTon ||= (c.model === 3 ? 330 : 390) * (0.94 + Math.random() * 0.14);
+  c.hupTon ||= (c.gr ? 235 : c.model === 3 ? 330 : 390) * (0.94 + Math.random() * 0.14);
   const art = HUPE.arten[Math.floor(Math.random() * HUPE.arten.length)], g = a.createGain(), tp = a.createBiquadFilter(), mitte = a.createBiquadFilter();
   tp.type = 'lowpass'; tp.frequency.value = 3600; mitte.type = 'peaking'; mitte.frequency.value = 1900; mitte.Q.value = 0.9; mitte.gain.value = 7;
   let z = t + 0.3 + Math.random() * 0.45; const los = z; g.gain.setValueAtTime(0, t);   // Schrecksekunde
@@ -4823,7 +4827,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
   KRONE.schritt(scene, camera, tiles, GFX.lite); renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
@@ -4895,7 +4899,7 @@ const G = {
   netz: () => TRAFFIC.net, keinRad: i => BIKES.nb.has(i), abbiegen: (a, b) => turnOk(a, b), haltelinien: (e, d) => SIGL.edge.get(e * 2 + (d > 0 ? 1 : 0)), ampel: (J, p, t) => sigPhase(J, p, t),
   dichte: k => { const fa = Math.min(1, nb9(DENS.A, k) / DENS.refA), ft = Math.min(1, nb9(DENS.T, k) / DENS.refT); return [1.25 * Math.max(fa ** 0.8, ft ** 0.8, 0.12), 1.25 * Math.max(fa ** 0.9, 0.03), 1.25 * Math.max(fa ** 0.7, 0.1)]; },
   kurve: glTempo, punkt: (e, s, dir) => ({ ...edgePos(TRAFFIC.net.E[e], s, dir, 0, {}) }), linien: art => art === 'fuss' ? PEDS.lines : BIKES.lines, kachel: tileCenter,
-  autoAussehen: r => { let pk = r() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } } return { col: new THREE.Color(col), model: autoModell(r()), lane: 0 }; },
+  strassen: GROSS.strassen, fern: GROSS.fern, autoAussehen: (r, e) => { let pk = r() * 100, col = PAINT[0][0]; for (const [c, w] of PAINT) { if ((pk -= w) < 0) { col = c; break; } } const a = { col: new THREE.Color(col), model: autoModell(r()), lane: 0 }; return e ? Object.assign(a, { lane: GROSS.spur(e, r) }, GROSS.lkw(e, r)) : a; },
   fussAussehen: r => ({ v: 1.15 + r() * 0.45, off: (r() - 0.5) * 1.2, ph: r() * 6, top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), sc: 0.9 + r() * 0.2, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)), long: r() < 0.38 }),
   radAussehen: r => ({ top: new THREE.Color(_pk(r, TOPS)), pants: new THREE.Color(_pk(r, PANTS)), skin: new THREE.Color(_pk(r, SKIN)), frame: new THREE.Color(_pk(r, FRAMECOL)), v: 4.0 + r() * 2.2, ph: r() * 6, x: 0, z: 0, h: 0, hair: new THREE.Color(_pk(r, HAIR)) }),
   sprung: () => { updateTiles(st.x, st.z); updateDensity(st.x, st.z); updateCam(0, true); if (MP.on) MP.verkehr.leeren(); else rewarm(); },
@@ -4933,6 +4937,7 @@ WR.init(G, {
 });
 GRUPPE.init({ alle: () => WR.alle(), geholt: () => WR.geholt, egg: i => EGGS[i], tracht: () => AUSRUESTER.tracht(), wechsel: gruppenWechsel });
 LERNPC.init({ welt: () => W, gebiete: () => DIST, ton: audio, teile: f => openDistMenu(true, f) });
+GROSS.init({ scene, MP, lite: GFX.lite, netz: () => TRAFFIC.net, bahn: glBahn, ziehen: glZiehen, netzNeu: (geo, mat, n) => autoMesh(geo, { mat }, n), zahl: autoZahl, punkt: (e, s, dir, o) => { edgePos(e, s, dir, 0, o); return [o.x, o.z]; } });
 FAHND.init({
   scene, renderer, st, colored, merge, at, taperBox, SKIN, HAIR, modelle: () => CARMODELS, liste: a => a === 'w' ? TRAFFIC.cars : PEDS.list, masse: () => [CAR_HL, CAR_HW], touch: () => TOUCH_UI, ton: audio,
   aktiv: () => !START.an && !MP.on && !LERN.an && (!TUT.an || WR.an) && document.body.classList.contains('playing') && DIST.l.length > 0, verdeckt: () => REVP.open || menuOpen || mapOpen || distMenuOpen || WR.an || WR.wechsel,
@@ -5031,8 +5036,9 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) { initLev(GELAENDER.decks(PARKDECK.decks(await r.json()))); initLev(GELAENDER.sperren((x, z) => surfAt(x, z, -1e3))); } } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
   try { const r = await fetch(DATA + 'hwy.json'); if (r.ok) { const d_ = await r.json(); initHwy(d_); initPlaces(d_); } } catch (e) { console.warn('hwy.json', e); }   // v9w6
+  let VKD = null; try { const r = await fetch(DATA + 'verkehr.json'); if (r.ok) VKD = await r.json(); } catch (e) { console.warn('verkehr.json', e); }   // Buslinien und Straßenklassen
   initRules(); initRoutes(); initSigLines();
-  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); WR.kreise(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initPigeons(); szenenInit(); initBikes(); initDensity(); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
+  TREE_TILES = new Set(W.treeTiles || []); buildStreetIndex(); buildAddrIndex(); initWache(); WR.kreise(); buildTrees(); buildProps(); initLiftGates(); initTraffic(); initPeds(); initPigeons(); szenenInit(); initBikes(); initDensity(); if (VKD) GROSS.start(VKD, W); updateDensity(st.x, st.z); initParked().catch(e => console.warn('pk.txt', e));   // v9z32: geparkte Autos (laedt im Hintergrund)
   const [b0, b1, b2, b3] = W.bounds;
   // v9t: Bodenebene mit Loch, wo die Einschnitt-Maske (mat 8) den Stencil gesetzt hat
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(b2 - b0 + 4000, b3 - b1 + 4000, 120, 120), new THREE.MeshLambertMaterial({ color: '#9a978e',
