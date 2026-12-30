@@ -1,6 +1,7 @@
 // Ereignisse auf Streife (Nutzer 29.12.2026): In der Pause der Kampagne tauchen am Straßenrand Pannen, Hindernisse, Unfälle und Leute mit Fragen auf.
 // Daneben anhalten und den Knopf (Taste K) drücken: melden oder selbst erledigen. Dafür gibt es wenige Punkte, Einsätze lohnen sich immer mehr.
 // Leute, Wagen, Zusammenstöße und das Ausweichen des Verkehrs übernimmt szenen.js (SZ.extra), Aussteigen und Laufwege kommen aus fahndung.js.
+import { ereignisse } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import * as THREE from 'three';
 import { SZ, BAU } from './szenen.js';
 import { FAHND, umweg, schneidet } from './fahndung.js';
@@ -83,6 +84,7 @@ const ARTEN = {
   auskunft: { n: 'Jemand sucht den Weg', p: 20, xp: 10, knopf: 'Weg erklären', hinten: 3, vorn: 3, frage: 1,
     bau(s, e) { const b = RAND + 0.6; if (!s.gehweg([[0, b]], 0.3)) return false; e.wer = steht(s, [0, b], [[4, 'winkArm'], [3, 'steh'], [4, 'handy']], [-1, -3]); return true; }, was: 'Weg richtig erklärt' }
 };
+Object.assign(ARTEN, ereignisse({ RAND, steht, geht, wo, BAU, klotz, X: () => X }));
 
 // ------------------------------------------------------------ Fahrweg der Helfer: gut 130 m heran, an der Szene vorbei oder dahinter an den Rand, danach weiter
 let rein = null;
@@ -223,7 +225,7 @@ export const EREIG = {
   heim(k) { const a = k.a; if (!F.gibt(a)) return; if (k.o.hund) k.o.hund.folgt = a; FAHND.gehen(a, umweg([a.x, a.z], F.tuer(), this.kisten(k.o)), () => F.gibt(a) && F.entfernen(a)); setTimeout(() => F.gibt(a) && F.entfernen(a), 14000); },
   abbruch() { const k = this.k; if (!k) return; this.k = null; if (F.gibt(k.a)) F.entfernen(k.a); },
   erledigt(o, zusatz) {
-    o.fertig = true; this.ab = Math.max(this.ab, this.uhr + 40 + Math.random() * 25); const xp = F.lohn(o.A.p, o.A.xp); this.melde(o.A.was, zusatz || o.titel, `+${o.A.p} Punkte${xp > 0 ? `, +${xp} XP` : ''}`); F.erfolg();
+    o.fertig = true; this.ab = Math.max(this.ab, this.uhr + 40 + Math.random() * 25); const xp = F.lohn(o.A.p, o.A.xp); this.melde(o.A.was, zusatz || o.titel, `+${o.A.p} Punkte${xp > 0 ? `, +${xp} XP` : ''}`); F.erfolg(); if (o.A.danach) o.A.danach(o); if (this.gezaehlt) this.gezaehlt();
   },
   melde(a, b, c) { const p = this.pop; p.textContent = ''; p.append(el('b', '', a), el('span', '', b)); if (c) p.append(el('strong', '', c)); p.classList.add('an'); clearTimeout(this.popT); this.popT = setTimeout(() => p.classList.remove('an'), 5000); },
   hundBild(o, dt) {   // schnüffelt auf dem Gehweg herum, danach läuft er dem Kollegen zum Wagen nach
