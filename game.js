@@ -9,6 +9,7 @@ import { FASSADEN, wandfarben, wandBild, ladenBild, bueroBild } from './fassaden
 import { PARKDECK } from './parkdeck.js';      // Parkhaus am Stadtgraben mit befahrbarem Dach
 import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln nach Referenzfotos (Nutzer 29.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
+import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
@@ -408,6 +409,7 @@ async function loadTile(key, i, j) {
   await FASSADEN.bau(grp, key);
   BRUECKEN.bau(grp, key, MATS);
   HALT.bau(grp, key);
+  TANK.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
   KRONE.bau(grp, MATS);   // Hecken und Gebüsch mit Laub
@@ -1166,6 +1168,7 @@ async function initParked() {
   for (let i = 0; i < n; i++) {
     const x = xi[i] / 100, z = zi[i] / 100; P.x[i] = x; P.z[i] = z; P.h[i] = hi[i] / 65536 * Math.PI * 2 - Math.PI; P.c[i] = (ci[3 * i] << 16) | (ci[3 * i + 1] << 8) | ci[3 * i + 2];
     if (wsp.some(([a, b]) => Math.abs(a - x) < 6.5 && Math.abs(b - z) < 6.5)) continue;   // nicht auf dem Startplatz an der Wache
+    if (TANK.frei(x, z)) continue;   // nicht auf Zapfinseln
     const k = Math.floor(x / P.GC) * 100000 + Math.floor(z / P.GC); let l = P.grid.get(k); if (!l) P.grid.set(k, l = []); l.push(i);
   }
   P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110; P.nahR = GFX.lite ? 26 : 42;
@@ -5016,6 +5019,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   MUSEUM.start(W, COLL);
   await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/')]);
   HALT.start(W, COLL);
+  await TANK.start(W, COLL, DATA + 'tankstellen.json');
   SCHILDER.start(COLL);
   PARKDECK.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
