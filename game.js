@@ -12,6 +12,7 @@ import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln 
 import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
+import { LOKALE } from './lokale.js';           // Lokale und Läden nach der Bildmappe (Nutzer 30.12.)
 import { HALT } from './haltestellen.js';        // Wartehallen statt grauer Boxen (Nutzer 29.12.)
 import { RASEN } from './rasen.js';             // Rasen mit eigener Textur, ohne Flimmern (Nutzer 29.12.)
 import { COCKPIT } from './cockpit.js';      // Fahrersicht mit Innenraum (Nutzer 29.12.)
@@ -417,6 +418,7 @@ async function loadTile(key, i, j) {
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
   TANK.bau(grp, key);
+  LOKALE.bau(grp, key, GFX.lite);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt, sonst ruckelt es am Handy beim Nachladen
   RASEN.bau(grp, key, MATS, renderer.capabilities.getMaxAnisotropy());   // zuletzt: die anderen bau() lesen die alten Netze
   KRONE.bau(grp, MATS);   // Hecken und Gebüsch mit Laub
@@ -1179,7 +1181,7 @@ async function initParked() {
   for (let i = 0; i < n; i++) {
     const x = xi[i] / 100, z = zi[i] / 100; P.x[i] = x; P.z[i] = z; P.h[i] = hi[i] / 65536 * Math.PI * 2 - Math.PI; P.c[i] = (ci[3 * i] << 16) | (ci[3 * i + 1] << 8) | ci[3 * i + 2];
     if (wsp.some(([a, b]) => Math.abs(a - x) < 6.5 && Math.abs(b - z) < 6.5)) continue;   // nicht auf dem Startplatz an der Wache
-    if (TANK.frei(x, z) || GROSS.frei(x, z)) continue;   // nicht auf Zapfinseln, nicht im Weg der Buslinien
+    if (TANK.frei(x, z) || LOKALE.frei(x, z) || GROSS.frei(x, z)) continue;   // nicht auf Zapfinseln, nicht im Weg der Buslinien
     const k = Math.floor(x / P.GC) * 100000 + Math.floor(z / P.GC); let l = P.grid.get(k); if (!l) P.grid.set(k, l = []); l.push(i);
   }
   P.R = GFX.lite ? 150 : 220; P.cap = GFX.lite ? 260 : 480; P.lodR = GFX.lite ? 70 : 110; P.nahR = GFX.lite ? 26 : 42;
@@ -1687,10 +1689,10 @@ function updateShopSigns(px, pz) {
   const near = [];
   for (const s of W.shops) { const d = Math.abs(s[0] - px) + Math.abs(s[1] - pz); if (d < 220) near.push([d, s]); }
   near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, 70);
-  while (SHOPSIGN.pool.length < near.length) { const m = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ side: THREE.FrontSide, emissive: '#ffffff', emissiveIntensity: 0.55 })); scene.add(m); SHOPSIGN.pool.push(m); }
+  while (SHOPSIGN.pool.length < near.length) { const m = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ side: THREE.FrontSide, emissive: '#ffffff', emissiveIntensity: 0.55, transparent: true, alphaTest: 0.03 })); scene.add(m); SHOPSIGN.pool.push(m); }
   SHOPSIGN.pool.forEach((m, i) => {
     const e = near[i], p = e && SCHILDER.laden(e[1]); m.visible = !!p; if (!p) return; const [x, , , name, cat] = e[1];   // p: [x, y, z, Drehung, Breite, Höhe] an der Wand
-    if (m.userData.key !== name + x) { m.material.map = m.material.emissiveMap = shopTexFor(name, cat, p[4] * 0.55 / p[5]); m.material.needsUpdate = true; m.userData.key = name + x; }
+    if (m.userData.key !== name + x) { m.material.map = m.material.emissiveMap = LOKALE.tafel(e[1], p[4] / p[5], SHOPSIGN.pool) || shopTexFor(name, cat, p[4] * 0.55 / p[5]); m.material.needsUpdate = true; m.userData.key = name + x; }
     m.position.set(p[0], p[1], p[2]); m.rotation.set(0, p[3], 0); m.scale.set(p[4], p[5], 1);
   });
 }
@@ -4836,7 +4838,7 @@ function touchUI() {
 // ------------------------------------------------------------ Start
 let last = 0, signT = 0, tileT = 0, shopT = 0, hnrT = 0, NOW = 0;
 window.__pick = (px, py) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px * 2 - 1, -(py * 2 - 1)), camera); return rc.intersectObjects(scene.children, true).slice(0, 4).map(i => [+i.distance.toFixed(1), i.object.type, i.object.parent && i.object.parent.type, i.point.toArray().map(v => +v.toFixed(2)), i.object.material && i.object.material.color ? i.object.material.color.getHexString() : '', i.object.geometry && i.object.geometry.type, i.face && i.object.geometry.attributes.color ? [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.color.array[k * 3 + c].toFixed(3))) : null, i.face && [i.face.a, i.face.b, i.face.c].map(k => [0, 1, 2].map(c => +i.object.geometry.attributes.position.array[k * 3 + c].toFixed(2)))]); };   // Testhilfe
-window.__game = { REGLER, GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
+window.__game = { LOKALE, REGLER, GROSS, GELAENDER, TUT, REVP, saveCode, get siren() { return siren; }, EREIG, pauseText, stufe, zeitPunkte, STUFEN, DRINGLICH, CALLS, KRONE, HUPE, hupen, COCKPIT, KRONEN, get camMode() { return camMode; }, FAHR, KLANG, klangProfil, motorLauf, FAHND, get score() { return score; }, SCHILDER, HNR, SHOPSIGN, FIGUR, SZ, CAMO, LERNPC, CARMODELS, propCar, TIPP, tippHolen, distToStreet, addrPhrase, SELTEN, SELTENE, pickCall, get diff() { return diff; }, setDiff, GRUPPE, LEUTE, eggNext, EGG, LERN, PREIS, PAUSE, xLos, pauseBeginnen, pauseEnden, schedule, lernModus, onKey, unfall, setHintEcht: setHint, WR, HAENDLER, AUSRUESTER, ERFOLGE, XP, parseCode, viertelVon, WAGEN, KLEIDER, setWagen, aufsitzen, get wagen() { return [WB.id, CAR_HL, CAR_HW]; }, PIGEONS, PARK, parkedSelect, st, scene, camera, surfAt, LEVG, edgeGrid, physics, setCam: m => { camMode = m; }, tiles, TRAFFIC, PEDS, BIKES, get W() { return W; }, get mission() { return mission; }, newMission, setHint: m => { hintMode = m; updateHint(true); }, snap: () => updateCam(0, true), ACT, get crew() { return crew; }, setCrew: v => { crew = v === true ? plaetze() : v === false ? 0 : v; updateCrew(); }, startScene, prepScene, updateActors, checkMission, CALLS, spawnPickup, toWache, sim: n => { for (let i = 0; i < n; i++) { updateTraffic(0.05, st.x, st.z); updatePeds(0.05, st.x, st.z, i * 50); updateBikes(0.05, st.x, st.z); } }, get WACHE() { return WACHE; }, WACHEN, chooseWache, HORN, restartShift, get score() { return score; }, setSiren, nextSiren, duck, keys, updateEngine, speakable, VOICE, ENG, YLD, mustYield, engineVolume, buildEngine, setEngine, hornVolume, get hornVol() { return hornVol; }, get sirenBusGain() { return sirenDuckNode && sirenDuckNode.gain.value; }, get sirenNode() { return sirenNode; }, get sirenVar() { return sirenVar; }, RULES, ruleAt, checkRules, sigPhase, SIGL, SIG, checkRedLight, HNR, GUIDE, updateGuide, RIB, buildRibbon, get hintMode() { return hintMode; }, updateHouseNumbers, ROUTE, planRoute, nearestEdge, showReview, trackEdge, DIST, distAt, distPhrase, notice, get bollardsOff() { return BOLLARDS_OFF; }, get gatesOff() { return GATES_OFF; }, LGATE, updateLiftGates, pickTarget, pickLZA, SIG_OFF, openDistMenu, distChanged, distFiltered, teleport, MAPV, openMap, mapDraw, DENS, updateDensity, openMenu, hwyLine, hwyArea, placeAt, HWY, get camRev() { return camRev; }, CAMO, get revHold() { return revHold; }, car, GFX, get touchUI() { return TOUCH_UI; }, RES, resTick, setRes, EGGS, EGG, eggTest, sayEgg, eggVoice, makeFigure, EGG_REC, eggRec, TALK, eggDue, renderer, updateCam, SKID, npcContacts, bump, CRASH, loadCrash, audio };  // Test-Hook (Teleport/Kamera)
 function stadtBild() {   // Stadt, darüber in der Fahrersicht der Innenraum
   KRONE.schritt(scene, camera, tiles, GFX.lite); renderer.render(scene, camera); if (!COCKPIT.an) return;
   const ph = NOW % 600, p = ENG.node ? ENG.node.p : null;
@@ -4870,6 +4872,7 @@ function loop(t) {
   updateYield(dt); updateEngine(dt); if (!paused && $('start').style.display === 'none') { checkRules(dt); }
   if (!paused) { updateParked(dt); updateTraffic(dt, st.x, st.z); updatePeds(dt, st.x, st.z, t); updateBikes(dt, st.x, st.z); FAHND.bild(dt); updatePigeons(dt, st.x, st.z); EREIG.bild(dt); SZ.bild(dt, st.x, st.z); MENGE.bild(camera); VORRAT.schritt(dt); updateActors(dt, t); updateLiftGates(dt); WR.stadt(dt, t); }
   if (SCHILDER.schritt(GFX.lite ? 1.5 : 2.5)) shopT = Math.min(shopT, 0.1), hnrT = Math.min(hnrT, 0.1);
+  LOKALE.schritt(st.x, st.z, scene, GFX.lite, GFX.lite ? 1.5 : 3);
   if ((shopT -= dt) < 0) { shopT = 0.4; updateShopSigns(st.x, st.z); }
   if ((hnrT -= dt) < 0) { hnrT = 0.5; updateHouseNumbers(st.x, st.z); }
   if (mission) updateHint();
@@ -5039,6 +5042,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/')]);
   HALT.start(W, COLL);
   await TANK.start(W, COLL, DATA + 'tankstellen.json');
+  await LOKALE.start(W, COLL, SCHILDER, DATA + 'lokale.json');
   SCHILDER.start(COLL);
   PARKDECK.start(COLL);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
