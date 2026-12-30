@@ -6,6 +6,7 @@
 import { an as ideeAn } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import * as THREE from 'three';
 import { DEBUG } from './debug.js';
+import { TASER, taserKarte } from './taser.js';   // Taser an der Weste (Nutzer 30.12.)
 const HELL = '#a9c6e8', MARINE = '#262b4e', JACKE = '#24305a', LEDER = '#1f2025', KOPPEL = '#111318', SILBER = '#ccd2d9', PASPEL = '#e8ecf0', KLAPPE = '#171d36', SCHULTER = '#0c1122', NEON = '#d6ee1e', KOMBI = '#1a1f2e', REFLEX = '#dfe4ea', PULLI = '#2a3556', WESTE = '#1e2332', TASCHE = '#2b3143', SHIRT = '#15171d', HJACKE = '#1c2233', HHOSE = '#1d2333', KNIE = '#30343d', MOLLE = '#15171c', SCHONER = '#1b1d23', HOLSTER = '#0b0c0e', HAUBE = '#14161b', SCHWARZ = '#181a20', PANZER = '#252c42';   // Schulterklappen fast schwarz mit leichtem Blaustich
 const dunkler = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#000'), k).getHexString();
 const MAT = new Map(), bild = (key, w, h, f) => { let m = MAT.get(key); if (!m) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m = new THREE.MeshLambertMaterial({ map: t }); MAT.set(key, m); } return m; };
@@ -327,7 +328,7 @@ const GRATIS = KLEIDER.filter(k => !k.preis).map(k => k.id);
 export const AUSRUESTER = {
   name: 'Ausrüster', spruch: 'Moin, such dir was aus.', v: { g: 'm', p: 1.1, r: 1.0 }, figur: { top: '#5d6b52', pants: '#22262c', skin: '#e8bd97', hair: '#6d6d6d', hs: 'short', glasses: true },
   offen: false, frei: new Set(GRATIS), ...GRUND, probe: null, X: null,
-  init(X) { this.X = X; this.laden(); },   // X: { punkte(), zahlen(n), wechsel() } aus game.js
+  init(X) { this.X = X; TASER.wechsel = () => X.wechsel(); this.laden(); },   // X: { punkte(), zahlen(n), wechsel() } aus game.js
   laden() { let g = null; try { g = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } if (!g || typeof g !== 'object') g = {}; let l = Array.isArray(g.frei) ? g.frei : [];
     if (g.v !== 3) { if (g.v !== 2) { const an = g.kleid === 'weste'; l = l.filter(i => i !== 'weste'); if (an) l = [...l, 'pulli', 'weste']; g = { ...g, weste: an, kleid: an ? 'pulli' : g.kleid }; }   // bis 28.12.: Wer Pulli mit Weste gerade trägt, behält beides
       if (l.includes('moto')) l = [...l, 'motohose']; g = umstellen({ kleid: 'hemd', ...g }); }   // bis 29.12.: Der Motorradanzug war ein Teil, daraus werden Jacke und Hose
@@ -337,7 +338,7 @@ export const AUSRUESTER = {
   get wahl() { if (this.fest) return umstellen(this.fest); if (!DEBUG.an) { this.probe = null; return this; } return this.probe || (this.probe = auswahl(this)); },
   hat(id) { return DEBUG.an ? !DEBUG.zu.has(id) : this.frei.has(id); },
   traegt(id) { const p = platzVon(id); return !!p && this.wahl[p[0]] === id; },
-  tracht() { const { ueber, kopf, wart, ...w } = auswahl(this.wahl); return { ...w, ...(w.weste === 'weste' ? { wart } : {}), kleid: ueber || w.unter, muetze: ['muetze', 'barett', 'strick', 'kappe'].includes(kopf) ? kopf : '', helm: ['helm', 'einsatz', 'esmund', 'hhelm', 'kugelhelm'].includes(kopf) ? kopf : '' }; },   // Angaben für makeFigure
+  tracht() { const { ueber, kopf, wart, ...w } = auswahl(this.wahl); return { ...(w.weste && !this.fest && TASER.traegt() ? { taser: true } : {}), ...w, ...(w.weste === 'weste' ? { wart } : {}), kleid: ueber || w.unter, muetze: ['muetze', 'barett', 'strick', 'kappe'].includes(kopf) ? kopf : '', helm: ['helm', 'einsatz', 'esmund', 'hhelm', 'kugelhelm'].includes(kopf) ? kopf : '' }; },   // Angaben für makeFigure
   code() { return { uf: KLEIDER.slice(ERSTE).reduce((m, k, i) => m | (k.preis && this.frei.has(k.id) ? 1 << i : 0), 0) }; },   // eigenes Feld im Spielstand-Code für alles ab ERSTE
   dazuNeu(m) { if (!Number.isInteger(m)) return; KLEIDER.slice(ERSTE).forEach((k, i) => { if (m >> i & 1) this.frei.add(k.id); }); this.sichern(); },
   maske() { return KLEIDER.slice(0, ERSTE).reduce((m, k, i) => m | (k.id === 'dienst' || k.preis && this.frei.has(k.id) ? 1 << i : 0), 0); },
@@ -375,6 +376,7 @@ export const AUSRUESTER = {
       if (ids.includes('weste') && this.hat('weste')) { const r = el('div', 'uart'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Ausführung der Schutzweste'); r.append(el('p', '', 'Schutzweste, Ausführung:'));   // vier Ausführungen (Nutzer 30.12.), Bild zeigt Vorder- und Rückseite
         for (const [a, name] of WARTEN) { const an = this.traegt('weste') && (this.wahl.wart || 'schwarz') === a, q = el('button', an ? 'an' : ''), i = el('img'); q.type = 'button'; q.dataset.art = a; q.setAttribute('aria-pressed', an); i.src = BILD['paar' + a] || ''; i.alt = ''; q.append(i, el('span', '', name)); q.onclick = () => { this.westeWaehlen(a); this.meld.textContent = `Deine Beamten tragen jetzt: Schutzweste, ${name.toLowerCase()}.`; this.malen('art' + a); }; r.append(q); if (fokus === 'art' + a) setTimeout(() => q.focus({ preventScroll: true })); }
         this.liste.append(r); } }
+    { const [d, f] = taserKarte(el, t => { this.meld.textContent = t; }, () => this.malen('taser')); this.liste.append(el('h4', '', 'Taser'), d); if (fokus === 'taser') f.focus({ preventScroll: true }); }
     this.liste.scrollTop = y; this.anziehen();
   },
   // Vorschau rechts im Menü (Nutzer 29.12.): die eigene Figur mit der gerade ausgewählten Kleidung, drehbar; X.figur(raum) aus figur.js baut sie
@@ -394,3 +396,4 @@ export const AUSRUESTER = {
     const s = Math.max(1, g.scale.y), hoch = 2.2 * s, w = Math.max(hoch, 1.12 * g.scale.x / c.aspect), e = w / 2 / Math.tan(c.fov * Math.PI / 360); c.position.set(0, 1.15 * s, -e); c.lookAt(0, 0.9 * s, 0); c.updateProjectionMatrix(); g.rotation.y = this.dreh; r.render(this.S, c);
   }
 };
+export { westenmass };   // für taser.js
