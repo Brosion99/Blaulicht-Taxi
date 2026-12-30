@@ -15,6 +15,7 @@ import { BRUECKEN } from './bruecken.js';   // Bögen, Fachwerke, Kreiselinseln 
 import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse nach Fotos (Nutzer 30.12.)
 import { GERICHTE } from './gerichte.js';   // Amtsgericht, Landgericht, Staatsanwaltschaft nach Fotos (Nutzer 30.12.)
 import { FEUERWACHE } from './feuerwache.js';   // Feuerwache 1 am York-Ring nach Fotos (Nutzer 30.12.)
+import { NEUBAUTEN } from './neubauten.js';   // DZ HYP, Sparkasse, LVM und Am Stadtgraben 51 nach Fotos (Nutzer 30.12.)
 import { RAUM } from './strassenraum.js';   // Laternen, Ampelausleger, Leitpfosten nach Straßenfotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
@@ -424,6 +425,7 @@ async function loadTile(key, i, j) {
   THEATER.bau(grp, key);
   GERICHTE.bau(grp, key);
   FEUERWACHE.bau(grp, key);
+  NEUBAUTEN.bau(grp, key);
   await luft(); HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
@@ -5092,6 +5094,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   PARKDECK.start(COLL);
   GERICHTE.start(COLL);
   FEUERWACHE.start(COLL);
+  NEUBAUTEN.start(COLL, W.props);
   for (const k in COLL) addEdges(COLL[k]); COLL = null;
   try { const r = await fetch(DATA + 'lev.json'); if (r.ok) { initLev(GELAENDER.decks(PARKDECK.decks(await r.json()))); initLev(GELAENDER.sperren((x, z) => surfAt(x, z, -1e3))); } } catch (e) { console.warn('lev.json', e); }   // v9t
   try { initDist(await (await fetch(DATA + 'dist.json')).json()); } catch (e) { $('dsel').style.display = 'none'; }
