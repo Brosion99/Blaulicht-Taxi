@@ -1,3 +1,4 @@
+import { SPRUECHE } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import * as THREE from 'three';
 import { KLANG, buildEngine, setEngine, motorLauf } from './motor.js';   // Motorgeräusche (Nutzer 29.12.)
 import { MP } from './mp.js';               // Mehrspielermodus (Nutzer 24.12.)
@@ -2883,7 +2884,7 @@ function pickCall(noLza) {
   const L = [...CALLS.filter(c => !(noLza && c.sc === 'lza')), ...(noLza ? [] : SELTEN.liste())]; let tot = 0; for (const c of L) tot += c.w || 1;
   let r = Math.random() * tot; for (const c of L) if ((r -= c.w || 1) < 0) return c; return L[0];
 }
-const BOARD = ['Danke fürs Abholen!', 'Da bist du ja. Weiter geht’s!', 'Wir sind hier fertig. Fahr los!', 'Moin! Gut, dass du da bist.'];
+const BOARD = ['Danke fürs Abholen!', 'Da bist du ja. Weiter geht’s!', 'Wir sind hier fertig. Fahr los!', 'Moin! Gut, dass du da bist.', ...SPRUECHE];
 const CALLSIGNS = ['Peter 11/31'];   // v9s (Nutzer): Rufname des eigenen Wagens, Leitstelle ist "Peter"
 let mission = null, score = 0, done = 0, callsign = CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)];
 let crew = 4, sinceWache = 0, wacheAt = 5 + Math.floor(Math.random() * 6), nextT = 0, WACHE = null;   // sinceWache und wacheAt haben keine Wirkung mehr, stehen aber im Spielstand-Code. WACHE: Polizeipraesidium Friesenring 43 (OSM amenity=police, amtliche Adresse)
@@ -3376,7 +3377,7 @@ function checkMission() {
   } else {
     SELTEN.an = false; done++; sinceWache++; $('done').textContent = `${done} ${done === 1 ? 'Einsatz' : 'Einsätze'}`; crew = LERN.an ? plaetze() : Math.max(0, crew - CREW_PER_CALL);
     toast(`Am Einsatzort!${LERN.an ? '' : ` +${pts}`}${xp ? `, +${xp} XP` : ''}${m.tele ? ' (Teleport)' : m.abzug && !LERN.an ? ` (Abzüge −${m.abzug})` : ''}`); $('msg').textContent = `${callsign}: Am Einsatzort ${full} eingetroffen, ${allein() ? 'dein Kollege übernimmt' : 'zwei Kollegen übernehmen'}${crew > 0 && !LERN.an ? `, ${crew} weiter an Bord` : ''}.`;
-    if (!m.tele) ERFOLGE.einsatz(viertelVon(m), !m.riss);
+    if (!m.tele) ERFOLGE.einsatz(viertelVon(m), !m.riss); if (!m.tele && (m.call === TRANSPORT2 || SELTENE.includes(m.call))) ERFOLGE.mehr('selt');
     if (ACT.ring) ACT.ring.visible = false; startScene(m);
     schedule(10000);   // Rückkehr zur Wache nach 5 bis 10 Einsätzen entfernt (Nutzer 29.12.)
   }
@@ -3892,8 +3893,8 @@ const PREIS = { hilfe: { 1: ['Lichtsäule', 50], 3: ['Lichtsäule + Pfeil', 75],
 const STUFEN = { sofort: { zeit: 4, unfall: 10, name: 'dringend' }, eilig: { zeit: 3, unfall: 15, name: 'eilig' }, normal: { zeit: 2, unfall: PREIS.unfall, name: '' }, ruhig: { zeit: 1, unfall: 50, name: 'ohne Eile' } };
 const DRINGLICH = {   // nach Szene (sc) in CALLS und einsaetze.js, was fehlt ist normal
   sofort: ['kollegen', 'schlaegerei', 'flucht', 'bewusstlos', 'hgewalt', 'hilferuf', 'vup'],
-  eilig: ['rangelei', 'einbruch', 'hilflos', 'torkel', 'radsturz', 'randale', 'laden', 'gestohlen', 'bombe', 'brand'],
-  ruhig: ['unfall', 'tuer', 'zeuge', 'parker', 'sachb', 'gef2']
+  eilig: ['rangelei', 'einbruch', 'hilflos', 'torkel', 'radsturz', 'randale', 'laden', 'gestohlen', 'bombe', 'brand', 'roller2', 'baum'],
+  ruhig: ['unfall', 'tuer', 'zeuge', 'parker', 'sachb', 'gef2', 'santa', 'schafe']
 };
 function stufe(m) {
   const c = m && m.kind === 'deliver' && m.call; if (!c) return STUFEN.normal; if (c.t === 'vermisstes Kind') return STUFEN.eilig;   // teilt sich die Szene mit dem Fahrraddiebstahl
@@ -4930,6 +4931,7 @@ AUSRUESTER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').tex
 HAENDLER.init({ punkte: () => score, zahlen: n => { score -= n; $('score').textContent = score; saveGame(); }, wechsel: setWagen });
 { const w = HAENDLER.X.wechsel; HAENDLER.X.wechsel = id => { w(id); crewWechsel(); }; }
 XP.init({ zaehlt: () => !MP.on && !LERN.an && !START.an, alt: () => (loadSave() || {}).done, feier: n => ERFOLGE.melden(null, n) });
+EREIG.gezaehlt = () => ERFOLGE.mehr('helf');
 EREIG.init({
   scene, colored, merge, at, modelle: () => CARMODELS, modell: () => autoModell(Math.random()), lackfarbe: () => { let k = Math.random() * 100; for (const [c, w] of PAINT) if ((k -= w) < 0) return c; return PAINT[0][0]; }, autos: () => TRAFFIC.cars,
   welt: () => W, netz: () => TRAFFIC.net, kante: nearestEdge, punkt: (e, s, dir) => ({ ...edgePos(e, s, dir, 0, {}) }), spur: glSpurAuto, darf: turnOk, pause: () => PAUSE.an, jetzt: () => NOW, ruf: () => callsign, funk: radioExchange, anrede: addrPhrase,

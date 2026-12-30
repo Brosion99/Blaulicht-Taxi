@@ -1,6 +1,7 @@
 // Seltene Einsätze und Entfernung „Zufall“ (Nutzer 29.12.2026). game.js ruft SELTEN beim Ziehen, Aufbauen und Ablaufen eines Einsatzes auf.
 // Im Mehrspielermodus kommen sie nicht vor: Dort zählt nur die Nummer in der Liste CALLS, die auf allen Geräten gleich sein muss.
 // w: seltener als jeder andere Einsatz (der seltenste in CALLS hat 0,3). ort = fester Ort statt gezogener Adresse, funk/funkS = Text und Funkspruch vor und nach der Adresse.
+import { EINSAETZE, einsatzPrep, einsatzStart } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 const W = 0.2;
 export const TRANSPORT = { t: 'Gefangenentransport', sc: 'gef1', ort: 'wache', w: W, vor: 'Gefangenentransport zum Amtsgericht. Gefangenen an der Wache abholen, ', nach: ', Hintereingang auf der Rückseite.' };
 export const TRANSPORT2 = { t: 'Gefangenentransport', sc: 'gef2', ort: 'gericht', vor: 'Gefangenen zum Amtsgericht bringen, ', nach: ', Vorplatz Am Stadtgraben.', a: 'So, wir sind da. Einmal aussteigen, bitte. Wir bringen ihn zur Vorführung.' };
@@ -12,7 +13,8 @@ export const LISTE = [
   { t: 'gestohlener Pkw gefunden, Tatverdächtiger am Fahrzeug', sc: 'gestohlen', w: W, a: 'Polizei! Hände dahin, wo ich sie sehen kann!' },
   { t: 'Bombenfund bei Bauarbeiten, Straße absperren', sc: 'bombe', w: W, a: 'Bitte alle zurücktreten. Wir sperren ab, bis der Kampfmittelräumdienst da ist.' },
   { t: 'brennender Müllcontainer', sc: 'brand', w: W, a: 'Abstand halten, bitte! Ich hole den Feuerlöscher.' },
-  { t: 'Schwan auf der Fahrbahn', sc: 'schwan', w: W, a: 'Vorsicht, der faucht. Na komm, zurück zum Aasee mit dir.' }
+  { t: 'Schwan auf der Fahrbahn', sc: 'schwan', w: W, a: 'Vorsicht, der faucht. Na komm, zurück zum Aasee mit dir.' },
+  ...EINSAETZE
 ];
 // Vom Nutzer im Luftbild markiert: Ecke an der Rückseite der Wache Friesenring, Vorplatz des Amtsgerichts am Stadtgraben. S = blauer Kreis, D = Tür.
 export const FEST = {
@@ -136,6 +138,7 @@ export const SELTEN = {
       }
       case 'brand': R.b = this.container(PA(9, 0.1), hLane); R.z = civ(PA(5.6, 0.3), 'point', PA(9, 0.1)); R.kraft = 1; R.tick = (dt, t) => this.feuer(R, dt, t); break;
       case 'schwan': { const c = LA(9, -0.2); R.s = this.schwan(c); R.sc = c; R.sw = 0; R.z = civ(PA(6, 0.4), 'point', c); R.tick = (dt, t) => this.schwanTick(R, dt, t); break; }
+      default: einsatzPrep(m, { X, R, P, LA, PA, hLane, act, civ });
     }
   },
   feuer(R, dt, t) {
@@ -182,6 +185,7 @@ export const SELTEN = {
       }
       case 'brand': walkTo(A, PA(6.9, -0.4), 3.2, 'loeschen', PA(9, 0.1), () => { R.loeschen = true; const f = this.loescher(A); later(8000, () => { A.g.remove(f); A.mode = 'idle'; X.subtitle('Kollege', 'Feuer ist aus. Die Feuerwehr schaut noch mal drüber.'); }); }); walkTo(R.z, PA(3, 0.5), 1.4, 'idle', PA(9, 0.1)); walkTo(B, LA(4, -0.4), 1.7, 'direct', LA(-30)); break;
       case 'schwan': walkTo(A, LA(5.4, 0.1), 1.3, 'treiben', F({ get x() { return R.s.position.x; }, get z() { return R.s.position.z; } }), () => { later(1500, () => { R.weg = PA(13, 0.5); later(1200, () => walkTo(A, LA(9.5, 0.4), 0.9, 'treiben', R.weg)); }); }); walkTo(B, LA(-6, 0), 1.6, 'direct', LA(-30)); break;
+      default: einsatzStart(m, { X, S, R, P, LA, PA, hLane, A, B, later, walkTo });
     }
   },
   // Gefangener steigt an der Wache ein, die beiden Kollegen gehen wieder hinein

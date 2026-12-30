@@ -1,6 +1,7 @@
 // Lern-PC im Wachraum (Nutzer 29.12.2026): Straßennamen auf einer 2D-Karte lernen. Vier Übungen: Straße finden, Straße benennen, Fehler wiederholen,
 // Weg von X nach Y mit Straßennamen beschreiben. Gewusste Straßen werden grün und bekommen ihren Namen auf die Karte.
 // Gespeichert wird nach Straßennamen (sm_lernpc). Der Stand für die Errungenschaften (beste, wege) bleibt beim Zurücksetzen erhalten.
+import { an as ideeAn, BLITZ } from './ideen.js';   // eigene Ideen (Nutzer 30.12.)
 import { DEBUG } from './debug.js';
 import { WASSER } from './lernkarte.js';
 const KEY = 'sm_lernpc', el = (n, k, t) => { const e = document.createElement(n); if (k) e.className = k; if (t !== undefined) e.textContent = t; return e; };
@@ -28,16 +29,16 @@ function naehe(e, g) {   // Abstand der Eingabe zum Namen; Vertipper in der Endu
 const passtZu = (d, g) => Math.floor(d) <= erlaubt(g);
 
 export const LERNPC = {
-  offen: false, X: null, S: null, F: new Set(), B: new Set(), K: new Set(), W: new Map(), z: 0, beste: 0, wege: 0, art: '', zuende: null,   // F gefunden, B benannt, K je gewusst, W Fehlerkartei: Name -> [Stufe, fällig bei Frage z]; beste = je gewusste Straßen, wege = Wege ohne Tipp
+  ...BLITZ, offen: false, X: null, S: null, F: new Set(), B: new Set(), K: new Set(), W: new Map(), z: 0, beste: 0, wege: 0, art: '', zuende: null,   // F gefunden, B benannt, K je gewusst, W Fehlerkartei: Name -> [Stufe, fällig bei Frage z]; beste = je gewusste Straßen, wege = Wege ohne Tipp
   wahlen: { teile: null, haupt: true, laenge: 0 }, v: { x: 0, z: 0, sc: 0.1 },
   init(X) { this.X = X; let g = null; try { g = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } if (g && typeof g === 'object') this.lesen(g); },   // X: { welt(), gebiete(), ton() } aus game.js
   // ---------------------------------------------------------- Speichern
   lesen(g) {
     const l = q => Array.isArray(q) ? q.filter(n => typeof n === 'string') : [], n = q => Number.isFinite(q) && q > 0 ? Math.floor(q) : 0; this.F = new Set(l(g.F)); this.B = new Set(l(g.B)); this.K = new Set([...l(g.K), ...this.F, ...this.B]);
-    this.W = new Map((Array.isArray(g.W) ? g.W : []).filter(q => Array.isArray(q) && typeof q[0] === 'string').map(q => [q[0], [klemm(n(q[1]), 0, 2), n(q[2])]])); this.z = n(g.z); this.beste = Math.max(n(g.beste), this.K.size); this.wege = n(g.wege); this.neu = Array.isArray(g.neu) ? g.neu : null;
+    this.W = new Map((Array.isArray(g.W) ? g.W : []).filter(q => Array.isArray(q) && typeof q[0] === 'string').map(q => [q[0], [klemm(n(q[1]), 0, 2), n(q[2])]])); this.z = n(g.z); this.beste = Math.max(n(g.beste), this.K.size); this.wege = n(g.wege); this.blitz = n(g.blitz); this.neu = Array.isArray(g.neu) ? g.neu : null;
     if (g.wahlen && typeof g.wahlen === 'object') this.wahlen = { teile: Array.isArray(g.wahlen.teile) && g.wahlen.teile.length ? l(g.wahlen.teile) : null, haupt: g.wahlen.haupt !== false, laenge: klemm(n(g.wahlen.laenge), 0, 2) };
   },
-  stand() { return { F: [...this.F], B: [...this.B], K: [...this.K].filter(n => !this.F.has(n) && !this.B.has(n)), W: [...this.W].map(([n, q]) => [n, ...q]), z: this.z, beste: this.beste, wege: this.wege, neu: this.neu || undefined, wahlen: this.wahlen }; },
+  stand() { return { F: [...this.F], B: [...this.B], K: [...this.K].filter(n => !this.F.has(n) && !this.B.has(n)), W: [...this.W].map(([n, q]) => [n, ...q]), z: this.z, beste: this.beste, wege: this.wege, blitz: this.blitz, neu: this.neu || undefined, wahlen: this.wahlen }; },
   sichern() { if (DEBUG.an) return; try { localStorage.setItem(KEY, JSON.stringify(this.stand())); } catch (e) { } },
   debug(an) { if (an === !!this.echt) return; if (an) { this.echt = this.stand(); this.lesen({ beste: 300, wege: 30, wahlen: this.wahlen }); } else { const g = this.echt; this.echt = null; this.lesen(g); } },   // Debug-Modus: eigener Stand, danach gilt wieder der echte
   // Teil des Spielstand-Codes: Straßen als Bitfeld in der Reihenfolge von world.json, mit Prüfwert der Liste. Passt sie nicht (andere Kartenfassung), zählen nur beste und wege.
@@ -168,6 +169,7 @@ export const LERNPC = {
     const karte = (art, t, x, st, anteil, aus) => { const q = el('button', 'lk'); q.type = 'button'; q.dataset.art = art; q.disabled = !!aus; q.append(el('b', '', t), el('p', '', x), el('span', '', st)); if (anteil !== null) { const r = el('i'), a = el('i'); a.style.width = anteil * 100 + '%'; r.append(a); q.append(r); } q.onclick = () => this.los(art); return q; };
     kn.append(karte('f', 'Straße finden', '„Wo ist die Straße?“ Klicke sie auf der Karte an.', `${f} von ${n} gefunden`, n ? f / n : 0, !n), karte('b', 'Straße benennen', 'Klicke eine Straße an und tippe ihren Namen ein.', `${b} von ${n} benannt`, n ? b / n : 0, !n),
       karte('w', 'Fehler wiederholen', 'Falsch genannte Straßen kommen wieder, bis sie dreimal sitzen.', offen ? `${anz(offen, 'Straße', 'Straßen')} offen` : 'Keine offenen Fehler', null, !offen), karte('r', 'Weg beschreiben', 'Nenne die Straßen von X nach Y, bis beide verbunden sind.', `${anz(this.wege, 'Weg', 'Wege')} ohne Tipp geschafft`, null, n < 4)); h.append(kn);
+    if (ideeAn('blitzrunde')) kn.insertBefore(karte('z', 'Blitzrunde', 'Finde in 60 Sekunden so viele Straßen wie möglich.', this.blitz ? `Bestwert: ${anz(this.blitz, 'Straße', 'Straßen')}` : 'Noch kein Bestwert', null, n < 4), kn.lastChild);
     const wk = kn.lastChild, wr = el('div', 'lkw'); wk.replaceWith(wr);
     const l = el('div', 'lwl'), seg = el('div', 'lseg'); LAENGEN.forEach(([t, a, z], i) => { const q = this.knopf(`${a} bis ${z}`, '', () => { w.laenge = i; this.sichern(); for (const x of seg.children) x.setAttribute('aria-pressed', x === q); }); q.title = t; q.setAttribute('aria-pressed', w.laenge === i); q.disabled = n < 4; seg.append(q); }); l.append(el('span', '', 'Straßen zwischen X und Y'), seg); wr.append(wk, l);
     const r = el('div', 'lreset'), auf = this.knopf('Lernstand zurücksetzen', 'lleise', () => { zeile.hidden = !zeile.hidden; auf.setAttribute('aria-expanded', !zeile.hidden); if (!zeile.hidden) zeile.scrollIntoView({ block: 'nearest' }); }), zeile = el('div', 'lrz'); zeile.hidden = true; auf.setAttribute('aria-expanded', false);
@@ -175,10 +177,10 @@ export const LERNPC = {
   },
   los(art) {
     this.art = art; this.heim.style.display = 'none'; this.spiel.style.display = ''; this.zeig = []; this.ziel = null; this.sperre = false; this.kette.textContent = ''; this.eingabe(false); this.sag(''); this.klickbar = new Set(art === 'w' ? [] : art === 'r' ? this.S.filter(s => this.nennbar(s)) : this.menge()); this.letzte = []; this.gemerkt = new Set(); this.M = this.menge(); this.R = null; this.spiel.classList.toggle('weg', art === 'r'); this.stand2(); this.ganz();
-    if (art === 'f') this.findeNaechste(); else if (art === 'b') this.nenneBereit(); else if (art === 'w') this.wiederNaechste(); else this.wegNeu();
+    if (art === 'z') this.blitzStart(); else if (art === 'f') this.findeNaechste(); else if (art === 'b') this.nenneBereit(); else if (art === 'w') this.wiederNaechste(); else this.wegNeu();
   },
   gut() { return this.art === 'f' ? this.F : this.art === 'b' ? this.B : this.art === 'w' ? null : null; },   // grün auf der Karte
-  stand2() { if (this.art === 'w') this.zahl.textContent = `Offen: ${this.W.size}`; else if (this.art === 'r') this.zahl.textContent = ''; else { const g = this.gut(); this.zahl.textContent = `${this.M.filter(s => g.has(s.n)).length} / ${this.M.length}`; } },
+  stand2() { if (this.art === 'z') this.zahl.textContent = ''; else if (this.art === 'w') this.zahl.textContent = `Offen: ${this.W.size}`; else if (this.art === 'r') this.zahl.textContent = ''; else { const g = this.gut(); this.zahl.textContent = `${this.M.filter(s => g.has(s.n)).length} / ${this.M.length}`; } },
   spaeter(f, ms) { clearTimeout(this.weiterT); const a = this.art; this.weiterT = setTimeout(() => { if (this.offen && this.art === a) f(); }, ms); },
   ziehe(l) { let q = l.filter(s => !this.letzte.includes(s.n)); if (!q.length) q = l; const s = wahl(q); this.letzte.push(s.n); if (this.letzte.length > 6) this.letzte.shift(); return s; },
 
@@ -300,7 +302,7 @@ export const LERNPC = {
     if (this.sperre || this.art === 'r' && !this.R || this.art === 'w' && !this.form.hidden) return; const [w, h] = this.groesse(), v = this.v, x = v.x + (px - w / 2) / v.sc, z = v.z + (py - h / 2) / v.sc, r = maus ? 10 : 22, R = r / v.sc + 12, l = [];
     for (const s of this.klickbar) { if (x < s.bb[0] - R || x > s.bb[2] + R || z < s.bb[1] - R || z > s.bb[3] + R) continue; const d = Math.max(0, this.fern(s, x, z) - s.br / 2) * v.sc; if (d < r) l.push([s, d]); }
     if (!l.length) return; l.sort((a, b) => a[1] - b[1]); const dicht = l.length > 3 && v.sc < 0.6; if (this.art === 'r' && this.wegKlick(l, dicht, x, z)) return; if (dicht) { this.zoom(2.6, px, py); this.v.x = x; this.v.z = z; this.malen(); this.sag('Hier liegen viele Straßen dicht beieinander. Jetzt noch einmal genau antippen.', 'info'); return; }
-    if (this.art === 'b') { const s = l[0][0]; if (this.B.has(s.n)) { this.sag(`${s.n}, schon benannt.`, 'gut'); if (this.ziel) this.fokus(); return; } this.nenneFrage(s, false, [x, z]); } else this.findeKlick(l);
+    if (this.art === 'b') { const s = l[0][0]; if (this.B.has(s.n)) { this.sag(`${s.n}, schon benannt.`, 'gut'); if (this.ziel) this.fokus(); return; } this.nenneFrage(s, false, [x, z]); } else if (this.art === 'z') this.blitzKlick(l); else this.findeKlick(l);
   },
   malen() { if (this.raf || !this.offen || !this.art) return; this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.offen && this.art) this.zeichnen(); }); },
   zeichnen() {
