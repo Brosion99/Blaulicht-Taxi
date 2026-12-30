@@ -104,6 +104,13 @@ const W_ = '#f1f1ec', BILD = [
   (R, g) => { bogen(g, 0, 0, N, N, 60); g.save(); g.clip(); R('#c9bb98', 0, 0, N, N); bogen(g, 20, 22, 216, 240, 48); g.clip(); glas(R, g, 0, 0, N, N); sprossen(R, '#d8cba8', 20, 22, 216, 234, 3, 1, 14); sprossen(R, '#39434a', 20, 22, 216, 234, 6, 6, 3); g.restore(); },   // 22 dreiteiliges Fenster im Korbbogen
   (R, g) => { R(W_, 0, 0, N, N); glas(R, g, 14, 14, 228, 228); sprossen(R, W_, 14, 14, 228, 228, 4, 4, 7); },                                                                                                         // 23 quadratisches Sprossenfenster
   (R, g) => { R('#b01f24', 0, 0, N, N); glas(R, g, 26, 26, 92, 220, 1); glas(R, g, 138, 26, 92, 220, 1); },                                                                                                           // 24 rote Tür
+  (R, g) => { R('#f3f2ec', 0, 0, N, N); for (const x of [8, 90, 172]) { glas(R, g, x, 12, 76, 62); glas(R, g, x, 86, 76, 158); } },                                                                                     // 25 weißes Schulfensterband
+  (R, g) => { R('#e6dc8c', 0, 0, N, N); for (let i = 0; i < 4; i++) glas(R, g, 8 + i * 62, 12, 54, 232); },                                                                                                                // 26 Fensterreihe, gelb gerahmt
+  (R, g) => { R('#1f4fae', 0, 0, N, N); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) glas(R, g, i * 63 + 7, j * 63 + 7, 52, 52); R('#173c86', 125, 0, 6, N); },                                                  // 27 blaues Falttor
+  (R, g) => { const F = ['#2f7d32', '#1f5f2c', '#c9c832', '#3f9a36', '#256b34']; for (let i = 0; i < 5; i++) { const x = i * 51.2; if (i === 1) glas(R, g, x, 0, 51, N); else { R(F[i], x, 0, 51, N); for (let y = 6; y < N; y += 11) R('rgba(0,0,0,.20)', x + 5, y, 41, 4); } R('#174f22', x + 49, 0, 3, N); } R('#174f22', 0, 0, N, 6); },   // 28 grüne Lamellen
+  (R, g) => { R('#e9ebea', 0, 0, N, N); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) glas(R, g, i * 64 + 6, j * 51 + 5, 52, 41); for (const x of [62, 126, 190]) R('#a9adae', x, 0, 3, N); },                    // 29 Falttor mit Glasfeldern (einfärbbar)
+  (R, g) => { R('#8f8a80', 0, 0, N, N); for (let j = 0; j < 8; j++) glas(R, g, 26, j * 32 + 3, 204, 26); },                                                                                                               // 30 senkrechter Glasstreifen
+  (R, g) => { R('#c3c7ca', 0, 0, N, N); for (let j = 1; j < 6; j++) R('#a3a8ab', 0, j * 43, N, 3); for (let i = 0; i < 4; i++) glas(R, g, 10 + i * 61, 48, 53, 34); },                                                   // 31 Sektionaltor mit Fensterreihe
 ];
 const FELD = BILD.length;
 function atlas() {
@@ -114,6 +121,12 @@ function stoffe() {
   if (STOFF) return STOFF; STOFF = {}; const o = { vertexColors: true, side: THREE.DoubleSide, flatShading: true };
   for (const k in WAND) STOFF[k] = new THREE.MeshLambertMaterial({ ...o, map: WAND[k]() });
   STOFF.f = new THREE.MeshLambertMaterial({ ...o, map: atlas(), alphaTest: 0.5 }); STOFF.g = new THREE.MeshLambertMaterial(o); return STOFF;
+}
+const WORTE = new Map();
+function schrift(wort, farbe) {   // Buchstaben auf durchsichtigem Grund, Höhe = Schrifthöhe; [Material, Breite zu Höhe]
+  const k = wort + farbe; let q = WORTE.get(k); if (q) return q; const g0 = document.createElement('canvas').getContext('2d'), F = 'bold 56px Arial, Helvetica, sans-serif'; g0.font = F; const b = Math.ceil(g0.measureText(wort).width) + 12;
+  const t = leinwand(b, 64, (R, g) => { g.font = F; g.textBaseline = 'middle'; g.fillStyle = '#' + farbe; g.fillText(wort, 6, 34); });
+  q = [new THREE.MeshLambertMaterial({ map: t, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }), b / 64]; WORTE.set(k, q); return q;
 }
 class Netz {
   constructor() { this.p = []; this.c = []; this.t = []; this.i = []; }
@@ -158,6 +171,10 @@ export const FASSADEN = {
       const H = { spitz: [[1.12, 0], [0, 1]], haube: [[1.1, 0], [1.14, 0.14], [1, 0.36], [0.62, 0.56], [0.24, 0.66], [0.2, 0.76], [0.1, 0.84], [0, 1]], kuppel: [[1.08, 0], [1.02, 0.3], [0.78, 0.6], [0.4, 0.85], [0.06, 0.93], [0, 1]], flach: [[1.1, 0], [0, 1]] }[form === 'frei' ? 'haube' : form];
       for (let j = 1; j < H.length; j++) for (let i = 0; i < 8; i++) k.viereck(e(i - 1, y1 + 0.18 + H[j - 1][1] * hh, R * H[j - 1][0]), e(i, y1 + 0.18 + H[j - 1][1] * hh, R * H[j - 1][0]), e(i, y1 + 0.18 + H[j][1] * hh, R * H[j][0]), e(i - 1, y1 + 0.18 + H[j][1] * hh, R * H[j][0]), df);
     }
+    for (const [mat, farbe, P, T] of q.m || []) {   // Schriften und freie Flächen: beliebige Vielecke (Tribünen, Dächer, Masten) in Weltkoordinaten
+      const n = netz(mat), f = hex(farbe), a = n.p.length / 3; for (let i = 0; i < P.length; i += 3) n.ecke([P[i], P[i + 1], P[i + 2]], f, (P[i] + P[i + 2]) / 2, P[i + 1] / 2); for (const i of T) n.i.push(a + i);
+    }
+    for (const [wi, wort, farbe, m, y, h, d] of q.s || []) { const w = q.w[wi], [t, v] = schrift(wort, farbe), b = h * v / 2, n = new Netz(); n.viereck(ort(w, m - b, y, d), ort(w, m + b, y, d), ort(w, m + b, y + h, d), ort(w, m - b, y + h, d), HELL); const o = n.mesh(t); o.castShadow = false; grp.add(o); }
     for (const k in M) grp.add(M[k].mesh(S[k]));
   },
 };
