@@ -101,7 +101,7 @@ function laermwand(grp, N, W, G, [art, h, P], grund) {
   let weg = 0; const reihe = REIHE[art], glas = art === 'glas', abstand = glas ? 4 : art === 'pfosten' ? 6 : 5, bem = art.startsWith('graffiti') || art === 'pfosten' || glas; let naechster = 0;
   for (let i = 0; i + 1 < P.length; i++) {
     const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); if (l < 0.05) continue; const v = [dx / l, dz / l], r = [-v[1], v[0]], d = glas ? 0.04 : 0.17;
-    const ya = a[1], yb = b[1], ua = Math.min(ya, grund(a[0], a[2])) - 0.6, ub = Math.min(yb, grund(b[0], b[2])) - 0.6, Q = (p, y, s) => [p[0] + r[0] * s, y, p[2] + r[1] * s];
+    const ya = a[1], yb = b[1], fuss = (y, g) => (g < y - 2.2 ? y : Math.min(y, g)) - 0.6, ua = fuss(ya, grund(a[0], a[2])), ub = fuss(yb, grund(b[0], b[2])),   /* auf Brücken endet der Sockel am Deck, sonst steht eine Mauer auf der Straße darunter (Nutzer 31.12.) */ Q = (p, y, s) => [p[0] + r[0] * s, y, p[2] + r[1] * s];
     if (glas) { G.farbe('#ffffff'); G.viereck(Q(a, ya + 0.9, 0), Q(b, yb + 0.9, 0), Q(b, yb + h, 0), Q(a, ya + h, 0)); N.farbe('#a19d92'); for (const s of [-0.13, 0.13]) N.viereck(Q(a, ua, s), Q(b, ub, s), Q(b, yb + 0.9, s), Q(a, ya + 0.9, s)); N.viereck(Q(a, ya + 0.9, -0.13), Q(b, yb + 0.9, -0.13), Q(b, yb + 0.9, 0.13), Q(a, ya + 0.9, 0.13)); }
     else {
       const u0 = weg / STUECK, u1 = (weg + l) / STUECK, o = 1 - reihe / 4 - 0.004, m = 1 - (reihe + 1) / 4 + 0.004; W.farbe('#ffffff');

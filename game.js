@@ -17,6 +17,7 @@ import { THEATER } from './theater.js';   // Theater, TK Maxx, Wand Voßgasse na
 import { GERICHTE } from './gerichte.js';   // Amtsgericht, Landgericht, Staatsanwaltschaft nach Fotos (Nutzer 30.12.)
 import { FEUERWACHE } from './feuerwache.js';   // Feuerwache 1 am York-Ring nach Fotos (Nutzer 30.12.)
 import { NEUBAUTEN } from './neubauten.js';   // DZ HYP, Sparkasse, LVM und Am Stadtgraben 51 nach Fotos (Nutzer 30.12.)
+import { OPEL } from './opel.js';   // Opel-Autohaus in Hiltrup nach Foto (Nutzer 31.12.)
 import { RAUM } from './strassenraum.js';   // Laternen, Ampelausleger, Leitpfosten nach Straßenfotos (Nutzer 30.12.)
 import { LUECKEN } from './luecken.js';        // Gebäude, die im amtlichen Modell fehlen
 import { TANK } from './tankstellen.js';         // Tankstellen je Marke nach Vorlagen (Nutzer 30.12.)
@@ -427,6 +428,7 @@ async function loadTile(key, i, j) {
   GERICHTE.bau(grp, key);
   FEUERWACHE.bau(grp, key);
   NEUBAUTEN.bau(grp, key);
+  OPEL.bau(grp, key);
   await luft(); HALT.bau(grp, key);
   await new Promise(r => setTimeout(r));   // eigener Rechenschritt
   GELAENDER.sparsam = GFX.lite; GELAENDER.bau(grp, key, (x, z) => LEVG.size ? surfAt(x, z, -1e3) : 0);
@@ -5093,6 +5095,7 @@ FIGUR.init({ WR, makeFigure, mat: figMat, tracht: () => AUSRUESTER.tracht(), far
   await Promise.all([LUECKEN.start(COLL, DATA + 'luecken.json'), FASSADEN.start(DATA + 'fassaden/'), AUTOBAHN.start(DATA + 'autobahn.json')]);
   HALT.start(W, COLL);
   await TANK.start(W, COLL, DATA + 'tankstellen.json');
+  OPEL.start(W);
   await LOKALE.start(W, COLL, SCHILDER, DATA + 'lokale.json');
   SCHILDER.start(COLL);
   PARKDECK.start(COLL);
