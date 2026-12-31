@@ -565,14 +565,14 @@ function initLev(L) {
 }
 function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (fuer Decks), -1e3 = nur Gelaende, 1e3 = hoechstes Deck
   const l = LEVG.get(Math.floor(x / LC) * 100000 + Math.floor(z / LC)); if (!l) return 0;
-  let num = 0, den = 0, dk = -1e9, di = -1e9, dn = -1e9, du = 1e9, td = 0, tn = 1e9, t0 = 1e9, t1 = -1e9;
+  let sh = 0, sg = 0, num = 0, den = 0, dk = -1e9, di = -1e9, dn = -1e9, du = 1e9, td = 0, tn = 1e9, t0 = 1e9, t1 = -1e9;
   for (const o of l) {
     const t = ((x - o.x1) * o.dx + (z - o.z1) * o.dz) / o.L2, al = t * o.L;
     const ue = o.dk ? 1.5 : 0.5, cap = al < -ue ? o.j1 : al > o.L + ue ? o.j2 : null; if (cap === false || cap === undefined) continue;   // v9w5: Kappe an Stossstellen
     const tc = t < 0 ? 0 : t > 1 ? 1 : t, lat = (o.dz * (x - o.x1) - o.dx * (z - o.z1)) / o.L; let hh = o.h1 + tc * (o.h2 - o.h1);
     const e = lat > 0 ? o.eL : o.eR, a = cap ? Math.hypot(al < 0 ? al : al - o.L, lat) : Math.abs(lat);
     if (o.dv) { const q = Math.max(0, Math.min(3.999, 2 + 2 * lat / Math.max(e, 0.1))), i = Math.floor(q), f = q - i, D = o.dv; hh += ((D[i] * (1 - f) + D[i + 1] * f) * (1 - tc) + (D[i + 5] * (1 - f) + D[i + 6] * f) * tc) / 100; }   /* Kontakt: Hoehe der wichtigeren Strasse */
-    if (o.dk > 1) { if (a <= e + 0.02 && al >= -0.01 && al <= o.L + 0.01 && (o.dk === 2 || y < hh + 1.9)) return hh; continue; }   // Sohle von Trog und Unterfuehrung (Nutzer 31.12.)
+    if (o.dk > 1) { if (a <= e + 0.02 && al >= -0.01 && al <= o.L + 0.01 && (o.dk === 2 || y < hh + 1.9)) { const w = (1.001 - a / (e + 0.02)) ** 2 * Math.min(1, (Math.min(al, o.L - al) + 0.02) / 0.8); sh += w * hh; sg += w; } continue; }   // Sohle von Trog und Unterfuehrung (Nutzer 31.12.)
     if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3) { if (hh > dk) dk = hh; const ue_ = al < 0 ? -al : al > o.L ? al - o.L : 0; if (ue_ < du) { du = ue_; dn = hh; } if (al >= 0 && al <= o.L && hh > di) di = hh; } continue; }
     const sw = lat > 0 ? o.s1 + tc * (o.s2 - o.s1) : o.r1 + tc * (o.r2 - o.r1);
     let r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3); if (a <= e && al >= 0 && al <= o.L) { td = 1; if (Math.abs(hh - y) < Math.abs(tn - y)) tn = hh; if (hh < t0) t0 = hh; if (hh > t1) t1 = hh; }
@@ -580,6 +580,7 @@ function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (
     if (r >= 1) continue;
     const w = ((1 - r) / (r + 0.02)) ** 2; num += w * hh * (1 - r); den += w;   // gewichtetes Mittel wie road3d.T
   }
+  if (sg > 0) return sh / sg;   // Sohle: Mittel der Stuecke (bruecken07)
   const T = t1 - t0 > 1.2 ? tn : den > 0 ? num / den : 0;
   if (di < -1e8 && dk - dn < 1.5) dk = dn;
   if (di > -1e9 && dk - di < 1.2) dk = di; else if (di < -1e8 && td && Math.abs(dk - T) < 1.3) return T;
