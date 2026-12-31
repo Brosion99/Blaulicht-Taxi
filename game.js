@@ -572,6 +572,7 @@ function surfAt(x, z, y) {   // Fahrflaechenhoehe am Punkt; y = aktuelle Hoehe (
     const tc = t < 0 ? 0 : t > 1 ? 1 : t, lat = (o.dz * (x - o.x1) - o.dx * (z - o.z1)) / o.L; let hh = o.h1 + tc * (o.h2 - o.h1);
     const e = lat > 0 ? o.eL : o.eR, a = cap ? Math.hypot(al < 0 ? al : al - o.L, lat) : Math.abs(lat);
     if (o.dv) { const q = Math.max(0, Math.min(3.999, 2 + 2 * lat / Math.max(e, 0.1))), i = Math.floor(q), f = q - i, D = o.dv; hh += ((D[i] * (1 - f) + D[i + 1] * f) * (1 - tc) + (D[i + 5] * (1 - f) + D[i + 6] * f) * tc) / 100; }   /* Kontakt: Hoehe der wichtigeren Strasse */
+    if (o.dk > 1) { if (a <= e + 0.02 && al >= -0.01 && al <= o.L + 0.01 && (o.dk === 2 || y < hh + 1.9)) return hh; continue; }   // Sohle von Trog und Unterfuehrung (Nutzer 31.12.)
     if (o.dk) { if (a <= e + 0.3 && hh <= y + 1.3) { if (hh > dk) dk = hh; const ue_ = al < 0 ? -al : al > o.L ? al - o.L : 0; if (ue_ < du) { du = ue_; dn = hh; } if (al >= 0 && al <= o.L && hh > di) di = hh; } continue; }
     const sw = lat > 0 ? o.s1 + tc * (o.s2 - o.s1) : o.r1 + tc * (o.r2 - o.r1);
     let r = a <= e ? 0 : (a - e) / Math.max(sw, 1e-3); if (a <= e && al >= 0 && al <= o.L) { td = 1; if (Math.abs(hh - y) < Math.abs(tn - y)) tn = hh; if (hh < t0) t0 = hh; if (hh > t1) t1 = hh; }
@@ -2562,11 +2563,11 @@ function updateCam(dt, snap) {
     const zur = (15 + 3 * sr) * kam, vor = 16 * kam + (4 - 16 * kam) * sr; p = new THREE.Vector3(st.x - fx * zur, (14 - 2 * sr) * kam + el * 12 + cy, st.z - fz * zur); l = new THREE.Vector3(st.x + fx * vor, cy, st.z + fz * vor);
   }
   if (LEVG.size && camMode !== 1) {   // Promenadentunnel (Nutzer 30.12.): Wagen unter einer niedrigen Decke -> Kamera auch darunter
-    let o = 1e9; for (const [x, z] of [[st.x, st.z], [st.x - 6 * Math.sin(st.h), st.z - 6 * Math.cos(st.h)], [p.x, p.z]]) { const h = surfAt(x, z, 1e3); if (h < 1 && h > st.y + 2 && h - surfAt(x, z, -1e3) > 2) o = Math.min(o, h - 0.95); }
+    let o = 1e9; for (const [x, z] of [[st.x, st.z], [st.x - 6 * Math.sin(st.h), st.z - 6 * Math.cos(st.h)], [p.x, p.z]]) { const h = surfAt(x, z, 1e3); if ((h < 1 || h < st.y + 4.4) && h > st.y + (x === st.x && z === st.z ? 2 : 1.3) && h - surfAt(x, z, -1e3) > 2) o = Math.min(o, h - 0.95); }
     p.y = o < 1e8 ? Math.max(Math.min(p.y, o), surfAt(p.x, p.z, st.y) + 1) : Math.max(p.y, surfAt(p.x, p.z, p.y) + 1.6);
   }
   const k = snap || camMode === 1 ? 1 : 1 - Math.exp(-dt * 5);
-  camPos.lerp(p, k); camLook.lerp(l, k); if (LEVG.size && camMode !== 1 && st.y < -1) { const h = surfAt(camPos.x, camPos.z, 1e3); if (h < 1 && h > st.y + 2 && camPos.y < h + 0.6 && h - surfAt(camPos.x, camPos.z, -1e3) > 2) camPos.y = Math.min(camPos.y, h - 0.8); } camera.position.copy(camPos); camera.lookAt(camLook);
+  camPos.lerp(p, k); camLook.lerp(l, k); if (LEVG.size && camMode !== 1) { const h = surfAt(camPos.x, camPos.z, 1e3); if ((st.y < -1 && h < 1 || h < st.y + 4.4) && h > st.y + 1.3 && camPos.y < h + 0.6 && h - surfAt(camPos.x, camPos.z, -1e3) > 2) camPos.y = Math.min(camPos.y, h - 0.8); } camera.position.copy(camPos); camera.lookAt(camLook);
   car.visible = camMode !== 1;
 }
 
